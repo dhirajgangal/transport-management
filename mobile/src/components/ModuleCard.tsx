@@ -9,11 +9,13 @@ export function ModuleCard({
   title,
   subtitle,
   icon = 'settings',
+  grouped = false,
   onPress,
 }: {
   title: string;
   subtitle: string;
   icon?: KitIconName;
+  grouped?: boolean;
   onPress?: () => void;
 }) {
   const { colors } = useTheme();
@@ -24,10 +26,11 @@ export function ModuleCard({
       style={{
         minHeight: touchTarget,
         backgroundColor: colors.card,
-        borderRadius: radius.card,
-        borderWidth: 1,
+        borderRadius: grouped ? 0 : radius.card,
+        borderWidth: grouped ? 0 : 1,
         borderColor: colors.line,
-        padding: 16,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
         flexDirection: 'row',
         gap: 12,
         alignItems: 'center',
@@ -45,10 +48,11 @@ export function ModuleCard({
       >
         <KitIcon name={icon} size={22} color={colors.primary} />
       </View>
-      <View style={{ flex: 1, gap: 4 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <AppText weight="semibold">{title}</AppText>
-        <AppText muted>{subtitle}</AppText>
+        <AppText muted style={{ fontSize: 13 }}>{subtitle}</AppText>
       </View>
+      <AppText weight="semibold" style={{ color: colors.muted }}>{'›'}</AppText>
     </Pressable>
   );
 }

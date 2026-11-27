@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { I18nextProvider } from 'react-i18next';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -14,6 +14,7 @@ import { NotoSansDevanagari_400Regular, NotoSansDevanagari_600SemiBold, NotoSans
 import i18n from '@/i18n';
 import { normalizeLocale } from '@/i18n/resources';
 import { secureStore } from '@/security/secureStore';
+import { appQueryClient } from '@/session/identityBoundary';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -22,13 +23,6 @@ import { LoadingState } from '@/components/LoadingState';
 import { openAppDatabase } from '@/database/client';
 
 void SplashScreen.preventAutoHideAsync();
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { retry: false },
-    mutations: { retry: false },
-  },
-});
 
 export default function RootLayout() {
   const theme = usePreferenceStore((state) => state.theme);
@@ -105,7 +99,7 @@ export default function RootLayout() {
 
   return (
     <I18nextProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={appQueryClient}>
         <SafeAreaProvider>
           <ThemeProvider preference={theme}>
             <Stack screenOptions={{ headerShown: false }} />

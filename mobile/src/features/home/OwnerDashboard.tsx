@@ -17,6 +17,8 @@ import { AppText } from '@/components/AppText';
 import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { modulesForRole, type ModuleLink } from '@/navigation/shell';
 import { usePreferenceStore } from '@/stores/preferenceStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
@@ -30,7 +32,7 @@ export function OwnerDashboard() {
   const locale = usePreferenceStore((state) => state.locale);
   const user = useSessionStore((state) => state.user);
   const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const owner = role === 'owner';
   const modules = modulesForRole(role);
   const month = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : locale === 'gu' ? 'gu-IN' : 'en-IN', {
@@ -39,14 +41,14 @@ export function OwnerDashboard() {
     timeZone: 'Asia/Kolkata',
   }).format(new Date());
   const subscription = useQuery({
-    queryKey: ['subscription-current', active?.company.id],
-    enabled: owner && active?.permissions.includes('subscription.read') === true,
+    queryKey: tenantKey({ userId, companyId }, 'subscription-current'),
+    enabled: authenticated && owner && permissions.includes('subscription.read'),
     queryFn: async () => (await getSubscriptionCurrent(api)).data.subscription,
     retry: false,
   });
   const vehicles = useQuery({
-    queryKey: ['dashboard-vehicle-count', active?.company.id],
-    enabled: owner,
+    queryKey: tenantKey({ userId, companyId }, 'dashboard-vehicle-count'),
+    enabled: authenticated && owner,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: '/vehicles?per_page=1', signal });
       return readPageMeta(response.meta).total;
@@ -54,8 +56,8 @@ export function OwnerDashboard() {
     retry: false,
   });
   const operations = useQuery({
-    queryKey: ['dashboard-operations', active?.company.id],
-    enabled: owner,
+    queryKey: tenantKey({ userId, companyId }, 'dashboard-operations'),
+    enabled: authenticated && owner,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ operations: { active_trips?: number } }>({ method: 'GET', path: '/dashboard/operations', signal });
       return response.data.operations.active_trips;
@@ -63,14 +65,14 @@ export function OwnerDashboard() {
     retry: false,
   });
   const recent = useQuery({
-    queryKey: ['dashboard-recent-trips', active?.company.id, role],
-    enabled: Boolean(active),
+    queryKey: tenantKey({ userId, companyId }, 'dashboard-recent-trips', role),
+    enabled: authenticated,
     queryFn: ({ signal }) => loadRecentTrips(role, signal),
     retry: false,
   });
   const receivables = useQuery({
-    queryKey: ['dashboard-receivables', active?.company.id],
-    enabled: owner && canReadAccounting(active?.permissions ?? []),
+    queryKey: tenantKey({ userId, companyId }, 'dashboard-receivables'),
+    enabled: authenticated && owner && canReadAccounting(permissions),
     queryFn: async ({ signal }) => {
       const data = await loadObject('/accounting/reports/receivables', signal);
       const report = data.receivables_report;

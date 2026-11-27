@@ -18,7 +18,8 @@ import { visibleFields } from '@/features/masters/catalog';
 import { canManageMasters, compactPayload, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
 import { loadDropdowns, loadMasterRecord, submitMaster } from '@/features/masters/masterApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, touchTarget } from '@/theme/tokens';
 
@@ -29,20 +30,19 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
-  const manage = canManageMasters(role, active?.permissions ?? []);
+  const manage = authenticated && canManageMasters(role, permissions);
   const fields = visibleFields(definition, mode, role);
   const needsOptions = fields.some((field) => field.optionsFrom);
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
     enabled: manage && needsOptions,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
   });
   const existing = useQuery({
-    queryKey: ['master', definition.kind, id, active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id),
     enabled: manage && id !== null,
     queryFn: ({ signal }) => loadMasterRecord(definition, id ?? 0, role, signal),
     retry: false,
@@ -55,9 +55,9 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const mutation = useMutation({
     mutationFn: (body: Record<string, string>) => submitMaster(definition, mode, id, body),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['masters', definition.kind] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
       if (id !== null) {
-        await client.invalidateQueries({ queryKey: ['master', definition.kind, id] });
+        await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id) });
       }
       router.back();
     },

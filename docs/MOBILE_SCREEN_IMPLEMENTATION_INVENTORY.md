@@ -1,6 +1,6 @@
 # Mobile screen implementation inventory
 
-Status on 2026-11-26. Native visual approval is pending. A route here is implemented in `mobile/` and still awaits a device screenshot.
+Status on 2026-11-27. Native visual approval is pending. A1.2 proved that the owner can open Drivers, Diesel, Expenses, Parties, Fuel pumps, Partners, Vehicle types, Expense categories, Locations, Routes, Materials, Document expiry, and the Finance explanation from the visible control. That is navigation evidence, not visual approval and not a completed functional pass of every form. See `docs/mobile-audit/NATIVE_NAVIGATION_MATRIX.md`.
 
 | Route | Screen | Roles | API |
 |-------|--------|-------|-----|

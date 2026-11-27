@@ -1,16 +1,25 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 
 import { BottomTabBar } from '@/components/BottomTabBar';
+import { LoadingState } from '@/components/LoadingState';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { tabIcon, tabsForRole, type AppTab } from '@/navigation/shell';
+import { reachableTabOptions, screensBeyondTabBar, tabIcon, tabsForRole, type AppTab } from '@/navigation/shell';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AppTabs() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const active = useSessionStore((state) => state.active);
   const booting = useSessionStore((state) => state.booting);
+  const destination = useSessionStore((state) => state.destination);
+  const coherent = useSessionStore((state) => state.sessionCoherent);
   const allowed = new Set(tabsForRole(active?.role ?? ''));
+  if (!booting && destination === 'expired') {
+    return <Redirect href="/expired" />;
+  }
   if (!booting && !active) {
     return <Redirect href="/login" />;
   }
@@ -38,16 +47,15 @@ export default function AppTabs() {
         <Tabs.Screen name="trips" />
         <Tabs.Screen name="accounts" />
         <Tabs.Screen name="more" />
-        <Tabs.Screen name="drivers" options={{ href: null }} />
-        <Tabs.Screen name="diesel" options={{ href: null }} />
-        <Tabs.Screen name="expenses" options={{ href: null }} />
-        <Tabs.Screen name="parties" options={{ href: null }} />
-        <Tabs.Screen name="fuel" options={{ href: null }} />
-        <Tabs.Screen name="partners" options={{ href: null }} />
-        <Tabs.Screen name="masters" options={{ href: null }} />
-        <Tabs.Screen name="profile" options={{ href: null }} />
-        <Tabs.Screen name="finance" options={{ href: null }} />
+        {screensBeyondTabBar.map((name) => (
+          <Tabs.Screen key={name} name={name} options={reachableTabOptions()} />
+        ))}
       </Tabs>
+      {coherent ? null : (
+        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, backgroundColor: colors.background }}>
+          <LoadingState />
+        </View>
+      )}
     </>
   );
 }

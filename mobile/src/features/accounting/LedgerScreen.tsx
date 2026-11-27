@@ -15,7 +15,8 @@ import { canReadAccounting } from '@/features/accounting/contract';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import { textOf } from '@/features/operations/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 
@@ -24,10 +25,10 @@ export function LedgerScreen({ side }: { side: 'party' | 'pump' }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const allowed = canReadAccounting(active?.permissions ?? []) || (active?.permissions ?? []).includes(side === 'party' ? 'ledger.party.manage' : 'ledger.pump.manage');
+  const { userId, companyId, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && (canReadAccounting(permissions) || permissions.includes(side === 'party' ? 'ledger.party.manage' : 'ledger.pump.manage'));
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
     enabled: allowed,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
@@ -36,7 +37,7 @@ export function LedgerScreen({ side }: { side: 'party' | 'pump' }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const ledger = useQuery({
-    queryKey: ['ledger', side, selected, from, to, active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'ledger', side, selected, from, to),
     enabled: allowed && selected !== '',
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams();
@@ -53,7 +54,7 @@ export function LedgerScreen({ side }: { side: 'party' | 'pump' }) {
   if (!allowed) {
     return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
   }
-  const statement = recordOf(ledger.data?.ledger);
+  const statement = ledger.isError ? null : recordOf(ledger.data?.ledger);
   const lines = Array.isArray(statement?.lines) ? statement.lines : [];
   const choices = (side === 'party' ? options.data?.parties : options.data?.fuel_pumps) ?? [];
   return (

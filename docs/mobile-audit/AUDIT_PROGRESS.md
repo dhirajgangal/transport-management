@@ -1,8 +1,51 @@
 # Mobile Recovery Audit — progress checkpoint
 
+## Correction A1.2 — navigation, at the human approval gate (27 November 2026)
+
+The thirteen destinations that stayed on Home now open from the visible control. Cause: Expo Router `href: null` redirected hidden tabs back to Home. The profile Log out bar was also covering lower rows; the scroll keeps a margin equal to that bar. Report: `CORRECTION_A1_2_NAVIGATION.md`. Matrix: `NATIVE_NAVIGATION_MATRIX.md`. Screenshots: `docs/mobile-audit/evidence/a1-2-navigation/`.
+
+- A-SEC-01 stays **VERIFIED**. Identity, tenant keys, and driver financial denial were not relaxed.
+- QA company TransportPro QA Logistics is on `transportpro_testing` only. Guide: `QA_FIXTURE_GUIDE.md`. No subscription row exists. `transportpro` was not wiped.
+- Quality: `tsc` pass; `eslint --max-warnings 0` pass; Jest **9 suites / 72 passed**; Expo Doctor **20/20**.
+- TEST-06 stays open. Expired-subscription and missing-entitlement passes were **NOT_EXECUTED**.
+- **STOP.** Correction A2, A3, A4, Audit B approval, GPS, and offline sync were not started.
+
+## Correction A1.1 — final identity closure, at the human approval gate (27 November 2026)
+
+Attachment downloads are bound to user, company, and generation. A late download is not opened. Company switch pauses protected calls until the header and the visible company match. Native FASTag balances, driver denial of the same route, and an ordinary 422 are in `CORRECTION_A1_NATIVE_VERIFICATION.md`. Screenshots: `docs/mobile-audit/evidence/a1-final/`.
+
+- A-SEC-01 **VERIFIED**.
+- A-SEC-02 and client A-SEC-06 stay **VERIFIED**.
+- A-FUNC-05 **VERIFIED** (native switch plus failed-select test).
+- A-OFF-03 device pending-row proof stays deferred to Phase 5.1. Offline writes stay disabled.
+- Quality: `tsc` pass; `eslint --max-warnings 0` pass; Jest **8 suites / 70 passed**; Expo Doctor **20/20**; backend auth and driver tests **9 passed / 49 assertions** on `transportpro_testing`.
+- `transportpro` was not wiped.
+- **STOP.** Correction A2, Audit B, Phase 5.1, GPS, and new feature work were not started.
+
+## Correction A1 native gate — complete, still at the human approval gate (27 November 2026)
+
+Emulator verification of A1 only. Report: `CORRECTION_A1_NATIVE_VERIFICATION.md`. Screenshots: `docs/mobile-audit/evidence/a1-native/`. Setup: `ANDROID_EMULATOR_SETUP.md`.
+
+- A-SEC-02 **VERIFIED** (revoked synthetic token → one expired screen → reauth).
+- A-SEC-06 **VERIFIED** on device for statement and trip deep links (client).
+- A-SEC-01 stays **FIX_IMPLEMENTED**. Vehicle and trip isolation passed. Distinctive FASTag statement figures and equal numeric ids were not exercised.
+- `transportpro` was not wiped. Fixtures lived on `transportpro_testing`. PHPUnit `RefreshDatabase` later clears that test database.
+- **STOP.** Correction A2, Audit B, Phase 5.1, and GPS were not started.
+
+## Correction A1 — FIX_IMPLEMENTED, native gate recorded (27 November 2026)
+
+Authorized batch only: A-SEC-01, A-SEC-02, A-FUNC-05, A-SEC-06, A-OFF-03 (quarantine reactivation), TEST-04.
+
+- Application changes in `mobile/` only (plus audit/docs). No Super Admin, schema, or accounting policy changes.
+- Working tree already had untracked `identityBoundary.ts` and dirty lockfiles; those were preserved and incorporated.
+- Evidence: `docs/mobile-audit/CORRECTION_A1_IDENTITY_SECURITY.md`.
+- Quality: `tsc` pass; `eslint --max-warnings 0` pass; `jest --ci` **62 passed / 7 suites**; `expo-doctor` **20/20**; backend `MobileAuthTest` 5/30 and `DriverPermissionsAndProfitTest` 4/19 on `transportpro_testing`.
+- Native: emulator attached; Java missing; no A1 synthetic-account device run.
+- **STOP.** Do not start Correction A2, Audit B, Phase 5.1 or Phase 6.
+
 ## Audit A — COMPLETE, at the human approval gate (27 November 2026)
 
-Read-only audit of `mobile/` at `main` `424d8e1`. The working tree was clean at start. No application, backend or admin source changed. No dependency was installed into the project. Nothing was committed, rebuilt or migrated. Audit B, Phase 5.1 and Phase 6 were not started.
+Read-only audit of `mobile/` at `main` `424d8e1`. The working tree was clean at start. No application, backend or admin source changed during Audit A. No dependency was installed into the project. Nothing was committed, rebuilt or migrated. Audit B, Phase 5.1 and Phase 6 were not started.
 
 ### Starting state
 
@@ -23,26 +66,12 @@ Read-only audit of `mobile/` at `main` `424d8e1`. The working tree was clean at 
 
 ### Outputs
 
-`AUDIT_A_ARCHITECTURE.md`, `AUDIT_A_CODE_QUALITY.md`, `MODULE_IMPLEMENTATION_MATRIX.md`, `TEST_COVERAGE_MATRIX.md`, `MASTER_ISSUE_REGISTER.md`, `CORRECTION_ROADMAP.md` (all in `docs/mobile-audit/`). A short Audit A entry was added to `docs/MOBILE_PROGRESS.md`.
-
-### Coverage of the inspection
-
-- 172 tracked files in `mobile/app`, `mobile/src` and `mobile/tests` (83 + 83 + 6).
-- **Read in full or in substantial part (67):**
-  - 15 route files: root and app layouts, index, home, more, finance, vehicles index, expirations, and seven accounts routes.
-  - 46 source files: session, API, navigation, security, config, documents, all of `database` and `sync`, the operations contract, API and `TripDetail`, `TripForm`, `DieselScreens`, `ExpenseScreens`, the masters contract, API, `MasterForm`, `MasterList`, `MasterDetail`, catalog lines 1–120, `EntryForm`, the accounting contract and API, `StatementScreen`, `RecordList`, `OwnerDashboard` lines 1–168, `ProfileScreen`, `LoginScreen`, `CompanySelectScreen`, `ModuleScreen`, `AppButton`, `ChoiceChips`, `LoadingState`, `ConfirmationDialog`, money.
-  - All 6 test files, plus `app.json` and `package.json`.
-- **Searched but not read line by line:**
-  - `i18n/resources.ts`.
-  - `AccountsHome`, `LedgerScreen`, `TripList`, `SubscriptionScreen`, and the language and theme screens.
-  - The remaining components, theme tokens, the preference and connectivity stores, and the offline, denied, error and expired screens.
-  - Thin route wrappers of 5 to 20 lines.
-- Backend read only to confirm contracts: `routes/api.php` (dropdowns, loads, driver trips, compensation quote) and `SupportingMasterController::dropdowns`.
+`AUDIT_A_ARCHITECTURE.md`, `AUDIT_A_CODE_QUALITY.md`, `MODULE_IMPLEMENTATION_MATRIX.md`, `TEST_COVERAGE_MATRIX.md`, `MASTER_ISSUE_REGISTER.md`, `CORRECTION_ROADMAP.md`, `CORRECTION_A1_IDENTITY_SECURITY.md` (all in `docs/mobile-audit/`). Progress also in `docs/MOBILE_PROGRESS.md`.
 
 ### Issues
 
-40 new: **1 Critical, 11 High, 22 Medium, 6 Low**. Plus 5 carried-over High test issues (TEST-01 to TEST-05). See `MASTER_ISSUE_REGISTER.md`.
+40 new at Audit A: **1 Critical, 11 High, 22 Medium, 6 Low**. Plus 5 carried-over High test issues (TEST-01 to TEST-05). A1 marked A-SEC-01/02/06, A-FUNC-05, TEST-04 and partial A-OFF-03 as FIX_IMPLEMENTED.
 
 ### Resume point
 
-Audit A has no unfinished items. The next action requires human approval: choose the correction batches and the Env batch in `CORRECTION_ROADMAP.md`, or invoke Audit B. If Audit A is re-opened, start from `MASTER_ISSUE_REGISTER.md`; do not re-scan the files listed above unless their Git hash changed.
+Next action requires human approval: accept Correction A1, then authorize **Correction A2** or Env / Audit B. Do not auto-start the next batch.

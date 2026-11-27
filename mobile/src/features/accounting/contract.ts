@@ -18,6 +18,19 @@ export function hasPermission(permissions: string[], ...names: string[]): boolea
   return names.some((name) => permissions.includes(name));
 }
 
+export type StatementKind = 'payment' | 'fastag' | 'capital';
+
+/** Client gate for statement deep links. The server remains authoritative. Drivers have none of these. */
+export function canReadStatement(kind: StatementKind, permissions: string[]): boolean {
+  if (kind === 'payment') {
+    return hasPermission(permissions, 'accounting.read', 'accounting.manage');
+  }
+  if (kind === 'fastag') {
+    return hasPermission(permissions, 'fastag.read', 'fastag.manage');
+  }
+  return hasPermission(permissions, 'capital.read', 'capital.manage');
+}
+
 /** Recognised receivables outstanding from the ageing report. Null means the report did not return a total. */
 export function reportOutstanding(report: Record<string, unknown> | null): string | null {
   const value = report?.total_outstanding;

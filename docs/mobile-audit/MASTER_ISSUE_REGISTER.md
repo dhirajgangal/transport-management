@@ -1,8 +1,10 @@
 # Mobile master issue register
 
-Audit A, 27 November 2026. Read-only source audit of `mobile/` at `main` `424d8e1`. No application code was changed.
+Audit A, 27 November 2026. Read-only source audit of `mobile/` at `main` `424d8e1`. Correction A1 applied 27 November 2026 (identity / session / statement guards). See `CORRECTION_A1_IDENTITY_SECURITY.md`.
 
-**Evidence labels.** *Confirmed* means the defect is visible in source and needs no runtime assumption. *Suspected* means source makes it likely, but runtime or backend behavior must confirm it. No issue below was reproduced on a device or emulator, because none is available (A-ENV-01).
+**Evidence labels.** *Confirmed* means the defect is visible in source and needs no runtime assumption. *Suspected* means source makes it likely, but runtime or backend behavior must confirm it. Audit A had no device; Correction A1 recorded an attached emulator without Java (A-ENV-01 still blocks native VERIFIED).
+
+**Correction statuses.** OPEN (unchanged) · FIX_IMPLEMENTED (code + automated tests; native/device proof missing) · VERIFIED · CLOSED.
 
 **Severity.** Critical: cross-identity data exposure or wrong financial effect without user error. High: blocks a core workflow, risks a wrong or duplicate financial or operational write, or misstates a reported phase. Medium: wrong or confusing behavior with a workaround, or a maintainability problem that blocks correction. Low: copy, cosmetic, or dead code.
 
@@ -10,14 +12,14 @@ Earlier IDs `TEST-01` to `TEST-05` from `docs/MOBILE_TEST_COVERAGE_AUDIT.md` are
 
 ## Summary
 
-| ID | Sev | Area | Title | Evidence |
-|---|---|---|---|---|
-| A-SEC-01 | Critical | Session / cache | Query cache is never cleared or partitioned on logout, user change or company switch | Confirmed |
-| A-SEC-02 | High | Session | No global handling of 401 during normal use; screens hide the error | Confirmed |
+| ID | Sev | Area | Title | Evidence | Correction |
+|---|---|---|---|---|---|
+| A-SEC-01 | Critical | Session / cache | Query cache is never cleared or partitioned on logout, user change or company switch | Confirmed | **VERIFIED** (A1.1). Native FASTag balances, driver denial, and query-key isolation. |
+| A-SEC-02 | High | Session | No global handling of 401 during normal use; screens hide the error | Confirmed | **VERIFIED** (A1 emulator revoke) |
 | A-SEC-03 | Medium | Config | Production HTTPS assertion exists but is never called | Confirmed |
 | A-SEC-04 | Medium | Driver scope | Driver may open driver and vehicle master lists; master strip is shallow | Suspected (backend decides) |
 | A-SEC-05 | Medium | Identity | Device UUID and idempotency key fall back to time-based strings | Suspected (Hermes runtime) |
-| A-SEC-06 | Medium | Driver scope | Statement, diesel and expense detail screens have no client permission or role guard | Confirmed (client); backend unverified |
+| A-SEC-06 | Medium | Driver scope | Statement, diesel and expense detail screens have no client permission or role guard | Confirmed (client); backend unverified | **VERIFIED** on emulator for statement and trip deep links. Server negatives still Audit D. |
 | A-FIN-01 | High | FASTag recharge | Recharge posts to route wallet while an editable wallet field is shown | Confirmed |
 | A-FIN-02 | High | Financial entry | Financial targets are typed raw record IDs | Confirmed |
 | A-FIN-03 | High | Financial entry | Duplicate-submission gaps: approve, accrue, import, account creation | Confirmed |
@@ -28,7 +30,7 @@ Earlier IDs `TEST-01` to `TEST-05` from `docs/MOBILE_TEST_COVERAGE_AUDIT.md` are
 | A-FUNC-02 | High | Diesel / expense / settlement / compensation | Trip and load chosen by typing numeric IDs | Confirmed |
 | A-FUNC-03 | Medium | Masters | Mutations fail silently; FASTag row is a button without a handler | Confirmed |
 | A-FUNC-04 | Medium | Trip / documents | Unhandled promise rejections: mileage preview, share, file picker, logout, company choice | Confirmed |
-| A-FUNC-05 | Medium | Company context | No in-app company switch; choose-company failure leaves inconsistent state | Confirmed |
+| A-FUNC-05 | Medium | Company context | No in-app company switch; choose-company failure leaves inconsistent state | Confirmed | **VERIFIED** (A1.1). Native company switch plus a failed-select test. |
 | A-FUNC-06 | Medium | Attachments | Receipt uploaded before entry without idempotency; retry duplicates attachments | Confirmed |
 | A-FUNC-07 | Medium | Masters | Edit cannot clear a field | Confirmed |
 | A-FUNC-08 | Medium | Masters | Records without a show route are found by scanning up to 10 list pages | Confirmed |
@@ -38,7 +40,7 @@ Earlier IDs `TEST-01` to `TEST-05` from `docs/MOBILE_TEST_COVERAGE_AUDIT.md` are
 | A-FUNC-12 | Medium | Driver trips | Driver list and detail use owner routes, not `/driver/trips` | Suspected |
 | A-OFF-01 | High | SQLCipher | Encryption gate is `PRAGMA cipher_version` only; no key is applied or managed | Confirmed |
 | A-OFF-02 | High | Sync | No sync networking exists; protocol is pure functions only | Confirmed |
-| A-OFF-03 | Medium | SQLite | Plaintext file created at launch; migration not transactional; quarantine lifecycle gaps | Confirmed |
+| A-OFF-03 | Medium | SQLite | Plaintext file created at launch; migration not transactional; quarantine lifecycle gaps | Confirmed | Partial A1 (reactivate only) |
 | A-ARCH-01 | Medium | Structure | Large multi-purpose components | Confirmed |
 | A-ARCH-02 | Medium | Design system | Shared primitives duplicated inline with hardcoded colors | Confirmed |
 | A-ARCH-03 | Medium | Contract | Generated OpenAPI types unused; responses are untyped records | Confirmed |
@@ -50,31 +52,30 @@ Earlier IDs `TEST-01` to `TEST-05` from `docs/MOBILE_TEST_COVERAGE_AUDIT.md` are
 | A-UI-02 | Low | Dates | Business timezone hardcoded to `Asia/Kolkata` | Confirmed |
 | A-CQ-01 | Low | Dead code | Unused screens and helpers | Confirmed |
 | A-CQ-02 | Low | Types | Unsafe casts and unchecked response casts | Confirmed |
-| A-TEST-01 | High | Tests | All 46 tests are logic or utility; rule helpers tested but not wired | Confirmed |
-| A-ENV-01 | High | Android | No buildable Android environment | Confirmed |
+| A-TEST-01 | High | Tests | All 46 tests are logic or utility; rule helpers tested but not wired | Confirmed | Improved by A1.2 (72 tests). Mounted RN component suite still blocked (TEST-06). |
+| A-ENV-01 | High | Android | No buildable Android environment | Confirmed | Emulator attached; Java/JAVA_HOME still missing |
+| A-NAV-01 | High | Navigation | Hidden tabs with `href: null` return to Home, and the profile logout bar covered lower rows | Confirmed | **FIXED, pending approval** (A1.2). Native taps in `NATIVE_NAVIGATION_MATRIX.md`. |
 
-Counts for the 40 new issues: **1 Critical, 11 High, 22 Medium, 6 Low**. The five carried-over issues TEST-01 to TEST-05 (all High) are listed separately below, for 45 open issues in total.
+Counts (Audit A baseline): **1 Critical, 11 High, 22 Medium, 6 Low** plus TEST-01–TEST-06. After A1.1: A-SEC-01 is **VERIFIED**. After A1.2: A-NAV-01 is fixed on the emulator and awaits approval. It is not CLOSED. Correction A2 has not started.
 
 ## Issue details
 
+### A-NAV-01 — High — Hidden tabs return to Home
+
+- **Status after A1.2:** **FIXED, pending approval.** Tapping Drivers, Diesel, Expenses, Parties, Fuel pumps, Partners, Vehicle types, Expense categories, Locations, Routes, Materials, Document expiry, and Finance no longer leaves the user on Home. Evidence: `CORRECTION_A1_2_NAVIGATION.md` and `NATIVE_NAVIGATION_MATRIX.md`.
+- **Where:** `mobile/app/(app)/_layout.tsx` had `href: null` on those tabs. Expo Router then replaced the focused hidden tab with Home. The profile logout bar in `AppScreen` also covered the lower rows.
+- **Fix:** The screens stay declared with no `href`. The custom tab bar still shows only `tabsForRole`. The scroll view reserves the measured footer height. Owner finance explains that it is not in this version. Drivers still have no accounts tab, and the finance route shows permission denied.
+
 ### A-SEC-01 — Critical — Query cache never cleared or partitioned
 
-- **Where:** `mobile/app/_layout.tsx:26-31` (module-level `QueryClient`); `mobile/src/stores/sessionStore.ts:126-145` (`chooseCompany`) and `:146-172` (`signOut`) never call `queryClient.clear()` or remove queries. No file in `src/` calls `clear`, `removeQueries` or `resetQueries`.
-- **Expected:** After logout, user change or company switch, no data from the previous identity renders.
-- **Actual:** Keys never include the user. These keys omit the company too: `TripDetail.tsx:71,76,84,93,102`; `ExpenseScreens.tsx:184`; `DieselScreens.tsx:207`; `StatementScreen.tsx:30`; `MasterDetail.tsx:213,235,275,327,373,380,435`; `EntryForm.tsx:71`; `app/(app)/accounts/settlement.tsx:28`. Two drivers in one company share `['trips', companyId, status, 'driver']` (`TripList.tsx:44`). `ExpenseDetail` and `DieselDetail` render whenever `data` exists, even after a failed refetch (`ExpenseScreens.tsx:191-192`, `DieselScreens.tsx:214-215`). `StatementScreen` renders cached data with no permission check (`StatementScreen.tsx:18-53`).
-- **Risk:** On a shared device, within the default 5-minute garbage-collection window, the next user or company can see the previous identity's trips, statements, documents or expenses before (or despite) a 403.
-- **Fix:** Clear the query client and abort in-flight queries on sign-out, sign-in and company change, before the next screen mounts. Add user and company to every key through one key factory. Gate detail screens on error before data.
-- **Acceptance:** Owner opens a FASTag statement and logs out; a driver on the same device opens the same route and sees denial with no figures. Same for company A then B with equal numeric IDs.
-- **Verify:** Mounted-provider test plus device run (Audit C/D). **Depends on:** none.
+- **Status after A1.1:** **VERIFIED**. Owner Alpha statement showed ₹4,181.50. Logout, then the Alpha driver on the same route, showed "Permission not available" and no balance. Beta showed ₹7,264.25 only. Opening Alpha's account id while Beta was active showed denial and no amount. Switch back restored ₹4,181.50. Screenshots: `docs/mobile-audit/evidence/a1-final/`.
+- **Equal numeric ids:** `fastag_accounts.id` is a global primary key, so two companies cannot share it. The production `tenantKey` test keeps company A and company B data for the same id 7 apart, and `transitionIdentity` removes both. The emulator check was the real cross-tenant id, which the API answered with 404 and no balance.
+- **Where (Audit A):** `mobile/app/_layout.tsx` module-level `QueryClient`; session store never cleared queries.
+- **A1 fix:** Shared `appQueryClient`; `transitionIdentity` removes tenant queries and aborts in-flight requests; `tenantKey(userId, companyId, …)` on authenticated queries; generation guard in `api/client.ts` rejects delayed responses. A1.1 also pauses protected calls until the company header and the visible company match, and rejects a private download that finishes for an old identity.
 
 ### A-SEC-02 — High — No global 401 handling during use
 
-- **Where:** `mobile/src/api/runtime.ts:14-22` handles only offline/network/server. Screens hide session-ending errors: `TripDetail.tsx:244,301,350`, `EntryForm.tsx:218,252`, `DieselScreens.tsx:170`, `ExpenseScreens.tsx:152`, `TripForm.tsx:158`, `fastag-reconciliation.tsx:69,92`. Only restore and preference sync end the session (`sessionStore.ts:105-110,180-190`).
-- **Expected:** A revoked or expired token returns the user to the expired screen while preserving pending work.
-- **Actual:** After revocation, buttons do nothing visible. The stale token stays in SecureStore until the next cold start.
-- **Fix:** Route `unauthenticated` and `account_inactive` from `onFailure` to one session-end action (clear cache, keep quarantined rows, navigate to `/expired`).
-- **Acceptance:** Revoke the device token server-side; the next request in any screen lands on the expired screen once.
-- **Verify:** Mocked client test plus real revocation (Audit D).
+- **Status after native gate:** **VERIFIED** on the emulator. A synthetic driver token was deleted on `transportpro_testing`. The next refresh showed one "Session ended" screen and no protected rows. Sign-in again restored the driver home. Jest still covers concurrent and stale 401s.
 
 ### A-SEC-03 — Medium — HTTPS assertion unused
 
@@ -98,8 +99,7 @@ Counts for the 40 new issues: **1 Critical, 11 High, 22 Medium, 6 Low**. The fiv
 
 ### A-SEC-06 — Medium — Detail screens without client guard
 
-- **Where:** `StatementScreen.tsx:18-33` (no permission check), `DieselScreens.tsx:200-215` and `ExpenseScreens.tsx:177-192` (no role strip, generic error on 403).
-- **Fix:** Apply the parent list permission and the deep driver strip; show permission denial on 403. **Acceptance:** Direct deep link as driver to a statement shows denial without any request result rendered. **Verify:** Audit D with backend negatives.
+- **Status after native gate:** **VERIFIED** for the client deep link. A driver opening the FASTag statement route and `/trips/5` saw "Permission not available" and no figures, and stayed signed in. Backend policy negatives remain Audit D.
 
 ### A-FIN-01 — High — FASTag recharge target mismatch
 
@@ -166,8 +166,7 @@ Counts for the 40 new issues: **1 Critical, 11 High, 22 Medium, 6 Low**. The fiv
 
 ### A-FUNC-05 — Medium — Company switching
 
-- **Where:** `/companies` is reached only from login (`LoginScreen.tsx:40`); More has no switch entry (`ProfileScreen.tsx:34-53`). `chooseCompany` clears attachments and quarantines rows before `selectMembership`; a failure leaves the old `active` and the button disabled (`sessionStore.ts:126-145`, `CompanySelectScreen.tsx:33-38`).
-- **Fix:** A switch entry on More. Select first, then quarantine, clear the cache and apply in one sequence with rollback on failure. **Acceptance:** A two-company user switches back and forth, and a forced failure keeps the original company usable.
+- **Status after A1.1:** **VERIFIED**. Native switch Alpha → Beta → Alpha changed the FASTag balance with the company. `tests/companySwitch.test.ts` keeps the previous company and header when selection throws, and serializes two overlapping switches. Protected mutations are refused while the switch is in progress.
 
 ### A-FUNC-06 — Medium — Attachment upload ordering
 
@@ -326,7 +325,8 @@ Counts for the 40 new issues: **1 Critical, 11 High, 22 Medium, 6 Low**. The fiv
 | TEST-01 | High | Still open. `tests/accounting.test.ts:47` compares generated keys only. Related to A-FIN-03. |
 | TEST-02 | High | Still open. `.maestro/login.yaml` is the only native flow (5 lines). Blocked by A-ENV-01. |
 | TEST-03 | High | Still open. Related to A-OFF-01 and A-OFF-02. |
-| TEST-04 | High | Still open. Root cause identified as A-SEC-01. |
+| TEST-04 | High | **VERIFIED** with A-SEC-01. Native FASTag figures and driver denial of the same route. |
+| TEST-06 | High | Open. Jest cannot mount React Native screens: `useSyncExternalStore` / maximum update depth with React 19.3.0, RN 0.88.1, Jest 30.5.2, jest-expo 58.0.16, Testing Library 14.1.0. No package change is proposed. |
 | TEST-05 | High | Still open. Root cause identified as A-FUNC-01. |
 
 ## Items for Audit D (backend verification, not mobile defects)

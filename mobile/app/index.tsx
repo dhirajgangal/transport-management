@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -21,13 +22,15 @@ export default function Index() {
   if (booting) {
     return (
       <AppScreen>
-        <BrandMark />
-        <AppText weight="bold" style={{ fontSize: 32 }}>
-          {t('welcome.title')}
-        </AppText>
-        <AppText muted>{t('welcome.subtitle')}</AppText>
-        <AppText>{t('welcome.roles')}</AppText>
-        <LoadingState label={t('session.restoring')} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <BrandMark size={72} />
+          <AppText weight="bold" style={{ fontSize: 32, textAlign: 'center' }}>
+            {t('welcome.title')}
+          </AppText>
+          <AppText muted style={{ textAlign: 'center' }}>{t('welcome.subtitle')}</AppText>
+          <AppText style={{ textAlign: 'center' }}>{t('welcome.roles')}</AppText>
+          <LoadingState label={t('session.restoring')} />
+        </View>
       </AppScreen>
     );
   }

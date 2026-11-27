@@ -20,7 +20,8 @@ import type { MasterDefinition } from '@/features/masters/catalog';
 import { activeSharesValid, asRecord, canManageMasters, masterMutationBlocked, roleMayOpenMaster, stripDriverRestricted } from '@/features/masters/contract';
 import { archiveMaster, loadDropdowns, loadMasterRecord, restoreVehicle } from '@/features/masters/masterApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 import { radius, touchTarget } from '@/theme/tokens';
@@ -31,15 +32,14 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
-  const manage = canManageMasters(role, active?.permissions ?? []);
+  const manage = authenticated && canManageMasters(role, permissions);
   const [confirm, setConfirm] = useState<'archive' | 'restore' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const record = useQuery({
-    queryKey: ['master', definition.kind, id, active?.company.id],
-    enabled: roleMayOpenMaster(role, definition.kind),
+    queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id),
+    enabled: authenticated && roleMayOpenMaster(role, definition.kind),
     queryFn: ({ signal }) => loadMasterRecord(definition, id, role, signal),
     retry: false,
   });
@@ -47,14 +47,14 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
   const archive = useMutation({
     mutationFn: () => archiveMaster(definition, id),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['masters', definition.kind] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
       router.back();
     },
   });
   const restore = useMutation({
     mutationFn: () => restoreVehicle(id),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['master', definition.kind, id] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id) });
       setConfirm(null);
     },
   });
@@ -207,10 +207,12 @@ function moneyKey(key: string): boolean {
 function VehicleSections({ vehicleId, manage, role, blocked }: { vehicleId: number; manage: boolean; role: string; blocked: (message: string) => boolean }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const { userId, companyId, authenticated } = useTenantScope();
   const [driverId, setDriverId] = useState('');
   const [open, setOpen] = useState<'history' | 'documents' | 'partnership' | null>('history');
   const history = useQuery({
-    queryKey: ['vehicle-assignments', vehicleId],
+    queryKey: tenantKey({ userId, companyId }, 'vehicle-assignments', vehicleId),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ assignments: Record<string, unknown>[] }>({ method: 'GET', path: `/vehicles/${vehicleId}/assignments`, signal });
       return response.data.assignments ?? [];
@@ -221,18 +223,18 @@ function VehicleSections({ vehicleId, manage, role, blocked }: { vehicleId: numb
     mutationFn: () => api.request({ method: 'POST', path: `/vehicles/${vehicleId}/assign-driver`, body: { driver_id: Number(driverId) } }),
     onSuccess: async () => {
       setDriverId('');
-      await client.invalidateQueries({ queryKey: ['vehicle-assignments', vehicleId] });
-      await client.invalidateQueries({ queryKey: ['master', 'vehicles', vehicleId] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'vehicle-assignments', vehicleId) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', 'vehicles', vehicleId) });
     },
   });
   const unassign = useMutation({
     mutationFn: () => api.request({ method: 'POST', path: `/vehicles/${vehicleId}/unassign-driver` }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['vehicle-assignments', vehicleId] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'vehicle-assignments', vehicleId) });
     },
   });
   const dropdowns = useQuery({
-    queryKey: ['masters-dropdowns'],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
     enabled: manage,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
@@ -271,9 +273,10 @@ function VehicleSections({ vehicleId, manage, role, blocked }: { vehicleId: numb
 
 function DriverSections({ driverId, manage, role, row, blocked }: { driverId: number; manage: boolean; role: string; row: Record<string, unknown>; blocked: (message: string) => boolean }) {
   const { t } = useTranslation();
+  const { userId, companyId, authenticated } = useTenantScope();
   const rates = useQuery({
-    queryKey: ['driver-rates', driverId],
-    enabled: role !== 'driver' || row.user_id !== undefined,
+    queryKey: tenantKey({ userId, companyId }, 'driver-rates', driverId),
+    enabled: authenticated && (role !== 'driver' || row.user_id !== undefined),
     queryFn: async ({ signal }) => api.request<Record<string, unknown>>({ method: 'GET', path: `/driver-compensation/rates?driver_id=${driverId}`, signal }),
     retry: false,
   });
@@ -299,13 +302,14 @@ function DriverSections({ driverId, manage, role, row, blocked }: { driverId: nu
 function DriverLogin({ driverId, blocked }: { driverId: number; blocked: (message: string) => boolean }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const { userId, companyId } = useTenantScope();
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const login = useMutation({
     mutationFn: () => api.request({ method: 'POST', path: `/drivers/${driverId}/create-login`, body: { password, email: email.trim() === '' ? undefined : email.trim() } }),
     onSuccess: async () => {
       setPassword('');
-      await client.invalidateQueries({ queryKey: ['master', 'drivers', driverId] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', 'drivers', driverId) });
     },
   });
   return (
@@ -323,8 +327,10 @@ function PumpRates({ pumpId, manage, blocked }: { pumpId: number; manage: boolea
   const client = useQueryClient();
   const [rate, setRate] = useState('');
   const [effective, setEffective] = useState('');
+  const { userId, companyId, authenticated } = useTenantScope();
   const rates = useQuery({
-    queryKey: ['pump-rates', pumpId],
+    queryKey: tenantKey({ userId, companyId }, 'pump-rates', pumpId),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ rates: Record<string, unknown>[] }>({ method: 'GET', path: `/fuel-pumps/${pumpId}/rates`, signal });
       return response.data.rates ?? [];
@@ -336,8 +342,8 @@ function PumpRates({ pumpId, manage, blocked }: { pumpId: number; manage: boolea
     onSuccess: async () => {
       setRate('');
       setEffective('');
-      await client.invalidateQueries({ queryKey: ['pump-rates', pumpId] });
-      await client.invalidateQueries({ queryKey: ['master', 'fuel-pumps', pumpId] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'pump-rates', pumpId) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', 'fuel-pumps', pumpId) });
     },
   });
   return (
@@ -369,15 +375,17 @@ function PartnershipPanel({ vehicleId, manage, blocked }: { vehicleId: number; m
   const [percent, setPercent] = useState('');
   const [partnerId2, setPartnerId2] = useState('');
   const [percent2, setPercent2] = useState('');
+  const { userId, companyId, authenticated } = useTenantScope();
   const history = useQuery({
-    queryKey: ['vehicle-partnerships', vehicleId],
+    queryKey: tenantKey({ userId, companyId }, 'vehicle-partnerships', vehicleId),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ vehicle_partners: Record<string, unknown>[] }>({ method: 'GET', path: `/vehicles/${vehicleId}/partnerships`, signal });
       return (response.data.vehicle_partners ?? []).map((row) => stripDriverRestricted(row, 'owner'));
     },
     retry: false,
   });
-  const dropdowns = useQuery({ queryKey: ['masters-dropdowns'], enabled: manage, queryFn: ({ signal }) => loadDropdowns(signal), retry: false });
+  const dropdowns = useQuery({ queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'), enabled: authenticated && manage, queryFn: ({ signal }) => loadDropdowns(signal), retry: false });
   const second = percent2.trim() !== '';
   const percents = second ? [percent, percent2] : [percent];
   const shares = [
@@ -395,7 +403,7 @@ function PartnershipPanel({ vehicleId, manage, blocked }: { vehicleId: number; m
       },
     }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['vehicle-partnerships', vehicleId] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'vehicle-partnerships', vehicleId) });
     },
   });
   const valid = partnerId !== '' && effective.trim() !== '' && (!second || partnerId2 !== '') && activeSharesValid(percents, status);
@@ -431,8 +439,10 @@ function DocumentsPanel({ path, manage, kinds, blocked }: { path: string; manage
   const [expires, setExpires] = useState('');
   const [file, setFile] = useState<PickedDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const { userId, companyId, authenticated } = useTenantScope();
   const documents = useQuery({
-    queryKey: ['documents', path],
+    queryKey: tenantKey({ userId, companyId }, 'documents', path),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ documents: Record<string, unknown>[] }>({ method: 'GET', path, signal });
       return response.data.documents ?? [];
@@ -449,7 +459,7 @@ function DocumentsPanel({ path, manage, kinds, blocked }: { path: string; manage
     onSuccess: async () => {
       setFile(null);
       setExpires('');
-      await client.invalidateQueries({ queryKey: ['documents', path] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'documents', path) });
     },
   });
   return (

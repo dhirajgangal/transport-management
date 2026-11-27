@@ -18,10 +18,11 @@ import { asRecord, collectionOf } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { documentForm, pickPrivateDocument, sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
-import { canEnterDiesel, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, textOf } from '@/features/operations/contract';
+import { canEnterDiesel, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadDiesel, readClassified } from '@/features/operations/operationsApi';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
@@ -31,11 +32,10 @@ export function DieselList() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
-  const allowed = canEnterDiesel(active?.permissions ?? []) || role === 'owner' || role === 'office_staff';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && (canEnterDiesel(permissions) || role === 'owner' || role === 'office_staff');
   const list = useInfiniteQuery({
-    queryKey: ['diesel', active?.company.id, role],
+    queryKey: tenantKey({ userId, companyId }, 'diesel', role),
     enabled: allowed,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadDiesel(role, pageParam, signal),
@@ -73,7 +73,7 @@ export function DieselList() {
         )}
         ListFooterComponent={list.hasNextPage ? <AppButton label={t('ops.loadMore')} variant="secondary" onPress={() => { void list.fetchNextPage(); }} /> : undefined}
       />
-      {canEnterDiesel(active?.permissions ?? []) ? (
+      {canEnterDiesel(permissions) ? (
         <View style={{ padding: 18, paddingBottom: 12 }}>
           <AppButton label={t('ops.addDiesel')} onPress={() => router.push('/(app)/diesel/new')} />
         </View>
@@ -88,16 +88,16 @@ export function DieselForm({ tripId }: { tripId: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
+    enabled: authenticated,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
   });
   const vehicles = useQuery({
-    queryKey: ['diesel-vehicles', active?.company.id, role],
+    queryKey: tenantKey({ userId, companyId }, 'diesel-vehicles', role),
     queryFn: async ({ signal }) => {
       if ((options.data?.vehicles ?? []).length > 0) {
         return options.data?.vehicles ?? [];
@@ -105,7 +105,7 @@ export function DieselForm({ tripId }: { tripId: string }) {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: '/vehicles?per_page=100', signal });
       return collectionOf(response.data, 'vehicles').map((row) => ({ id: Number(row.id), label: textOf(row, 'registration_number') }));
     },
-    enabled: options.isSuccess || role === 'driver',
+    enabled: authenticated && (options.isSuccess || role === 'driver'),
     retry: false,
   });
   const [vehicleId, setVehicleId] = useState('');
@@ -155,11 +155,11 @@ export function DieselForm({ tripId }: { tripId: string }) {
     },
     onSuccess: async () => {
       setIdempotencyKey(newIdempotencyKey());
-      await client.invalidateQueries({ queryKey: ['diesel'] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'diesel') });
       router.back();
     },
   });
-  if (!canEnterDiesel(active?.permissions ?? [])) {
+  if (!authenticated || !canEnterDiesel(permissions)) {
     return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
   }
   const classified = readClassified(save.error);
@@ -202,17 +202,28 @@ export function DieselDetail({ id }: { id: number }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const role = useSessionStore((state) => state.active?.role ?? '');
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && (canEnterDiesel(permissions) || role === 'owner' || role === 'office_staff');
   const entry = useQuery({
-    queryKey: ['diesel-entry', id, role],
+    queryKey: tenantKey({ userId, companyId }, 'diesel-entry', id, role),
+    enabled: allowed,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/diesel-entries/${id}`, signal });
-      return asRecord(response.data.diesel_entry);
+      return asRecord(stripDriverTree(response.data.diesel_entry, role));
     },
     retry: false,
   });
+  if (!allowed) {
+    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+  }
   if (entry.isLoading) return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}><LoadingState /></View>;
-  if (!entry.data) return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><ErrorState onRetry={() => { void entry.refetch(); }} /></View>;
+  const error = readClassified(entry.error);
+  if (entry.isError || !entry.data) {
+    if (error?.kind === 'forbidden' || error?.kind === 'not_found' || error?.kind === 'unauthenticated') {
+      return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+    }
+    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><ErrorState onRetry={() => { void entry.refetch(); }} /></View>;
+  }
   const receipt = textOf(entry.data, 'receipt_attachment_id');
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, gap: 8 }}>

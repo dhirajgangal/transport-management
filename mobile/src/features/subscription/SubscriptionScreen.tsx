@@ -14,16 +14,17 @@ import { LoadingState } from '@/components/LoadingState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SubscriptionBlockedState } from '@/components/SubscriptionBlockedState';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { formatBusinessDate, formatInr } from '@/utils/money';
 
 export function SubscriptionScreen() {
   const { t } = useTranslation();
   const locale = usePreferenceStore((state) => state.locale);
-  const active = useSessionStore((state) => state.active);
-  const canRead = active?.role === 'owner' || active?.permissions.includes('subscription.read') === true;
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const canRead = authenticated && (role === 'owner' || permissions.includes('subscription.read'));
   const query = useQuery({
-    queryKey: ['subscription-current', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'subscription-current'),
     enabled: canRead,
     queryFn: async () => (await getSubscriptionCurrent(api)).data,
     retry: false,

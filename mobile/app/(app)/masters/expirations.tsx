@@ -12,7 +12,8 @@ import { ErrorState } from '@/components/ErrorState';
 import { LoadingState } from '@/components/LoadingState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { asRecord } from '@/features/masters/contract';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 
@@ -21,9 +22,10 @@ export default function ExpirationsRoute() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
+  const { userId, companyId, authenticated } = useTenantScope();
   const query = useQuery({
-    queryKey: ['document-expirations', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'document-expirations'),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<{ documents: unknown[] }>({ method: 'GET', path: '/documents/expirations', signal });
       return response.data.documents ?? [];

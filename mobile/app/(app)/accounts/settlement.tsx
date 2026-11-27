@@ -12,7 +12,8 @@ import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { loadObject, recordOf } from '@/features/accounting/accountingApi';
 import { hasPermission } from '@/features/accounting/contract';
 import { textOf } from '@/features/operations/contract';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 
@@ -21,11 +22,11 @@ export default function SettlementRoute() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const permissions = useSessionStore((state) => state.active?.permissions ?? []);
+  const { userId, companyId, permissions, authenticated } = useTenantScope();
   const [tripId, setTripId] = useState('');
-  const allowed = hasPermission(permissions, 'trips.commercial.read');
+  const allowed = authenticated && hasPermission(permissions, 'trips.commercial.read');
   const settlement = useQuery({
-    queryKey: ['advance-settlement', tripId],
+    queryKey: tenantKey({ userId, companyId }, 'advance-settlement', tripId),
     enabled: allowed && tripId.trim() !== '',
     queryFn: async ({ signal }) => recordOf((await loadObject(`/trips/${tripId.trim()}/advance-settlement`, signal)).advance_settlement),
     retry: false,
@@ -40,7 +41,7 @@ export default function SettlementRoute() {
       <AppText muted>{t('ops.notExpense')}</AppText>
       <AppInput label={t('ops.tripsTitle')} value={tripId} onChangeText={setTripId} keyboardType="number-pad" />
       {settlement.isError ? <ErrorState onRetry={() => { void settlement.refetch(); }} /> : null}
-      {row ? (
+      {!settlement.isError && row ? (
         <View style={{ gap: 4 }}>
           <AppText>{t('ops.advanceTotal')} {formatInr(textOf(row, 'total_advance_amount'))}</AppText>
           <AppText>{t('ops.approvedExpenses')} {formatInr(textOf(row, 'total_actual_expense_amount'))}</AppText>

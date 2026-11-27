@@ -19,7 +19,8 @@ import { clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, textOf } f
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 
@@ -31,18 +32,17 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const permissions = useSessionStore((state) => state.active?.permissions ?? []);
-  const companyId = useSessionStore((state) => state.active?.company.id);
+  const { userId, companyId, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
-  const allowed = allowedFor(kind, permissions);
+  const allowed = authenticated && allowedFor(kind, permissions);
   const options = useQuery({
-    queryKey: ['masters-dropdowns', companyId],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
     enabled: allowed,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
   });
   const payments = useQuery({
-    queryKey: ['payment-accounts', companyId],
+    queryKey: tenantKey({ userId, companyId }, 'payment-accounts'),
     enabled: allowed,
     queryFn: ({ signal }) => loadRows('/accounting/payment-accounts', 'payment_accounts', signal),
     retry: false,
@@ -68,7 +68,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   const [confirming, setConfirming] = useState(false);
   const [key, setKey] = useState(newIdempotencyKey);
   const entries = useQuery({
-    queryKey: ['compensation-entries', tripId],
+    queryKey: tenantKey({ userId, companyId }, 'compensation-entries', tripId),
     enabled: kind === 'compensation' && tripId.trim() !== '',
     queryFn: ({ signal }) => loadRows(`/trips/${tripId.trim()}/compensation-entries`, 'compensation_entries', signal),
     retry: false,
@@ -197,7 +197,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
     },
     onSuccess: async () => {
       setKey(newIdempotencyKey());
-      await client.invalidateQueries({ queryKey: ['accounting-list'] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
       router.back();
     },
   });

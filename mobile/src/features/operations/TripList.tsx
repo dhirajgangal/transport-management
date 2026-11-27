@@ -16,7 +16,8 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import { canManageTrips, canReadTrips, textOf, TRIP_STATUSES } from '@/features/operations/contract';
 import { loadTrips } from '@/features/operations/operationsApi';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 
@@ -34,14 +35,12 @@ export function TripList() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
-  const permissions = active?.permissions ?? [];
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const [status, setStatus] = useState('all');
-  const allowed = canReadTrips(permissions);
+  const allowed = authenticated && canReadTrips(permissions);
   const manage = canManageTrips(permissions);
   const list = useInfiniteQuery({
-    queryKey: ['trips', active?.company.id, status, role],
+    queryKey: tenantKey({ userId, companyId }, 'trips', status, role),
     enabled: allowed,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadTrips({ page: pageParam, status, role }, signal),

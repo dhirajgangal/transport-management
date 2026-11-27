@@ -4,14 +4,14 @@ No native screenshot was captured. Android `adb` reported no device, and no AVD 
 
 | Screen | Reference | Status | Notes |
 |--------|-----------|--------|-------|
-| Login | `TransportPro_Mobile_UI_V2_1/screens/shared/light/login.png` | PENDING_NATIVE | Gujarati title, subtitle, identifier, password, forgot-password row, and footer copy match `screens.js`. Forgot password does not start a reset. The back control appears only when navigation can go back. Touch targets are 48dp; the kit header icon is 42px. |
+| Login | `TransportPro_Mobile_UI_V2_1/screens/shared/light/login.png` | PARTIAL | Header now matches the kit: back control, title and subtitle, 42px truck mark. Fields sit in one card with soft fills. Forgot password is a soft row and does not start a reset. The primary button has a trailing chevron. Copy follows the active language, so an English device does not show the Gujarati strings in the PNG. The back control stays visible to match the kit and navigates only when history exists. |
 | Welcome / splash | `screens/shared` welcome | PENDING_NATIVE | Brand and Gujarati subtitle. No start action that skips login. |
-| Language | `shared:language` | PENDING_NATIVE | Three languages. Continue applies the choice. |
-| Company | `shared:company-switch` | PENDING_NATIVE | Rows come from memberships. Demo Transport names from the PNG are not hardcoded. |
-| Settings appearance | `shared:settings` | PENDING_NATIVE | System / Light / Dark. Notifications, help, and privacy are unavailable. |
-| Profile | `shared:profile` | PENDING_NATIVE | Name and contact from the API. Password change and devices are unavailable. |
-| Access denied | `shared:access-denied` | PENDING_NATIVE | Copy matches the kit. |
-| Error | `shared:error-state` | PENDING_NATIVE | Copy matches the kit. |
+| Language | `screens/shared/light/language.png` | PARTIAL | Header, one grouped card, native name plus English name, check, and one Continue button. The globe illustration is not in the app. |
+| Company | `screens/shared/light/company-switch.png` | PARTIAL | One grouped card, role icon, check on the selected membership, note banner, and one Continue button. Names come from memberships. |
+| Settings appearance | `screens/shared/light/settings.png` | PARTIAL | Appearance is a grouped System / Light / Dark list with a check. Language, notifications, help, and privacy stay on the profile list. Unavailable rows do not open a new flow. |
+| Profile | `screens/shared/light/profile.png` | PARTIAL | Header, initials, name, and contact from the API, grouped rows, and a bottom log-out button. Password change and devices stay unavailable. Extra master links stay because they are working routes. |
+| Access denied | `screens/shared/light/access-denied.png` | PARTIAL | Centered card, icon, title, body, and a back button. |
+| Error | `screens/shared/light/error-state.png` | PARTIAL | Centered card, icon, title, body, and retry when a retry action exists. |
 | Offline | `shared:onboarding-offline` | PENDING_NATIVE | Sample queue counts from `offline-sync` are not shown. |
 | Session expired | No V2.1 PNG | REFERENCE_MISSING | Uses the error-screen structure. |
 | Subscription | `company:subscription` | PENDING_NATIVE | Sample “8 days” and “12 / 60” are not shown. |

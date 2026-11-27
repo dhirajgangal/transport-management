@@ -19,5 +19,7 @@ export const api = createApiClient({
     if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'server') {
       useConnectivityStore.getState().markApiReachable(false);
     }
+    // Session-ending 401 / account_inactive is handled inside the client via reportSessionExpired
+    // with the request's identity generation. Ordinary 403, 409, 422 and network errors stay put.
   },
 });

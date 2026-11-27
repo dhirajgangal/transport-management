@@ -2,6 +2,24 @@ import type { KitIconName } from '@/components/KitIcon';
 
 export type AppTab = 'home' | 'vehicles' | 'trips' | 'accounts' | 'more';
 
+/** Authenticated screens that are not tab-bar items. They must stay declared without `href: null`. */
+export const screensBeyondTabBar = [
+  'drivers',
+  'diesel',
+  'expenses',
+  'parties',
+  'fuel',
+  'partners',
+  'masters',
+  'profile',
+  'finance',
+] as const;
+
+/** Expo Router redirects a tab with `href: null` back to Home. These screens stay reachable. */
+export function reachableTabOptions(): Record<string, never> {
+  return {};
+}
+
 export type ModuleId = 'vehicles' | 'drivers' | 'trips' | 'diesel' | 'expenses' | 'parties' | 'fuel';
 
 export type ModuleLink = {

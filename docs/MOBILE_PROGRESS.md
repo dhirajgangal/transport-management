@@ -1,5 +1,17 @@
 # Mobile progress
 
+## Correction A1.2 — navigation at the approval gate (27 November 2026)
+
+Dashboard and profile destinations that returned to Home now open. Expo Router was sending `href: null` tabs back to Home. The profile Log out bar no longer sits on top of the last row; a row on the fold still needs a scroll. Owner, staff home, and driver home were checked on `emulator-5554` against `transportpro_testing`. The QA driver finance route shows permission denied and no amount. Report: `docs/mobile-audit/CORRECTION_A1_2_NAVIGATION.md`.
+
+Jest: 9 suites, 72 passed. TypeScript and ESLint passed. Expo Doctor 20/20. PHPUnit was not run, so the QA rows were not wiped. **STOP.** Correction A2 was not started.
+
+## Correction A1.1 — identity closure at the approval gate (27 November 2026)
+
+A-SEC-01 is **VERIFIED** on emulator `emulator-5554` with Expo Go 58.0.6 against `transportpro_testing` at `http://10.0.2.2:8001/api/v1`. Alpha's FASTag statement showed ₹4,181.50 and Beta's showed ₹7,264.25. The other company's account id showed denial and no amount. After logout, the driver opening the same route saw denial and no amount. An invalid toll date returned a validation message and left the owner signed in.
+
+`transportpro` was not wiped. Jest: 8 suites, 70 passed. TypeScript and ESLint passed. Expo Doctor 20/20. Backend auth and driver tests: 9 passed, 49 assertions. A native delayed response, a native attachment download, and a real pending SQLite row were not executed. SQLCipher remains Phase 5.1. **STOP.** Correction A2 was not started.
+
 ## Mobile Phase 1 — foundation, design system, authentication, role navigation
 
 Status: **at the approval gate**. Native visual approval is **pending**. The eleven Phase 8C Super Admin screenshot candidates were not touched. The three approved authentication baselines were not overwritten. `transportpro` was not wiped. No backend migration or business route was added.
@@ -133,22 +145,50 @@ Phase 5 implements protocol 1.0 ordering, acknowledgements, cursor commit, confl
 | PHPStan | Passed, 0 errors |
 | OpenAPI | Unchanged at 0.19.5. Route coverage is inside the 258-test suite |
 
-## Mobile Recovery Audit A — at the human approval gate
+## Mobile Recovery Audit A — complete; Correction A1 at the approval gate
 
-27 November 2026. Read-only. No application, backend or admin code changed. Nothing was installed, committed or rebuilt. Reports are in `docs/mobile-audit/`.
+27 November 2026. Audit A was read-only. Correction A1 (identity boundary / session security) was then authorized and implemented. Reports are in `docs/mobile-audit/`, including `CORRECTION_A1_IDENTITY_SECURITY.md`.
+
+### Audit A gates (historical)
 
 | Command in `mobile/` | Result |
 |---|---|
 | `npx tsc --noEmit` | Exit 0 |
 | `npx eslint . --max-warnings 0` | Exit 0 |
-| `npx jest --ci` | 6 suites, 46 tests passed. All are logic or utility tests; no component, real-API or native tests exist |
+| `npx jest --ci` | 6 suites, 46 tests passed (logic/utility) |
 | `npx expo-doctor` | 20/20 passed |
-| Android | Java 1.8.0_351; `JAVA_HOME` and `ANDROID_HOME` unset; no AVD; `adb devices` empty; no dev client |
 
-Findings: 40 new issues (1 Critical, 11 High, 22 Medium, 6 Low) plus TEST-01 to TEST-05. The Critical issue is that the query cache is not cleared or partitioned across logout, user change or company switch.
+Findings: 40 new issues (1 Critical, 11 High, 22 Medium, 6 Low) plus TEST-01 to TEST-05. Critical A-SEC-01: query cache not cleared or partitioned.
 
-Status correction: the Phase 5 entry above describes protocol logic only. No sync request, device registration, cursor storage or pending-row insert is wired into the app, and the encryption gate does not apply a key. See A-OFF-01 and A-OFF-02.
+### Correction A1 gates (this run)
 
-Next: human approval of correction batches and of the Android toolchain setup in `docs/mobile-audit/CORRECTION_ROADMAP.md`. Audit B was not started.
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | Exit 0 |
+| `npx eslint . --max-warnings 0` | Exit 0 |
+| `npx jest --ci --watchman=false` | **7 suites, 62 tests passed** (16 new production-path identity tests) |
+| `npx expo-doctor` | **20/20** |
+| Backend | `MobileAuthTest` 5 passed / 30 assertions; `DriverPermissionsAndProfitTest` 4 passed / 19 assertions on `transportpro_testing` |
+| Native | Emulator `emulator-5554` attached; AVD `Medium_Phone`; `ANDROID_HOME` set; **Java / JAVA_HOME missing**; no synthetic-account native verification |
+
+A1 fixed: A-SEC-01, A-SEC-02, A-FUNC-05, A-SEC-06, A-OFF-03 reactivation, TEST-04 → **FIX_IMPLEMENTED** (not CLOSED; native proof outstanding).
+
+Status correction: Phase 5 remains protocol logic only (A-OFF-01, A-OFF-02). SQLCipher not verified. Offline operational writes not enabled.
+
+### Correction A1 native gate (same day)
+
+Expo Go 58.0.6 on `emulator-5554` / AVD `Medium_Phone`. API on port 8001, database `transportpro_testing`. Java still absent; Expo Go did not need it. Maestro not installed.
+
+| Scenario | Result |
+|---|---|
+| Company Alpha ↔ Beta vehicles and trips | PASS |
+| Logout then User B (Gamma only); back navigation | PASS |
+| Driver tabs, empty trip list, statement and trip deep-link denial | PASS |
+| Revoked driver token → one "Session ended" screen → sign in again | PASS |
+| Delayed response, live 422, pending SQLite row | NOT_EXECUTED on device |
+
+A-SEC-02 and client A-SEC-06 are **VERIFIED**. A-SEC-01 stays **FIX_IMPLEMENTED** because a distinctive FASTag statement balance and equal numeric ids were not shown. Screenshots: `docs/mobile-audit/evidence/a1-native/`.
+
+**STOP.** Next requires human approval. Correction A2, Audit B, Phase 5.1, and GPS were not started.
 
 

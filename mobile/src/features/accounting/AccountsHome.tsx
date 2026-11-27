@@ -16,7 +16,8 @@ import {
   reportOutstanding,
   unallocatedCounts,
 } from '@/features/accounting/contract';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
@@ -26,23 +27,22 @@ export function AccountsHome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const permissions = active?.permissions ?? [];
-  const allowed = canReadAccounting(permissions);
+  const { userId, companyId, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && canReadAccounting(permissions);
   const receivables = useQuery({
-    queryKey: ['accounting-receivables', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'accounting-receivables'),
     enabled: allowed,
     queryFn: ({ signal }) => loadObject('/accounting/reports/receivables', signal),
     retry: false,
   });
   const payables = useQuery({
-    queryKey: ['accounting-payables', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'accounting-payables'),
     enabled: allowed,
     queryFn: ({ signal }) => loadObject('/accounting/reports/payables', signal),
     retry: false,
   });
   const unallocated = useQuery({
-    queryKey: ['accounting-unallocated', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'accounting-unallocated'),
     enabled: allowed,
     queryFn: ({ signal }) => loadObject('/accounting/reports/unallocated', signal),
     retry: false,

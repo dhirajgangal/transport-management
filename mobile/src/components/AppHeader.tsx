@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
+import { BrandMark } from '@/components/BrandMark';
 import { IconButton } from '@/components/IconButton';
-import { useTranslation } from 'react-i18next';
 
 export function AppHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const router = useRouter();
@@ -16,11 +17,12 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle?: strin
         <View style={{ width: 48 }} />
       )}
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText weight="bold" style={{ fontSize: 28 }}>
+        <AppText weight="bold" style={{ fontSize: 22 }}>
           {title}
         </AppText>
-        {subtitle ? <AppText muted>{subtitle}</AppText> : null}
+        {subtitle ? <AppText muted style={{ fontSize: 13 }}>{subtitle}</AppText> : null}
       </View>
+      <BrandMark size={42} />
     </View>
   );
 }

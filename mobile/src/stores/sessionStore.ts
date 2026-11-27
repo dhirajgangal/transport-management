@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 
 import { getMe, login as loginRequest, logout as logoutRequest, selectMembership, updatePreferences } from '@/api/auth';
-import { setActiveCompanyId } from '@/api/companyContext';
 import type { ClassifiedError } from '@/api/errors';
 import { classifyHttpError, shouldEndSession } from '@/api/errors';
 import type { AuthUser, Membership } from '@/api/types';
@@ -12,11 +11,23 @@ import { isKnownRole } from '@/navigation/roles';
 import { clearToken } from '@/security/memoryStore';
 import { secureStore } from '@/security/secureStore';
 import { clearPrivateAttachmentCache } from '@/features/documents/privateFile';
-import { logoutSession, persistLogin, restoreSession } from '@/session/sessionFlow';
+import {
+  appQueryClient,
+  isCurrentGeneration,
+  isProtectedWorkPaused,
+  pauseProtectedWork,
+  releaseProtectedWork,
+  runExclusive,
+  setSessionExpiryHandler,
+  transitionIdentity,
+} from '@/session/identityBoundary';
+import { persistLogin, restoreSession } from '@/session/sessionFlow';
 import { api } from '@/api/runtime';
 
 type SessionState = {
   booting: boolean;
+  /** False while the company header and the visible company are being changed together. */
+  sessionCoherent: boolean;
   destination: AppDestination;
   user: AuthUser | null;
   memberships: Membership[];
@@ -28,8 +39,39 @@ type SessionState = {
   applyUser: (user: AuthUser) => void;
 };
 
-function applyActive(membership: Membership | null): void {
-  setActiveCompanyId(membership?.company.id ?? null);
+function hideTenantData(): void {
+  appQueryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'public' });
+}
+
+export function quarantinePendingSql(userId: number, companyId: number): { sql: string; params: number[] }[] {
+  return [
+    {
+      sql: 'UPDATE pending_operations SET quarantined = 1 WHERE user_id = ? AND company_id = ?',
+      params: [userId, companyId],
+    },
+    {
+      sql: 'UPDATE pending_attachments SET quarantined = 1 WHERE user_id = ? AND company_id = ?',
+      params: [userId, companyId],
+    },
+  ];
+}
+
+async function reactivatePending(userId: number, companyId: number): Promise<void> {
+  const executor = appDatabaseExecutor();
+  if (!executor) {
+    return;
+  }
+  await createOfflineRepository(executor).activateCompany(userId, companyId);
+}
+
+async function quarantinePending(userId: number, companyId: number): Promise<void> {
+  const executor = appDatabaseExecutor();
+  if (!executor) {
+    return;
+  }
+  for (const statement of quarantinePendingSql(userId, companyId)) {
+    await executor.run(statement.sql, statement.params);
+  }
 }
 
 async function finishWithMemberships(
@@ -43,25 +85,93 @@ async function finishWithMemberships(
     const selected = await selectMembership(api, memberships[0].company.id);
     resolved = selected.data.membership;
   }
-  applyActive(resolved);
-  const destination: AppDestination = !resolved
-    ? memberships.length > 1
-      ? 'companies'
-      : 'denied'
-    : isKnownRole(resolved.role)
-      ? 'home'
-      : 'denied';
-  set({
-    booting: false,
-    user,
-    memberships,
-    active: resolved,
-    destination,
-  });
+  pauseProtectedWork();
+  try {
+    hideTenantData();
+    transitionIdentity({
+      userId: user.id,
+      companyId: resolved?.company.id ?? null,
+    });
+    if (resolved) {
+      await reactivatePending(user.id, resolved.company.id);
+    }
+    const destination: AppDestination = !resolved
+      ? memberships.length > 1
+        ? 'companies'
+        : 'denied'
+      : isKnownRole(resolved.role)
+        ? 'home'
+        : 'denied';
+    set({
+      booting: false,
+      sessionCoherent: true,
+      user,
+      memberships,
+      active: resolved,
+      destination,
+    });
+  } finally {
+    releaseProtectedWork();
+  }
 }
+
+async function endAuthenticatedSession(input: {
+  destination: 'login' | 'expired';
+  revoke?: boolean;
+  userId: number | null;
+  companyId: number | null;
+}): Promise<void> {
+  useSessionStore.setState({ sessionCoherent: false });
+  pauseProtectedWork();
+  try {
+    hideTenantData();
+    transitionIdentity({ userId: null, companyId: null });
+    await clearPrivateAttachmentCache();
+    if (input.userId !== null && input.companyId !== null) {
+      await quarantinePending(input.userId, input.companyId);
+    }
+    if (input.revoke) {
+      try {
+        await logoutRequest(api);
+      } catch {
+        // Token may already be invalid. Local cleanup continues.
+      }
+    }
+    await clearToken(secureStore);
+    useSessionStore.setState({
+      user: null,
+      memberships: [],
+      active: null,
+      destination: input.destination,
+      booting: false,
+      sessionCoherent: true,
+    });
+  } finally {
+    releaseProtectedWork();
+  }
+}
+
+setSessionExpiryHandler((generation) => {
+  void runExclusive(async () => {
+    if (!isCurrentGeneration(generation)) {
+      return;
+    }
+    const state = useSessionStore.getState();
+    if (!state.user) {
+      return;
+    }
+    await endAuthenticatedSession({
+      destination: 'expired',
+      revoke: false,
+      userId: state.user.id,
+      companyId: state.active?.company.id ?? null,
+    });
+  });
+});
 
 export const useSessionStore = create<SessionState>((set, get) => ({
   booting: true,
+  sessionCoherent: true,
   destination: 'login',
   user: null,
   memberships: [],
@@ -88,8 +198,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
             : classifyHttpError({ status: null, body: null, networkFailure: true }),
       });
       if (result.destination === 'login' || result.destination === 'expired') {
-        applyActive(null);
-        set({ booting: false, destination: result.destination, user: null, memberships: [], active: null });
+        transitionIdentity({ userId: null, companyId: null });
+        set({ booting: false, sessionCoherent: true, destination: result.destination, user: null, memberships: [], active: null });
         return;
       }
       if (result.destination === 'offline' || result.destination === 'error') {
@@ -103,72 +213,114 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       await finishWithMemberships(set, result.user, result.memberships, result.active);
     } catch (error) {
       if (isClassified(error) && shouldEndSession(error)) {
-        await clearToken(secureStore);
-        applyActive(null);
-        set({ booting: false, destination: 'expired', user: null, memberships: [], active: null });
+        await endAuthenticatedSession({
+          destination: 'expired',
+          revoke: false,
+          userId: get().user?.id ?? null,
+          companyId: get().active?.company.id ?? null,
+        });
         return;
       }
       set({ booting: false, destination: 'error' });
     }
   },
   async signIn(login, password, deviceUuid, platform) {
-    const response = await loginRequest(api, {
-      login,
-      password,
-      device_uuid: deviceUuid,
-      device_name: 'TransportPro',
-      platform,
+    await runExclusive(async () => {
+      const previousUser = get().user;
+      const previousCompany = get().active?.company.id ?? null;
+      if (previousUser) {
+        set({ sessionCoherent: false });
+        pauseProtectedWork();
+        try {
+          hideTenantData();
+          transitionIdentity({ userId: null, companyId: null });
+          await clearPrivateAttachmentCache();
+          if (previousCompany !== null) {
+            await quarantinePending(previousUser.id, previousCompany);
+          }
+          set({ user: null, memberships: [], active: null });
+        } catch (error) {
+          releaseProtectedWork();
+          set({ sessionCoherent: true });
+          throw error;
+        }
+      }
+      try {
+        const response = await loginRequest(api, {
+          login,
+          password,
+          device_uuid: deviceUuid,
+          device_name: 'TransportPro',
+          platform,
+        });
+        await persistLogin(secureStore, response.data.token);
+        await finishWithMemberships(set, response.data.user, response.data.memberships, null);
+      } catch (error) {
+        if (isProtectedWorkPaused()) {
+          releaseProtectedWork();
+        }
+        if (!get().sessionCoherent) {
+          set({ sessionCoherent: true });
+        }
+        throw error;
+      }
     });
-    await persistLogin(secureStore, response.data.token);
-    await finishWithMemberships(set, response.data.user, response.data.memberships, null);
   },
   async chooseCompany(companyId) {
-    const previous = get().active?.company.id ?? null;
-    if (previous !== null && previous !== companyId && get().user) {
-      await clearPrivateAttachmentCache();
-      const executor = appDatabaseExecutor();
-      if (executor) {
-        await createOfflineRepository(executor).activateCompany(get().user!.id, companyId);
+    await runExclusive(async () => {
+      const user = get().user;
+      if (!user) {
+        throw classifyHttpError({
+          status: 401,
+          body: { error: { code: 'unauthenticated', message: 'Not signed in.' } },
+        });
       }
-    }
-    const selected = await selectMembership(api, companyId);
-    const membership = selected.data.membership;
-    if (!membership) {
-      set({ destination: 'denied', active: null });
-      return;
-    }
-    applyActive(membership);
-    set({
-      active: membership,
-      destination: isKnownRole(membership.role) ? 'home' : 'denied',
+      const previousCompanyId = get().active?.company.id ?? null;
+      set({ sessionCoherent: false });
+      hideTenantData();
+      pauseProtectedWork();
+      let committed = false;
+      try {
+        const selected = await selectMembership(api, companyId);
+        const membership = selected.data.membership;
+        if (!membership) {
+          transitionIdentity({ userId: user.id, companyId: null });
+          committed = true;
+          set({ destination: 'denied', active: null, sessionCoherent: true });
+          return;
+        }
+        if (previousCompanyId !== membership.company.id) {
+          await clearPrivateAttachmentCache();
+          await reactivatePending(user.id, membership.company.id);
+        }
+        transitionIdentity({ userId: user.id, companyId: membership.company.id });
+        committed = true;
+        set({
+          active: membership,
+          destination: isKnownRole(membership.role) ? 'home' : 'denied',
+          sessionCoherent: true,
+        });
+      } catch (error) {
+        if (!committed) {
+          set({ sessionCoherent: true });
+        }
+        throw error;
+      } finally {
+        releaseProtectedWork();
+      }
     });
   },
   async signOut() {
-    const user = get().user;
-    const companyId = get().active?.company.id ?? null;
-    await logoutSession({
-      store: secureStore,
-      revoke: async () => {
-        await logoutRequest(api);
-      },
-      quarantine: async () => {
-        await clearPrivateAttachmentCache();
-        const executor = appDatabaseExecutor();
-        if (!executor || !user || companyId === null) {
-          return;
-        }
-        await executor.run(
-          'UPDATE pending_operations SET quarantined = 1 WHERE user_id = ? AND company_id = ?',
-          [user.id, companyId],
-        );
-        await executor.run(
-          'UPDATE pending_attachments SET quarantined = 1 WHERE user_id = ? AND company_id = ?',
-          [user.id, companyId],
-        );
-      },
+    await runExclusive(async () => {
+      const user = get().user;
+      const companyId = get().active?.company.id ?? null;
+      await endAuthenticatedSession({
+        destination: 'login',
+        revoke: true,
+        userId: user?.id ?? null,
+        companyId,
+      });
     });
-    applyActive(null);
-    set({ user: null, memberships: [], active: null, destination: 'login', booting: false });
   },
 }));
 
@@ -178,15 +330,8 @@ export async function syncPreference(body: { locale?: string; preferred_theme?: 
     useSessionStore.getState().applyUser(updated.data.user);
   } catch (error) {
     if (isClassified(error) && shouldEndSession(error)) {
-      await clearToken(secureStore);
-      setActiveCompanyId(null);
-      useSessionStore.setState({
-        user: null,
-        memberships: [],
-        active: null,
-        destination: 'expired',
-        booting: false,
-      });
+      // Client already reported session expiry with generation protection.
+      return;
     }
   }
 }

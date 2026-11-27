@@ -12,7 +12,8 @@ import { LoadingState } from '@/components/LoadingState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { loadRows } from '@/features/accounting/accountingApi';
 import { textOf } from '@/features/operations/contract';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
@@ -40,10 +41,10 @@ export function RecordList({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const companyId = useSessionStore((state) => state.active?.company.id);
+  const { userId, companyId, authenticated } = useTenantScope();
   const list = useQuery({
-    queryKey: ['accounting-list', path, companyId],
-    enabled: allowed,
+    queryKey: tenantKey({ userId, companyId }, 'accounting-list', path),
+    enabled: allowed && authenticated,
     queryFn: ({ signal }) => loadRows(path, collection, signal),
     retry: false,
   });

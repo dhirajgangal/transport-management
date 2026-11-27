@@ -2,11 +2,20 @@ import type { ApiCaller, MobileLoginRequest } from '@/api/client';
 import type { MeData, MobileLoginData, SubscriptionCurrentData } from '@/api/types';
 
 export function login(api: ApiCaller, body: MobileLoginRequest) {
-  return api.request<MobileLoginData>({ method: 'POST', path: '/auth/mobile/login', body });
+  return api.request<MobileLoginData>({
+    method: 'POST',
+    path: '/auth/mobile/login',
+    body,
+    allowDuringIdentityTransition: true,
+  });
 }
 
 export function logout(api: ApiCaller) {
-  return api.request<{ logged_out: boolean }>({ method: 'POST', path: '/auth/mobile/logout' });
+  return api.request<{ logged_out: boolean }>({
+    method: 'POST',
+    path: '/auth/mobile/logout',
+    allowDuringIdentityTransition: true,
+  });
 }
 
 export function getMe(api: ApiCaller) {
@@ -18,6 +27,7 @@ export function selectMembership(api: ApiCaller, companyId: number) {
     method: 'POST',
     path: '/memberships/select',
     body: { company_id: companyId },
+    allowDuringIdentityTransition: true,
   });
 }
 

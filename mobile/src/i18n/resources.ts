@@ -112,6 +112,7 @@ const en = {
     subtitle: 'Your account',
     personal: 'Personal information',
     contact: 'Name and contact',
+    switchCompany: 'Switch company',
     password: 'Change password',
     passwordUnavailable: 'Password change is not available in this version.',
     devices: 'Active devices',
@@ -122,6 +123,7 @@ const en = {
     notifications: 'Notifications',
     help: 'Help and support',
     privacy: 'Privacy and terms',
+    finance: 'Finance',
   },
   language: {
     title: 'Choose a language',
@@ -613,6 +615,7 @@ const hi: typeof en = {
     subtitle: 'आपका खाता',
     personal: 'व्यक्तिगत जानकारी',
     contact: 'नाम और संपर्क',
+    switchCompany: 'कंपनी बदलें',
     password: 'पासवर्ड बदलें',
     passwordUnavailable: 'पासवर्ड बदलना इस संस्करण में उपलब्ध नहीं है।',
     devices: 'सक्रिय डिवाइस',
@@ -623,6 +626,7 @@ const hi: typeof en = {
     notifications: 'सूचनाएँ',
     help: 'मदद और सहायता',
     privacy: 'गोपनीयता और शर्तें',
+    finance: 'वित्त',
   },
   language: {
     title: 'भाषा चुनें',
@@ -1114,6 +1118,7 @@ const gu: typeof en = {
     subtitle: 'તમારું એકાઉન્ટ',
     personal: 'વ્યક્તિગત માહિતી',
     contact: 'નામ અને સંપર્ક',
+    switchCompany: 'કંપની બદલો',
     password: 'પાસવર્ડ બદલો',
     passwordUnavailable: 'પાસવર્ડ બદલવો આ આવૃત્તિમાં ઉપલબ્ધ નથી.',
     devices: 'સક્રિય ડિવાઇસ',
@@ -1124,6 +1129,7 @@ const gu: typeof en = {
     notifications: 'સૂચનાઓ',
     help: 'મદદ અને સપોર્ટ',
     privacy: 'ગોપનીયતા અને શરતો',
+    finance: 'ફાઇનાન્સ',
   },
   language: {
     title: 'ભાષા પસંદ કરો',

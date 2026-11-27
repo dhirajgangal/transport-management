@@ -18,10 +18,11 @@ import { documentForm, pickPrivateDocument, sharePrivateAttachment, type PickedD
 import { asRecord } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
-import { canEnterExpenses, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, textOf } from '@/features/operations/contract';
+import { canEnterExpenses, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadExpenses, readClassified } from '@/features/operations/operationsApi';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
@@ -31,12 +32,10 @@ export function ExpenseList() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
-  const permissions = active?.permissions ?? [];
-  const allowed = canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
   const list = useInfiniteQuery({
-    queryKey: ['expenses', active?.company.id, role],
+    queryKey: tenantKey({ userId, companyId }, 'expenses', role),
     enabled: allowed,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadExpenses(role, pageParam, signal),
@@ -88,11 +87,11 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
+    enabled: authenticated,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
   });
@@ -136,11 +135,11 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
     },
     onSuccess: async () => {
       setIdempotencyKey(newIdempotencyKey());
-      await client.invalidateQueries({ queryKey: ['expenses'] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'expenses') });
       router.back();
     },
   });
-  if (!canEnterExpenses(active?.permissions ?? [])) {
+  if (!authenticated || !canEnterExpenses(permissions)) {
     return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
   }
   const classified = readClassified(save.error);
@@ -180,16 +179,28 @@ export function ExpenseDetail({ id }: { id: number }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
   const entry = useQuery({
-    queryKey: ['expense', id],
+    queryKey: tenantKey({ userId, companyId }, 'expense', id, role),
+    enabled: allowed,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trip-expenses/${id}`, signal });
-      return asRecord(response.data.trip_expense);
+      return asRecord(stripDriverTree(response.data.trip_expense, role));
     },
     retry: false,
   });
+  if (!allowed) {
+    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+  }
   if (entry.isLoading) return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}><LoadingState /></View>;
-  if (!entry.data) return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><ErrorState onRetry={() => { void entry.refetch(); }} /></View>;
+  const error = readClassified(entry.error);
+  if (entry.isError || !entry.data) {
+    if (error?.kind === 'forbidden' || error?.kind === 'not_found' || error?.kind === 'unauthenticated') {
+      return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+    }
+    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><ErrorState onRetry={() => { void entry.refetch(); }} /></View>;
+  }
   const receipt = textOf(entry.data, 'receipt_attachment_id');
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, gap: 8 }}>

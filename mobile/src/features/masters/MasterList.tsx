@@ -16,7 +16,8 @@ import { StatusBadge } from '@/components/StatusBadge';
 import type { MasterDefinition } from '@/features/masters/catalog';
 import { canManageMasters, roleMayOpenMaster } from '@/features/masters/contract';
 import { loadMasterPage } from '@/features/masters/masterApi';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, touchTarget } from '@/theme/tokens';
 
@@ -44,13 +45,12 @@ export function MasterList({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
-  const allowed = roleMayOpenMaster(role, definition.kind);
-  const manage = canManageMasters(role, active?.permissions ?? []);
+  const allowed = authenticated && roleMayOpenMaster(role, definition.kind);
+  const manage = canManageMasters(role, permissions);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(draft), 300);
@@ -58,7 +58,7 @@ export function MasterList({
   }, [draft]);
 
   const list = useInfiniteQuery({
-    queryKey: ['masters', definition.kind, active?.company.id, search, filter],
+    queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind, search, filter),
     enabled: allowed,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadMasterPage(definition, { page: pageParam, search, filter, role }, signal),

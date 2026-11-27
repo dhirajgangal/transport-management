@@ -7,7 +7,7 @@ import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export function PasswordInput(props: TextInputProps & { label: string; error?: string }) {
+export function PasswordInput(props: TextInputProps & { label: string; error?: string; fill?: 'card' | 'soft' }) {
   const [visible, setVisible] = useState(false);
   const { colors } = useTheme();
   const { t } = useTranslation();

@@ -1,25 +1,28 @@
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import { AppButton } from '@/components/AppButton';
-import { AppHeader } from '@/components/AppHeader';
+import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { BrandMark } from '@/components/BrandMark';
+import { IconButton } from '@/components/IconButton';
 import { PasswordInput } from '@/components/PasswordInput';
 import type { ClassifiedError } from '@/api/errors';
 import { loginSchema, type LoginFormValues } from '@/features/auth/loginSchema';
 import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
 import { secureStore } from '@/security/secureStore';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useTheme } from '@/theme/ThemeProvider';
 
 export function LoginScreen() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const router = useRouter();
   const signIn = useSessionStore((state) => state.signIn);
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,50 +73,71 @@ export function LoginScreen() {
       scroll
       footer={
         <View style={{ gap: 12 }}>
-          <AppButton label={t('auth.submit')} onPress={() => void onSubmit()} disabled={submitting} />
-          <AppText muted style={{ textAlign: 'center' }}>
+          <AppButton label={t('auth.submit')} trailing="›" onPress={() => void onSubmit()} disabled={submitting} />
+          <AppText muted style={{ textAlign: 'center', fontSize: 11, letterSpacing: 0.4 }}>
             {t('footer')}
           </AppText>
         </View>
       }
     >
-      <AppHeader title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')} />
-      <BrandMark />
-      <Controller
-        control={control}
-        name="login"
-        render={({ field }) => (
-          <AppInput
-            label={t('auth.identifier')}
-            value={field.value}
-            onChangeText={field.onChange}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="username"
-            placeholder={t('auth.identifierPlaceholder')}
-            error={formState.errors.login ? t('validation.required') : undefined}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="password"
-        render={({ field }) => (
-          <PasswordInput
-            label={t('auth.password')}
-            value={field.value}
-            onChangeText={field.onChange}
-            textContentType="password"
-            error={formState.errors.password ? t('validation.required') : undefined}
-          />
-        )}
-      />
-      <AppButton
-        label={t('auth.forgot')}
-        variant="secondary"
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <IconButton
+          label={t('common.back')}
+          glyph="‹"
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            }
+          }}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText weight="bold" style={{ fontSize: 22 }}>{t('auth.loginTitle')}</AppText>
+          <AppText muted style={{ fontSize: 13 }}>{t('auth.loginSubtitle')}</AppText>
+        </View>
+        <BrandMark size={42} />
+      </View>
+      <AppCard style={{ gap: 14, borderWidth: 0 }}>
+        <Controller
+          control={control}
+          name="login"
+          render={({ field }) => (
+            <AppInput
+              label={t('auth.identifier')}
+              fill="soft"
+              value={field.value}
+              onChangeText={field.onChange}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="username"
+              placeholder={t('auth.identifierPlaceholder')}
+              error={formState.errors.login ? t('validation.required') : undefined}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="password"
+          render={({ field }) => (
+            <PasswordInput
+              label={t('auth.password')}
+              fill="soft"
+              value={field.value}
+              onChangeText={field.onChange}
+              textContentType="password"
+              error={formState.errors.password ? t('validation.required') : undefined}
+            />
+          )}
+        />
+      </AppCard>
+      <Pressable
+        accessibilityRole="button"
         onPress={() => setFormError(t('auth.forgotUnavailable'))}
-      />
+        style={{ minHeight: 48, borderRadius: 14, backgroundColor: colors.soft, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}
+      >
+        <AppText weight="semibold" style={{ color: colors.primary }}>🔑</AppText>
+        <AppText weight="semibold" style={{ color: colors.primary }}>{t('auth.forgot')}</AppText>
+      </Pressable>
       {formError ? <AppText>{formError}</AppText> : null}
     </AppScreen>
   );

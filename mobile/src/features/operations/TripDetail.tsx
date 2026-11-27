@@ -34,7 +34,8 @@ import {
 } from '@/features/operations/contract';
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
@@ -60,20 +61,20 @@ export function TripDetail({ id }: { id: number }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
-  const permissions = active?.permissions ?? [];
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const commercial = canReadCommercial(permissions);
   const profit = canReadProfit(permissions);
   const manage = canManageTrips(permissions);
   const trip = useQuery({
-    queryKey: ['trip', id, role],
+    queryKey: tenantKey({ userId, companyId }, 'trip', id, role),
+    enabled: authenticated,
     queryFn: ({ signal }) => loadTrip(id, role, signal),
     retry: false,
   });
   const history = useQuery({
-    queryKey: ['trip-history', id],
+    queryKey: tenantKey({ userId, companyId }, 'trip-history', id),
+    enabled: authenticated,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/status-history`, signal });
       return collectionOf(response.data, 'status_history');
@@ -81,8 +82,8 @@ export function TripDetail({ id }: { id: number }) {
     retry: false,
   });
   const settlement = useQuery({
-    queryKey: ['trip-settlement', id],
-    enabled: commercial,
+    queryKey: tenantKey({ userId, companyId }, 'trip-settlement', id),
+    enabled: authenticated && commercial,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/advance-settlement`, signal });
       return asRecord(response.data.advance_settlement);
@@ -90,8 +91,8 @@ export function TripDetail({ id }: { id: number }) {
     retry: false,
   });
   const advances = useQuery({
-    queryKey: ['trip-advances', id],
-    enabled: commercial,
+    queryKey: tenantKey({ userId, companyId }, 'trip-advances', id),
+    enabled: authenticated && commercial,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/advances`, signal });
       return collectionOf(response.data, 'advances');
@@ -99,8 +100,8 @@ export function TripDetail({ id }: { id: number }) {
     retry: false,
   });
   const report = useQuery({
-    queryKey: ['trip-report', id],
-    enabled: profit,
+    queryKey: tenantKey({ userId, companyId }, 'trip-report', id),
+    enabled: authenticated && profit,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/round-trip-report`, signal });
       return asRecord(response.data.round_trip_report);
@@ -108,8 +109,8 @@ export function TripDetail({ id }: { id: number }) {
     retry: false,
   });
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
-    enabled: role !== 'driver',
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
+    enabled: authenticated && role !== 'driver',
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
   });
@@ -154,9 +155,9 @@ export function TripDetail({ id }: { id: number }) {
     },
     onSuccess: async () => {
       setNotice('');
-      await client.invalidateQueries({ queryKey: ['trip', id] });
-      await client.invalidateQueries({ queryKey: ['trips'] });
-      await client.invalidateQueries({ queryKey: ['trip-history', id] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-history', id) });
     },
   });
 
@@ -177,7 +178,7 @@ export function TripDetail({ id }: { id: number }) {
       setOriginName('');
       setDestinationName('');
       setLoadFreight('');
-      await client.invalidateQueries({ queryKey: ['trip', id] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
     },
   });
 
@@ -201,8 +202,8 @@ export function TripDetail({ id }: { id: number }) {
     onSuccess: async () => {
       setAdvanceKey(newIdempotencyKey());
       setAdvanceAmount('');
-      await client.invalidateQueries({ queryKey: ['trip-advances', id] });
-      await client.invalidateQueries({ queryKey: ['trip-settlement', id] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-advances', id) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-settlement', id) });
     },
   });
 

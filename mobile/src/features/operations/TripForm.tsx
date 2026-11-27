@@ -27,7 +27,8 @@ import {
 } from '@/features/operations/contract';
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
-import { useSessionStore } from '@/stores/sessionStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export function TripForm({ id }: { id: number | null }) {
@@ -37,18 +38,17 @@ export function TripForm({ id }: { id: number | null }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
-  const active = useSessionStore((state) => state.active);
-  const role = active?.role ?? '';
+  const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
-  const manage = canManageTrips(active?.permissions ?? []);
+  const manage = authenticated && canManageTrips(permissions);
   const existing = useQuery({
-    queryKey: ['trip', id, role],
-    enabled: mode === 'edit' && id !== null,
+    queryKey: tenantKey({ userId, companyId }, 'trip', id, role),
+    enabled: authenticated && mode === 'edit' && id !== null,
     queryFn: ({ signal }) => loadTrip(id as number, role, signal),
     retry: false,
   });
   const options = useQuery({
-    queryKey: ['masters-dropdowns', active?.company.id],
+    queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'),
     enabled: manage,
     queryFn: ({ signal }) => loadDropdowns(signal),
     retry: false,
@@ -119,8 +119,8 @@ export function TripForm({ id }: { id: number | null }) {
     },
     onSuccess: async () => {
       setIdempotencyKey(newIdempotencyKey());
-      await client.invalidateQueries({ queryKey: ['trips'] });
-      await client.invalidateQueries({ queryKey: ['trip', id] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
       router.back();
     },
   });

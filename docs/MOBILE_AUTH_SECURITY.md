@@ -45,10 +45,27 @@ Role and permission come from the membership, not from a client-supplied role. D
 
 A token whose abilities do not include the requested company receives no tenant data. Nested ids are resolved inside the company scope. A device token revoked by logout or by `DELETE /auth/mobile/devices/{tokenId}` is unauthorized on the next call. Another user's device id is not a substitute for membership.
 
-## Future React Native storage
+## React Native client (Correction A1)
 
-Store the bearer token in platform secure storage (Android Keystore / iOS Keychain, or an Expo secure-store module that uses those). Do not store it in ordinary AsyncStorage, in unencrypted SQLite, in logs, or in a crash report. Mobile Phase 5 also refuses pending-operation inserts until `PRAGMA cipher_version` succeeds.
+Store the bearer token in Expo SecureStore (`tp.bearer`). Do not store it in ordinary AsyncStorage, in unencrypted SQLite, in logs, or in a crash report. Mobile Phase 5 also refuses pending-operation inserts until `PRAGMA cipher_version` succeeds. SQLCipher key application is still not verified (ADR-054).
 
-Wipe the token on logout, on device revocation, and when the user switches away from a company that no longer has a membership. Keep pending offline operations. Do not delete them to clear the token.
+### Identity boundary
+
+`mobile/src/session/identityBoundary.ts` owns the authenticated identity (`userId`, `companyId`, `generation`) and the shared TanStack `appQueryClient`.
+
+- Tenant query keys are built with `tenantKey({ userId, companyId }, …)`. Tokens are never placed in keys. Public keys use the `public` prefix and survive identity transitions.
+- `transitionIdentity` sets the company header and the identity together, after in-flight requests are aborted. It then removes tenant queries and clears the mutation cache. Subscribers run only once those two agree.
+- While a switch or logout is in progress, protected requests are paused. Login, logout, and membership select are the calls allowed through that pause, and they still require the header to match the identity.
+- `createApiClient` registers each request’s `AbortController` and generation. A response that finishes after logout or company switch throws `identity_changed` and must not populate the new session. A request whose `X-Company-Id` does not match the signed-in company is rejected before fetch.
+
+### Logout, company switch, and 401
+
+- Logout and authenticated-session expiry: cancel private downloads for the old identity, delete their temp files, quarantine pending SQLite rows with `UPDATE` (never `DELETE`), clear the token, set destination `login` or `expired`.
+- A private attachment download is stored under a temp name that includes the user, company, and generation. It is opened only if that identity is still current and the download returned HTTP 200. A download that finishes later is deleted and not shared. Pending offline evidence is not deleted by this cleanup.
+- Company switch: call `POST /memberships/select` first (membership verified on the server) while protected reads and writes are paused. On success, clear attachments, reactivate that company’s pending rows, then commit the new company header and identity together before the visible company changes. If selection fails, the previous company remains. Do not trust a client-typed company id without that membership response.
+- When a protected request returns `unauthenticated` or `account_inactive`, the client ends the session once for the current generation. A delayed 401 from a previous generation does not sign out a newer session. Login credential failures with no authenticated identity are not treated as session expiry.
+- Ordinary 403, 409, 422 and network failures do not sign out. Subscription denial remains a separate flow. There is **no** refresh-token protocol.
+
+Wipe the token on logout, on device revocation, and when the session expires. Keep pending offline operations. Do not delete them to clear the token.
 
 Do not invent a refresh token. The server does not issue one.

@@ -4,7 +4,7 @@ Act as a senior React Native/Expo architect, mobile UI/UX engineer and API integ
 
 ## Current execution checkpoint — 2026-11-27 (authoritative execution order)
 
-**ACTIVE NEXT STEP: Mobile Recovery — Audit A only, subject to the human invoking it.** The human is dissatisfied with the current mobile product quality. Freeze new feature development. No Audit A completion report has been provided; inspect existing Cursor/Codex audit documents and resume only verified unfinished items. Do not assume the recovery audit, native QA, Phase 5.1 or later phases have passed. Do not start GPS, final reporting/distribution, monthly closing or live providers.
+**ACTIVE NEXT STEP: Correction A1.2 is at the human approval gate. Do not start Correction A2, A3, A4, Audit B approval, Phase 5.1, or Phase 6 without explicit approval.** A1.1 identity security stays verified. A1.2 opened the thirteen destinations that previously stayed on Home (`docs/mobile-audit/CORRECTION_A1_2_NAVIGATION.md`). Do not start GPS, operational offline sync, a full UI redesign, or live payment providers.
 
 ### Latest reported state (historical reports; verify in repository)
 
@@ -23,8 +23,10 @@ Latest reported quality gates: TypeScript/ESLint/Pint PASS; PHPStan 0; Expo Doct
 
 | Gate | Scope | Status / dependency |
 |---|---|---|
-| Audit A | Architecture, code quality, actual implementation wiring, route guards, test coverage, offline architecture, Android environment. | NEXT; read-only source audit. |
-| Audit B | All 176 screen specifications, V2.1 light/dark refs, V2.2 written specs, real emulator screenshots, accessibility/localization/navigation. | Pending explicit approval after A. |
+| Audit A | Architecture, code quality, actual implementation wiring, route guards, test coverage, offline architecture, Android environment. | Complete; reports in `docs/mobile-audit/`. |
+| Correction A1 | Identity boundary, query keys, 401, company switch, statement/detail guards. | A-SEC-01 **VERIFIED** in A1.1. See `CORRECTION_A1_IDENTITY_SECURITY.md`. |
+| Correction A1.2 | Navigation. Hidden tabs no longer bounce to Home. Profile logout no longer covers the last row. | **At the approval gate.** See `docs/mobile-audit/CORRECTION_A1_2_NAVIGATION.md`. Do not start A2. |
+| Audit B | All 176 screen specifications, V2.1 light/dark refs, V2.2 written specs, real emulator screenshots, accessibility/localization/navigation. | Pending explicit approval after A / Env. |
 | Audit C | Real API integration and complete transport workflows with isolated synthetic company, negative permissions and duplicate prevention. | Pending approval; actual backend/dev server and emulator required for E2E. |
 | Audit D | Accounting accuracy, tenant security, auth/device/entitlement, attachment and data/cache security; confirm policy blockers. | Pending approval; do not post unapproved financial actions. |
 | Correction A | Prioritized architecture and shared component fixes. | Only approved issue IDs, no blanket rewrite. |
@@ -68,7 +70,7 @@ Read both kit READMEs; inspect actual images. Before implementing or changing a 
 
 **Design freeze:** Keep reference assets and approved design direction; current mobile screens have not received full native visual approval. Recovery audit precedes approved UI corrections. Do not enable operational sync, GPS, live providers, partner distribution posting, or monthly closing. When a screen changes, follow `.cursor/rules/ui-fidelity.mdc` and `docs/UI_DESIGN_FREEZE.md`: inspect the V2.1 image and design source, reuse the mobile design-system components, match the approved structure, keep real API behavior, capture a device screenshot, compare it with the reference, and pass functional and visual checks. A new or changed visual baseline needs explicit human approval. Do not overwrite `TransportPro_Mobile_UI_V2_1/` images. Do not start mobile implementation from the Super Admin freeze.
 
-**Execution note (2026-11-27):** Phase 4.1/5 are at their reported implementation gate, not production acceptance. ADR-054 keeps new pending rows disabled without verified encryption. Recovery Audit A is next. Phase 5.1 and `docs/MOBILE_PHASE_6_IMPLEMENTATION_PLAN.md` remain unstarted; do not start GPS.
+**Execution note (2026-11-27):** Phase 4.1/5 are at their reported implementation gate, not production acceptance. ADR-054 keeps new pending rows disabled without verified encryption. Audit A is complete. Correction A1.1 identity security stays verified. Correction A1.2 navigation is at the approval gate. Phase 5.1 and `docs/MOBILE_PHASE_6_IMPLEMENTATION_PLAN.md` remain unstarted; do not start GPS.
 
 Run one approved phase or audit batch at a time. This is an existing app: never rerun Phase 0 automatically. Use the commands and current phase labels in the checkpoint above. At each phase read `docs/MOBILE_PROGRESS.md`, update it with files, commands, tests/builds actually executed, screenshots, blockers, API contract version and next phase. Stop at gate for approval. No destructive DB operations, secrets, fake pass results, nested Git repos or unrelated changes. Preserve existing backend/admin. Use Windows-friendly instructions, Android emulator and physical-device testing; iOS local builds require macOS/Xcode or use EAS cloud build. Verify official Expo SDK compatibility, pin compatible versions, commit lockfile; use `npx expo install` for SDK-managed native packages. Use development builds for native features where Expo Go is insufficient.
 

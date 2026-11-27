@@ -7,13 +7,15 @@ import { radius, touchTarget } from '@/theme/tokens';
 export function AppButton({
   label,
   variant = 'primary',
+  trailing,
   style,
   disabled,
   ...props
-}: PressableProps & { label: string; variant?: 'primary' | 'secondary' }) {
+}: PressableProps & { label: string; variant?: 'primary' | 'secondary'; trailing?: string }) {
   const { colors } = useTheme();
   const buttonStyle: StyleProp<ViewStyle> = [
     {
+      position: 'relative',
       minHeight: touchTarget,
       borderRadius: radius.button,
       alignItems: 'center',
@@ -36,6 +38,11 @@ export function AppButton({
       <AppText weight="semibold" style={{ color: variant === 'primary' ? colors.onPrimary : colors.primary }}>
         {label}
       </AppText>
+      {trailing ? (
+        <AppText weight="semibold" style={{ position: 'absolute', right: 18, color: variant === 'primary' ? colors.onPrimary : colors.primary }}>
+          {trailing}
+        </AppText>
+      ) : null}
     </Pressable>
   );
 }

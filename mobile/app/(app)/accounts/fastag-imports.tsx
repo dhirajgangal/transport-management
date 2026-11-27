@@ -11,6 +11,8 @@ import { RecordList } from '@/features/accounting/RecordList';
 import { hasPermission, liveProviderEnabled } from '@/features/accounting/contract';
 import { mutationRefusedOffline } from '@/features/operations/contract';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { tenantKey } from '@/session/identityBoundary';
+import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -19,6 +21,7 @@ export default function FastagImportsRoute() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
+  const { userId, companyId } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const permissions = useSessionStore((state) => state.active?.permissions ?? []);
   const [notice, setNotice] = useState('');
@@ -59,7 +62,7 @@ export default function FastagImportsRoute() {
     form.append('file', { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'text/csv' } as unknown as Blob);
     try {
       await api.request({ method: 'POST', path: '/accounting/fastag/statement-imports', formData: form });
-      await client.invalidateQueries({ queryKey: ['accounting-list'] });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
       setNotice('');
     } catch {
       setNotice(t('error.body'));

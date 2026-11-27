@@ -1,5 +1,26 @@
 # Mobile testing
 
+## Correction A1.2 navigation (27 November 2026)
+
+Expo Go 58.0.6 on `emulator-5554` against `transportpro_testing` at `http://10.0.2.2:8001/api/v1`. Health on port 8001 reported that database. Port 8000 was not used. Maestro was not installed.
+
+| Command | Result |
+|---------|--------|
+| `npx tsc --noEmit` | Passed |
+| `npx eslint . --max-warnings 0` | Passed |
+| `npx jest --ci --watchman=false` | 9 suites, 72 passed |
+| `npx expo-doctor` | 20/20 passed |
+
+The Jest file `tests/navigation.test.ts` checks that module screens are not given `href: null` and that a driver module list excludes parties, fuel, and accounts. It does not prove the emulator taps. Those rows are in `docs/mobile-audit/NATIVE_NAVIGATION_MATRIX.md`. Screenshots: `docs/mobile-audit/evidence/a1-2-navigation/`.
+
+## Correction A1 native gate (27 November 2026)
+
+Expo Go 58.0.6 on emulator `Medium_Phone` (`emulator-5554`) against `transportpro_testing` at `http://10.0.2.2:8001/api/v1`. `transportpro` was not used for fixtures and was not wiped. Maestro was not installed. Evidence and PASS / NOT_EXECUTED rows are in `docs/mobile-audit/CORRECTION_A1_NATIVE_VERIFICATION.md`. Screenshots are in `docs/mobile-audit/evidence/a1-native/`.
+
+Jest the same day: 7 suites, 62 passed. That suite does not replace the emulator rows.
+
+## Phase 2 commands on 2026-11-26
+
 ## Phase 2 commands on 2026-11-26
 
 | Command | Result |

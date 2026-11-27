@@ -1,7 +1,16 @@
 import type { components } from '../../../packages/api-contract/schema';
 
 import type { ClassifiedError } from '@/api/errors';
-import { classifyHttpError } from '@/api/errors';
+import { classifyHttpError, shouldEndSession } from '@/api/errors';
+import {
+  beginRequest,
+  endRequest,
+  identityChangedError,
+  identityHeaderMatches,
+  isCurrentGeneration,
+  isProtectedWorkPaused,
+  reportSessionExpired,
+} from '@/session/identityBoundary';
 
 export type MobileLoginRequest = components['schemas']['MobileLoginRequest'];
 
@@ -33,6 +42,8 @@ export type RequestOptions = {
   idempotencyKey?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Session lifecycle calls (login, logout, membership select) that must run while protected work is paused. */
+  allowDuringIdentityTransition?: boolean;
 };
 
 export type ApiCaller = {
@@ -67,17 +78,33 @@ export function createApiClient(deps: {
         throw missing;
       }
 
+      if (isProtectedWorkPaused() && !options.allowDuringIdentityTransition) {
+        throw identityChangedError();
+      }
+      const headerCompanyId = deps.getCompanyId();
+      if (!identityHeaderMatches(headerCompanyId)) {
+        throw identityChangedError();
+      }
+
       const requestId = createRequestId();
       const controller = new AbortController();
+      const generation = beginRequest(controller);
       const timeoutMs = options.timeoutMs ?? deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       const onAbort = () => controller.abort();
       options.signal?.addEventListener('abort', onAbort);
 
       try {
+        if (!isCurrentGeneration(generation)) {
+          throw identityChangedError();
+        }
+
         const headers = new Headers();
         headers.set('Accept', 'application/json');
         const token = await deps.getToken();
+        if (!isCurrentGeneration(generation)) {
+          throw identityChangedError();
+        }
         if (token) {
           headers.set('Authorization', `Bearer ${token}`);
         }
@@ -103,8 +130,17 @@ export function createApiClient(deps: {
           body,
           signal: controller.signal,
         });
+
+        if (!isCurrentGeneration(generation)) {
+          throw identityChangedError();
+        }
+
         const responseRequestId = response.headers.get('x-request-id') ?? requestId;
         const parsed = await parseJson(response);
+
+        if (!isCurrentGeneration(generation)) {
+          throw identityChangedError();
+        }
 
         if (!response.ok) {
           const classified = classifyHttpError({
@@ -113,6 +149,9 @@ export function createApiClient(deps: {
             requestId: responseRequestId,
             deviceOnline: deps.deviceOnline?.(),
           });
+          if (shouldEndSession(classified)) {
+            reportSessionExpired(generation, classified);
+          }
           deps.onFailure?.(classified);
           throw classified;
         }
@@ -125,6 +164,9 @@ export function createApiClient(deps: {
       } catch (error) {
         if (isClassified(error)) {
           throw error;
+        }
+        if (!isCurrentGeneration(generation)) {
+          throw identityChangedError();
         }
         const aborted = controller.signal.aborted;
         const timedOut = aborted && !options.signal?.aborted;
@@ -142,6 +184,7 @@ export function createApiClient(deps: {
       } finally {
         clearTimeout(timer);
         options.signal?.removeEventListener('abort', onAbort);
+        endRequest(controller);
       }
     },
   };
