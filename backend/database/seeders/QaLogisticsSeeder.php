@@ -9,7 +9,6 @@ use App\Domain\Accounting\Services\VehicleLoanService;
 use App\Domain\Fleet\Enums\VehicleDocumentType;
 use App\Domain\Fleet\Models\VehicleDocument;
 use App\Domain\Fleet\Services\ExpenseCategorySeederService;
-use App\Domain\Fuel\Models\FuelPump;
 use App\Domain\Fuel\Services\FuelPumpRateService;
 use App\Domain\SaaS\Models\SaasPlanVersion;
 use App\Domain\SaaS\Services\SubscriptionLifecycleService;

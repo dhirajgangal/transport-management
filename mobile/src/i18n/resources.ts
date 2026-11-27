@@ -486,6 +486,7 @@ const en = {
     dailyAggregate: 'Daily total',
     suggest: 'Suggest a match',
     approveLink: 'Approve without a new expense',
+    reconciliationApproved: 'Reconciliation approved.',
     form: {
       receipt: 'Party receipt',
       payment: 'Pump payment',
@@ -989,6 +990,7 @@ const hi: typeof en = {
     dailyAggregate: 'दैनिक कुल',
     suggest: 'मेल सुझाएँ',
     approveLink: 'नए खर्च के बिना स्वीकृत करें',
+    reconciliationApproved: 'मिलान स्वीकृत हुआ।',
     form: {
       receipt: 'पार्टी रसीद',
       payment: 'पंप भुगतान',
@@ -1492,6 +1494,7 @@ const gu: typeof en = {
     dailyAggregate: 'દૈનિક કુલ',
     suggest: 'મેળ સૂચવો',
     approveLink: 'નવા ખર્ચ વગર મંજૂર કરો',
+    reconciliationApproved: 'મેળવણી મંજૂર થઈ.',
     form: {
       receipt: 'પાર્ટી રસીદ',
       payment: 'પંપ ચૂકવણી',

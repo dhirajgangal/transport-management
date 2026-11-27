@@ -12,6 +12,7 @@ use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Http\Controllers\Api\V1\Operations\Concerns\PaginatesOperations;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Operations\DieselEntryResource;
+use App\Policies\DriverEntryPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,11 +35,11 @@ class DieselEntryController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $query = DieselEntry::query()->orderByDesc('id');
+        $query = DieselEntry::query();
 
         if ($this->access->isDriver($request->user())) {
             $driverId = $this->access->driverProfileId($request->user());
-            $query->where('driver_id', $driverId);
+            $query = DieselEntry::visibleToDriver($driverId);
         }
 
         if ($request->filled('trip_id')) {
@@ -48,7 +49,7 @@ class DieselEntryController extends Controller
             $query->where('vehicle_id', $request->integer('vehicle_id'));
         }
 
-        $paginator = $query->paginate(min(100, max(1, $request->integer('per_page', 20))));
+        $paginator = $query->orderByDesc('id')->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
             'diesel_entries' => DieselEntryResource::collection($paginator->items())->resolve(),
@@ -64,11 +65,6 @@ class DieselEntryController extends Controller
         return $this->idempotency->handle($request, $request->user(), function () use ($request) {
             $data = $this->validatedPayload($request);
 
-            if ($this->access->isDriver($request->user())) {
-                $driverId = $this->access->driverProfileId($request->user());
-                $data['driver_id'] = $driverId;
-            }
-
             try {
                 $entry = $this->dieselService->create($data, $request->user());
             } catch (InvalidArgumentException $e) {
@@ -80,6 +76,11 @@ class DieselEntryController extends Controller
             return ApiResponse::success([
                 'diesel_entry' => (new DieselEntryResource($entry))->resolve(),
             ], status: 201);
+        }, function (array $body) use ($request): void {
+            if ($this->access->isDriver($request->user()) && isset($body['data']['diesel_entry'])) {
+                $entry = DieselEntry::query()->findOrFail($body['data']['diesel_entry']['id']);
+                app(DriverEntryPolicy::class)->authorizeDieselWrite($request->user(), [], $entry);
+            }
         });
     }
 
@@ -193,7 +194,7 @@ class DieselEntryController extends Controller
         }
 
         $driverId = $this->access->driverProfileId($request->user());
-        if ($driverId === null || $entry->driver_id !== $driverId) {
+        if (! DieselEntry::visibleToDriver($driverId)->whereKey($entry->id)->exists()) {
             return ApiResponse::error('forbidden', 'Diesel entry not owned by you.', 403);
         }
 

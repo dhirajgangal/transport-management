@@ -24,6 +24,7 @@ use App\Domain\Trips\Models\TripExpense;
 use App\Domain\Trips\Services\TripLifecycleService;
 use App\Domain\Trips\Services\TripLoadService;
 use App\Models\User;
+use App\Policies\DriverEntryPolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -260,6 +261,9 @@ final class SyncOperationExecutor
     private function tripExpenseCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
         $trip = $this->resolveTrip($companyId, $payload);
+        if ($this->ops->isDriver($actor)) {
+            app(DriverEntryPolicy::class)->authorizeExpenseTrip($actor, $trip->id);
+        }
         $category = ExpenseCategory::query()
             ->where('company_id', $companyId)
             ->whereKey($payload['expense_category_id'])
@@ -271,6 +275,10 @@ final class SyncOperationExecutor
             ->where('client_uuid', $uuid)
             ->first();
         if ($existing !== null) {
+            if ($this->ops->isDriver($actor) && ($existing->created_by !== $actor->id || $existing->trip_id !== $trip->id)) {
+                throw new SyncException('Expense outside driver scope.', 'sync_forbidden', 403);
+            }
+
             return [
                 'entity_type' => 'trip_expense',
                 'server_entity_id' => (int) $existing->id,

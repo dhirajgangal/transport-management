@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api } from '@/api/runtime';
+import { importFastagStatement, statementImportScope } from '@/features/accounting/guardedActions';
+import { useMutationGuard } from '@/session/useMutationGuard';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { RecordList } from '@/features/accounting/RecordList';
@@ -25,6 +26,7 @@ export default function FastagImportsRoute() {
   const online = useConnectivityStore((state) => state.online);
   const permissions = useSessionStore((state) => state.active?.permissions ?? []);
   const [notice, setNotice] = useState('');
+  const guard = useMutationGuard(statementImportScope, t('error.body'));
   return (
     <View style={{ flex: 1 }}>
       <RecordList
@@ -36,8 +38,8 @@ export default function FastagImportsRoute() {
       />
       {permissions.includes('fastag.import') ? (
         <View style={{ paddingHorizontal: 18, paddingBottom: 12 + insets.bottom, backgroundColor: colors.background }}>
-          {notice ? <AppText style={{ color: colors.error, marginBottom: 8 }}>{notice}</AppText> : null}
-          <AppButton label={t('accounts.imports')} onPress={() => { void upload(); }} />
+          {guard.error || notice ? <AppText style={{ color: colors.error, marginBottom: 8 }}>{guard.error ?? notice}</AppText> : null}
+          <AppButton label={t(guard.submitting ? 'common.loading' : 'accounts.imports')} disabled={guard.submitting} accessibilityState={{ busy: guard.submitting }} onPress={() => { void upload(); }} />
         </View>
       ) : null}
     </View>
@@ -48,24 +50,12 @@ export default function FastagImportsRoute() {
       setNotice(t('ops.offline'));
       return;
     }
-    const picker = await import('expo-document-picker');
-    const result = await picker.getDocumentAsync({
-      copyToCacheDirectory: true,
-      multiple: false,
-      type: ['text/csv', 'text/comma-separated-values', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'],
-    });
-    if (result.canceled || result.assets.length === 0 || !result.assets[0]) {
-      return;
-    }
-    const asset = result.assets[0];
-    const form = new FormData();
-    form.append('file', { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'text/csv' } as unknown as Blob);
-    try {
-      await api.request({ method: 'POST', path: '/accounting/fastag/statement-imports', formData: form });
-      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
+    if (!permissions.includes('fastag.import')) return;
+    await guard.submit((assertCurrent) => {
       setNotice('');
-    } catch {
-      setNotice(t('error.body'));
-    }
+      return importFastagStatement(assertCurrent);
+    }, (uploaded) => {
+      if (uploaded) void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
+    });
   }
 }

@@ -1,5 +1,13 @@
 # Mobile master issue register
 
+## A2.1 Shared Mutation Guard · 28 November 2026
+
+**A-FIN-03 · PARTIAL · At approval gate.** FASTag suggestion and approval, compensation accrual, and statement import now share synchronous in-flight locking and identity checks. Android and MySQL verified one approved synthetic FASTag link and no journal. Focused tests verify one request per overlapping submission, lock release, and stale callback suppression. TEST-01 remains open for lost responses and server idempotency. A-FUNC-04 improved for the statement picker. Remaining financial forms and trip lifecycle paths, attachment reuse, and A-SEC-05 identifiers remain open. [Handoff and results](../CODEX_HANDOFF.md)
+
+## Driver Security Preflight · 28 November 2026
+
+**A-SEC-07 · High · VERIFIED.** Driver reads enforce expense authorship, diesel assignment history, and an active linked profile. Driver writes require current authorization. Android confirmed the stale expense amount disappeared on resume after profile revocation. Human approval pending. [Verification](DRIVER_DATA_SCOPE_VERIFICATION.md)
+
 Audit A, 27 November 2026. Read-only source audit of `mobile/` at `main` `424d8e1`. Correction A1 applied 27 November 2026 (identity / session / statement guards). See `CORRECTION_A1_IDENTITY_SECURITY.md`.
 
 **Evidence labels.** *Confirmed* means the defect is visible in source and needs no runtime assumption. *Suspected* means source makes it likely, but runtime or backend behavior must confirm it. Audit A had no device; Correction A1 recorded an attached emulator without Java (A-ENV-01 still blocks native VERIFIED).
@@ -56,7 +64,7 @@ Earlier IDs `TEST-01` to `TEST-05` from `docs/MOBILE_TEST_COVERAGE_AUDIT.md` are
 | A-ENV-01 | High | Android | No buildable Android environment | Confirmed | Emulator attached; Java/JAVA_HOME still missing |
 | A-NAV-01 | High | Navigation | Hidden tabs with `href: null` return to Home, and the profile logout bar covered lower rows | Confirmed | **FIXED, pending approval** (A1.2). Native taps in `NATIVE_NAVIGATION_MATRIX.md`. |
 
-Counts (Audit A baseline): **1 Critical, 11 High, 22 Medium, 6 Low** plus TEST-01–TEST-06. After A1.1: A-SEC-01 is **VERIFIED**. After A1.2: A-NAV-01 is fixed on the emulator and awaits approval. It is not CLOSED. Correction A2 has not started.
+Counts (Audit A baseline): **1 Critical, 11 High, 22 Medium, 6 Low** plus TEST-01–TEST-06. After A1.1: A-SEC-01 is **VERIFIED**. After A1.2: A-NAV-01 is fixed on the emulator and awaits approval. It is not CLOSED. Correction A2.1 is at its approval gate.
 
 ## Issue details
 
@@ -322,7 +330,7 @@ Counts (Audit A baseline): **1 Critical, 11 High, 22 Medium, 6 Low** plus TEST-0
 
 | ID | Severity | Status after Audit A |
 |---|---|---|
-| TEST-01 | High | Still open. `tests/accounting.test.ts:47` compares generated keys only. Related to A-FIN-03. |
+| TEST-01 | High | Still open for ambiguous server outcomes and lost responses. A2.1 now covers overlapping submissions and failure recovery for representative production actions in `tests/mutationGuard.test.ts`. Related to A-FIN-03. |
 | TEST-02 | High | Still open. `.maestro/login.yaml` is the only native flow (5 lines). Blocked by A-ENV-01. |
 | TEST-03 | High | Still open. Related to A-OFF-01 and A-OFF-02. |
 | TEST-04 | High | **VERIFIED** with A-SEC-01. Native FASTag figures and driver denial of the same route. |

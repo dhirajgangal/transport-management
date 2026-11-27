@@ -2,10 +2,12 @@
 
 namespace App\Domain\Sync\Services;
 
+use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Sync\Exceptions\SyncException;
 use App\Domain\Sync\Models\SyncChangeLog;
 use App\Domain\Sync\Models\SyncDevice;
 use App\Domain\Tenancy\Services\OperationalAccess;
+use App\Domain\Trips\Models\TripExpense;
 use App\Models\User;
 
 final class SyncPullService
@@ -52,6 +54,14 @@ final class SyncPullService
             ->limit($limit + 1);
 
         if ($isDriver) {
+            $driverId = $this->ops->driverProfileId($user);
+            $query->where(function ($rows) use ($driverId, $user): void {
+                $rows->whereNotIn('entity_type', ['diesel_entry', 'trip_expense'])
+                    ->orWhere(fn ($diesel) => $diesel->where('entity_type', 'diesel_entry')->whereIn('entity_id',
+                        DieselEntry::visibleToDriver($driverId)->select('id')))
+                    ->orWhere(fn ($expenses) => $expenses->where('entity_type', 'trip_expense')->whereIn('entity_id',
+                        TripExpense::visibleToDriver($user, $driverId)->select('id')));
+            });
             $query->where(function ($q) use ($user): void {
                 $q->where('driver_visible', true)
                     ->where(function ($q2) use ($user): void {

@@ -1,5 +1,13 @@
 # Mobile Recovery Audit — progress checkpoint
 
+## A2.1 Shared Mutation Guard · at approval gate · 28 November 2026
+
+Integrated FASTag suggestion and approval, compensation accrual, and FASTag statement import. Seven focused tests passed. Full Jest passed 81 tests across 10 suites. TypeScript and ESLint passed. On Android a matched synthetic FASTag record produced one approved link and zero journals after repeated taps. One picker opened for repeated import taps. The CSV upload showed a network error and zero rows matched its hash in `transportpro_testing`. Successful multipart upload and native compensation accrual remain unverified. [Handoff and integration gaps](../CODEX_HANDOFF.md) · [Approved link](evidence/a2-1/04-link-approved.png)
+
+## Driver Security Preflight · 28 November 2026
+
+A-SEC-07 is verified on the API and Android after applying both approved business decisions. Android confirmed permission denial on app resume after revocation. TEST-06 remains open. [Verification](DRIVER_DATA_SCOPE_VERIFICATION.md)
+
 ## Correction A1.2 — navigation, at the human approval gate (27 November 2026)
 
 The thirteen destinations that stayed on Home now open from the visible control. Cause: Expo Router `href: null` redirected hidden tabs back to Home. The profile Log out bar was also covering lower rows; the scroll keeps a margin equal to that bar. Report: `CORRECTION_A1_2_NAVIGATION.md`. Matrix: `NATIVE_NAVIGATION_MATRIX.md`. Screenshots: `docs/mobile-audit/evidence/a1-2-navigation/`.

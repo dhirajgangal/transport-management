@@ -3,6 +3,7 @@
 namespace App\Domain\Fuel\Models;
 
 use App\Domain\Fleet\Models\Driver;
+use App\Domain\Fleet\Models\DriverVehicleAssignment;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fuel\Enums\DieselPaymentMode;
 use App\Domain\Shared\Models\Attachment;
@@ -11,6 +12,7 @@ use App\Domain\Trips\Enums\AllocationScope;
 use App\Domain\Trips\Models\Trip;
 use App\Models\User;
 use Database\Factories\DieselEntryFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -94,6 +96,28 @@ class DieselEntry extends CompanyScopedModel
     protected static function newFactory(): DieselEntryFactory
     {
         return DieselEntryFactory::new();
+    }
+
+    /** @return Builder<static> */
+    public static function visibleToDriver(?int $driverId): Builder
+    {
+        $query = static::query();
+        if ($driverId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $assignments = DriverVehicleAssignment::query()
+            ->select('vehicle_id')
+            ->where('driver_id', $driverId)
+            ->whereColumn('assigned_from', '<=', 'diesel_entries.filled_at')
+            ->where(fn (Builder $window) => $window->whereNull('assigned_to')
+                ->orWhereColumn('assigned_to', '>', 'diesel_entries.filled_at'));
+
+        return $query->where('driver_id', $driverId)
+            ->whereIn('vehicle_id', $assignments)
+            ->where(fn (Builder $rows) => $rows->whereNull('trip_id')
+                ->orWhereHas('trip', fn (Builder $trip) => $trip->where('driver_id', $driverId)
+                    ->whereColumn('trips.vehicle_id', 'diesel_entries.vehicle_id')));
     }
 
     public function trip(): BelongsTo

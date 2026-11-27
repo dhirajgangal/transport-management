@@ -1,5 +1,13 @@
 # API Changelog
 
+## Driver scope approval · 28 November 2026
+
+Driver expense reads require authorship and current trip assignment. Driver diesel reads include fills covered by a historical assignment. Diesel and expense writes require current authorization. A missing or inactive driver profile denies operational access. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
+
+## Driver scope correction · 27 November 2026
+
+Driver diesel and trip-expense lists return zero rows and a zero total for an unlinked membership. Detail reads deny out-of-scope rows. The operations dashboard counts use the same assignment restrictions. [Driver scope](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
+
 ## 0.19.5 — 2026-11-26 (Phase 9 — mobile read contracts)
 
 - Added `GET /accounting/vehicle-fixed-expenses` (`getAccountingVehicleFixedExpenses`). Default status is `draft`. The list requires `expenses.post` and does not post a journal.

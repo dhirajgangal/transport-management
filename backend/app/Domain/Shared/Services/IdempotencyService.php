@@ -20,7 +20,7 @@ final class IdempotencyService
     /**
      * @param  callable(): JsonResponse  $callback
      */
-    public function handle(Request $request, User $user, callable $callback): JsonResponse
+    public function handle(Request $request, User $user, callable $callback, ?callable $authorizeReplay = null): JsonResponse
     {
         $key = $request->header('Idempotency-Key');
         if ($key === null || trim($key) === '') {
@@ -35,7 +35,7 @@ final class IdempotencyService
         $key = substr(trim($key), 0, 128);
         $requestHash = hash('sha256', $request->method().'|'.$request->path().'|'.$request->getContent());
 
-        return DB::transaction(function () use ($request, $user, $callback, $key, $companyId, $requestHash) {
+        return DB::transaction(function () use ($request, $user, $callback, $key, $companyId, $requestHash, $authorizeReplay) {
             $existing = IdempotencyKey::query()
                 ->where('company_id', $companyId)
                 ->where('user_id', $user->id)
@@ -54,6 +54,10 @@ final class IdempotencyService
                         409,
                     );
                 } elseif ($existing->response_code !== null && $existing->response_body !== null) {
+                    if ($authorizeReplay !== null) {
+                        $authorizeReplay($existing->response_body);
+                    }
+
                     return response()->json($existing->response_body, $existing->response_code);
                 }
             }

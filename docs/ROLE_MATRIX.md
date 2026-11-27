@@ -139,3 +139,5 @@ Platform Super Admin / Support: tenant ledgers, GPS history, and FASTag credenti
 - Query scopes by assignment for drivers (Phase 2+).
 - `EnsureTenantContext` + `BelongsToCompany` fail closed.
 - UI hiding alone is insufficient.
+
+Driver operational access requires an active linked profile in the verified company. Drivers read trip expenses they created on trips assigned to them. Drivers read their own attributed diesel entries for fills during a verified vehicle assignment, including after the assignment ends. Trip-linked diesel also requires a matching trip and vehicle. New entries and edits require current authorization. Historical diesel remains read-only. [Current enforcement](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)

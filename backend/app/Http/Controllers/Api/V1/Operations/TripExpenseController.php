@@ -15,8 +15,10 @@ use App\Domain\Trips\Models\TripLoad;
 use App\Http\Controllers\Api\V1\Operations\Concerns\PaginatesOperations;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Operations\TripExpenseResource;
+use App\Policies\DriverEntryPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class TripExpenseController extends Controller
@@ -24,6 +26,7 @@ class TripExpenseController extends Controller
     use PaginatesOperations;
 
     public function __construct(
+        private readonly DriverEntryPolicy $policy,
         private readonly OperationalAccess $access,
         private readonly IdempotencyService $idempotency,
         private readonly AuditLogger $auditLogger,
@@ -39,8 +42,7 @@ class TripExpenseController extends Controller
 
         if ($this->access->isDriver($request->user())) {
             $driverId = $this->access->driverProfileId($request->user());
-            $tripIds = Trip::query()->where('driver_id', $driverId)->pluck('id');
-            $query->whereIn('trip_id', $tripIds);
+            $query = TripExpense::visibleToDriver($request->user(), $driverId)->orderByDesc('id');
         }
 
         if ($request->filled('trip_id')) {
@@ -60,7 +62,7 @@ class TripExpenseController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        return $this->idempotency->handle($request, $request->user(), function () use ($request) {
+        return DB::transaction(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request) {
             $data = $request->validate([
                 'client_uuid' => ['nullable', 'uuid'],
                 'trip_id' => ['required', 'integer'],
@@ -77,10 +79,7 @@ class TripExpenseController extends Controller
             $trip = Trip::query()->findOrFail($data['trip_id']);
 
             if ($this->access->isDriver($request->user())) {
-                $driverId = $this->access->driverProfileId($request->user());
-                if ($trip->driver_id !== $driverId) {
-                    return ApiResponse::error('forbidden', 'Trip not assigned to you.', 403);
-                }
+                $this->policy->authorizeExpenseTrip($request->user(), $trip->id);
             }
 
             if ($trip->status === TripStatus::Cancelled) {
@@ -134,7 +133,14 @@ class TripExpenseController extends Controller
             return ApiResponse::success([
                 'trip_expense' => (new TripExpenseResource($expense))->resolve(),
             ], status: 201);
-        });
+        }, function (array $body) use ($request): void {
+            if ($this->access->isDriver($request->user()) && isset($body['data']['trip_expense'])) {
+                $driverId = $this->access->driverProfileId($request->user());
+                $entry = TripExpense::visibleToDriver($request->user(), $driverId)->whereKey($body['data']['trip_expense']['id'])->first();
+                abort_unless($entry !== null, 403);
+                $this->policy->authorizeExpenseTrip($request->user(), $entry->trip_id);
+            }
+        }));
     }
 
     public function show(Request $request, int $tripExpense): JsonResponse
@@ -159,9 +165,17 @@ class TripExpenseController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $expense = TripExpense::query()->findOrFail($tripExpense);
+        return DB::transaction(fn () => $this->updateExpense($request, $tripExpense));
+    }
+
+    private function updateExpense(Request $request, int $tripExpense): JsonResponse
+    {
+        $expense = TripExpense::query()->lockForUpdate()->findOrFail($tripExpense);
         if ($deny = $this->denyDriverForeignExpense($request, $expense)) {
             return $deny;
+        }
+        if ($this->access->isDriver($request->user())) {
+            $this->policy->authorizeExpenseTrip($request->user(), $expense->trip_id);
         }
         $data = $request->validate([
             'expense_category_id' => ['sometimes', 'integer'],
@@ -215,9 +229,8 @@ class TripExpenseController extends Controller
             return null;
         }
 
-        $trip = Trip::query()->find($expense->trip_id);
         $driverId = $this->access->driverProfileId($request->user());
-        if ($trip === null || (int) $trip->driver_id !== (int) $driverId) {
+        if (! TripExpense::visibleToDriver($request->user(), $driverId)->whereKey($expense->id)->exists()) {
             return ApiResponse::error('forbidden', 'Trip not assigned to you.', 403);
         }
 

@@ -13,6 +13,8 @@ import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { allocationDecision, fixedExpensePostingOffered } from '@/features/accounting/contract';
+import { accrueCompensation, compensationAccrualScope } from '@/features/accounting/guardedActions';
+import { useMutationGuard } from '@/session/useMutationGuard';
 import { loadRows } from '@/features/accounting/accountingApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import { clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, textOf } from '@/features/operations/contract';
@@ -65,6 +67,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   const [refundOf, setRefundOf] = useState('toll');
   const [targetId, setTargetId] = useState(accountId ?? '');
   const [notice, setNotice] = useState('');
+  const accrual = useMutationGuard(compensationAccrualScope, t('error.body'));
   const [confirming, setConfirming] = useState(false);
   const [key, setKey] = useState(newIdempotencyKey);
   const entries = useQuery({
@@ -216,7 +219,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       {kind === 'refund' ? <AppText muted>{t('accounts.refundNote')}</AppText> : null}
       {kind === 'capital' ? <AppText muted>{t('accounts.distributionBlocked')}</AppText> : null}
       {classified && !shouldEndSession(classified) ? <AppText style={{ color: colors.error }}>{classified.message}</AppText> : null}
-      {notice ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
+      {accrual.error || notice ? <AppText style={{ color: colors.error }}>{accrual.error ?? notice}</AppText> : null}
       {kind === 'receipt' ? <ChoiceChips value={partyId} onChange={setPartyId} options={(options.data?.parties ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'payment' ? <ChoiceChips value={pumpId} onChange={setPumpId} options={(options.data?.fuel_pumps ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'capital' ? <ChoiceChips value={partnerId} onChange={setPartnerId} options={(options.data?.partners ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
@@ -242,15 +245,15 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
             <View key={String(row.id)} style={{ gap: 4 }}>
               <AppText>{textOf(row, 'days')} × {formatInr(textOf(row, 'rate_snapshot'))} = {formatInr(textOf(row, 'amount'))}</AppText>
               {permissions.includes('driver_compensation.manage') ? (
-                <AppButton label={t('accounts.accrue')} variant="secondary" onPress={() => {
+                <AppButton label={t(accrual.submitting ? 'common.loading' : 'accounts.accrue')} variant="secondary" disabled={accrual.submitting} accessibilityState={{ busy: accrual.submitting }} onPress={() => {
                   if (mutationRefusedOffline(online)) {
                     setNotice(t('ops.offline'));
                     return;
                   }
-                  void api.request({ method: 'POST', path: `/accounting/driver-compensation-entries/${String(row.id)}/accrue` }).then(() => setNotice(t('accounts.accrued'))).catch((error: unknown) => {
-                    const classifiedError = readClassified(error);
-                    if (classifiedError && !shouldEndSession(classifiedError)) setNotice(classifiedError.message);
-                  });
+                  void accrual.submit(() => {
+                    setNotice('');
+                    return accrueCompensation(String(row.id));
+                  }, () => setNotice(t('accounts.accrued')));
                 }} />
               ) : null}
             </View>

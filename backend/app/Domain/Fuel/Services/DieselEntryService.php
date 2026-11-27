@@ -12,9 +12,11 @@ use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Fuel\Models\FuelPump;
 use App\Domain\Shared\Enums\MasterStatus;
 use App\Domain\Shared\Support\Money;
+use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
 use App\Models\User;
+use App\Policies\DriverEntryPolicy;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,8 @@ use InvalidArgumentException;
 final class DieselEntryService
 {
     public function __construct(
+        private readonly DriverEntryPolicy $driverPolicy,
+        private readonly OperationalAccess $access,
         private readonly FuelPumpRateService $rateService,
         private readonly OdometerService $odometerService,
     ) {}
@@ -37,6 +41,9 @@ final class DieselEntryService
     public function create(array $data, User $actor): DieselEntry
     {
         return DB::transaction(function () use ($data, $actor) {
+            if ($this->access->isDriver($actor)) {
+                $data['driver_id'] = $this->driverPolicy->authorizeDieselWrite($actor, $data);
+            }
             $vehicle = Vehicle::query()->findOrFail($data['vehicle_id']);
             $pump = FuelPump::query()->findOrFail($data['fuel_pump_id']);
 
@@ -110,6 +117,10 @@ final class DieselEntryService
         }
 
         return DB::transaction(function () use ($entry, $data, $actor) {
+            if ($this->access->isDriver($actor)) {
+                $entry = DieselEntry::query()->whereKey($entry->id)->lockForUpdate()->firstOrFail();
+                $this->driverPolicy->authorizeDieselWrite($actor, $data, $entry);
+            }
             $litres = isset($data['litres'])
                 ? Money::normalizeQuantity((string) $data['litres'], 3)
                 : (string) $entry->litres;

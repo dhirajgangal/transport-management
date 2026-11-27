@@ -29,10 +29,9 @@ class DashboardController extends Controller
 
         if ($this->access->isDriver($request->user())) {
             $driverId = $this->access->driverProfileId($request->user());
-            $tripQuery->where('driver_id', $driverId);
-            $dieselQuery->where('driver_id', $driverId);
-            $tripIds = (clone $tripQuery)->pluck('id');
-            $expenseQuery->whereIn('trip_id', $tripIds);
+            $tripQuery->whereNotNull('driver_id')->where('driver_id', $driverId);
+            $dieselQuery = DieselEntry::visibleToDriver($driverId);
+            $expenseQuery = TripExpense::visibleToDriver($request->user(), $driverId);
         }
 
         $byStatus = [];

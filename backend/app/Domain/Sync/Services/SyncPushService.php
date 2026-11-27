@@ -2,6 +2,7 @@
 
 namespace App\Domain\Sync\Services;
 
+use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\SaaS\Exceptions\SaaSException as SaaSEntitlementException;
 use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\Sync\Enums\SyncOperationStatus;
@@ -11,7 +12,10 @@ use App\Domain\Sync\Models\SyncConflict;
 use App\Domain\Sync\Models\SyncDevice;
 use App\Domain\Sync\Models\SyncOperation;
 use App\Domain\Tenancy\Services\AuditLogger;
+use App\Domain\Tenancy\Services\OperationalAccess;
+use App\Domain\Trips\Models\TripExpense;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -122,6 +126,21 @@ final class SyncPushService
                 ->first();
 
             if ($existing !== null) {
+                $access = app(OperationalAccess::class);
+                if ($access->isDriver($actor)) {
+                    if ($existing->user_id !== $actor->id) {
+                        return $this->rejectInline($uuid, 'sync_forbidden', 'Operation outside driver scope.', 403);
+                    }
+                    $driverId = $access->driverProfileId($actor);
+                    $visible = match ($existing->entity_type) {
+                        'diesel_entry' => DieselEntry::visibleToDriver($driverId),
+                        'trip_expense' => TripExpense::visibleToDriver($actor, $driverId),
+                        default => null,
+                    };
+                    if ($visible && $existing->server_entity_id && ! $visible->whereKey($existing->server_entity_id)->exists()) {
+                        return $this->rejectInline($uuid, 'sync_forbidden', 'Entry outside driver scope.', 403);
+                    }
+                }
                 if ($existing->payload_hash !== $payloadHash) {
                     $this->openConflict($companyId, $actor, $existing, 'sync_idempotency_payload_conflict', [
                         'message' => 'Same operation UUID with a different payload.',
@@ -229,6 +248,10 @@ final class SyncPushService
                     'entity_version' => $applied['entity_version'],
                     'replayed' => false,
                 ];
+            } catch (AuthorizationException $e) {
+                $row->forceFill(['status' => SyncOperationStatus::Rejected, 'http_status' => 403, 'error_code' => 'sync_forbidden', 'processed_at' => now()])->save();
+
+                return $this->rejectInline($uuid, 'sync_forbidden', 'Entry outside driver scope.', 403);
             } catch (SyncException $e) {
                 $status = in_array($e->errorCode, [
                     'sync_stale_version', 'sync_active_trip_conflict', 'sync_trip_state_conflict',

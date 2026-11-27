@@ -1507,6 +1507,7 @@ paths:
     get:
       tags: [Operations]
       operationId: listDieselEntries
+      description: Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. An unlinked driver receives an empty page.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1515,31 +1516,38 @@ paths:
     post:
       tags: [Operations]
       operationId: createDieselEntry
+      description: Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '201': { description: Diesel entry created with server amount }
+        '403': { description: Current driver authorization required }
   /diesel-entries/{dieselEntry}:
     get:
       tags: [Operations]
       operationId: getDieselEntry
+      description: Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
         - { name: dieselEntry, in: path, required: true, schema: { type: integer } }
       responses:
         '200': { description: Diesel entry }
+        '403': { description: Entry outside driver scope }
+        '404': { description: Entry absent from active company }
     patch:
       tags: [Operations]
       operationId: updateDieselEntry
+      description: Driver updates require the original fill to be covered by the vehicle assignment that is still current.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
         - { name: dieselEntry, in: path, required: true, schema: { type: integer } }
       responses:
         '200': { description: Diesel entry updated }
+        '403': { description: Current driver authorization required }
     delete:
       tags: [Operations]
       operationId: archiveDieselEntry
@@ -1563,6 +1571,7 @@ paths:
     get:
       tags: [Operations]
       operationId: listTripExpenses
+      description: Drivers can read only expenses they created on trips currently assigned to them. An unlinked driver receives an empty page.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1571,12 +1580,14 @@ paths:
     post:
       tags: [Operations]
       operationId: createTripExpense
+      description: Driver creation requires current trip and vehicle assignment.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '201': { description: Created }
+        '403': { description: Current driver authorization required }
   /vehicle-expenses:
     get:
       tags: [Operations]
@@ -1802,6 +1813,7 @@ paths:
     get:
       tags: [Driver]
       operationId: driverListTrips
+      description: Driver access requires a linked profile matching the trip assignment. An unlinked driver receives an empty page.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1811,6 +1823,7 @@ paths:
     get:
       tags: [Driver]
       operationId: driverListDieselEntries
+      description: Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. An unlinked driver receives an empty page.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1820,7 +1833,7 @@ paths:
       tags: [Driver]
       operationId: postDriverDieselEntries
       summary: "Store"
-      description: "Authenticated. Store. Send client_uuid or idempotency_key to make retries safe."
+      description: Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied.
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -1904,6 +1917,7 @@ paths:
     get:
       tags: [Driver]
       operationId: driverListTripExpenses
+      description: Drivers can read only expenses they created on trips currently assigned to them. An unlinked driver receives an empty page.
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1913,7 +1927,7 @@ paths:
       tags: [Driver]
       operationId: postDriverTripExpenses
       summary: "Store"
-      description: "Authenticated. Store. Send client_uuid or idempotency_key to make retries safe."
+      description: Driver creation requires current trip and vehicle assignment.
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -6653,7 +6667,7 @@ paths:
       tags: [Operations]
       operationId: getTripExpensesByTripExpense
       summary: "Show"
-      description: "Authenticated. Show."
+      description: Drivers can read only expenses they created on trips currently assigned to them.
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -6667,12 +6681,13 @@ paths:
                 $ref: '#/components/schemas/ApiSuccess'
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Expense absent from active company }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
     patch:
       tags: [Operations]
       operationId: patchTripExpensesByTripExpense
       summary: "Update"
-      description: "Authenticated. Update."
+      description: Driver updates require authorship and current trip and vehicle assignment.
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }

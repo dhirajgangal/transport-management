@@ -50,6 +50,16 @@ describe('query key factory', () => {
 });
 
 describe('identity transition cache isolation', () => {
+  it.each(['diesel', 'expense'])('erases previously successful %s data after a denied refetch', async resource => {
+    const queryKey = tenantKey({ userId: 1, companyId: 10 }, resource);
+    const options = { queryKey, meta: { entryScreen: 'focused-screen' } };
+    await appQueryClient.fetchQuery({ ...options, queryFn: async () => ({ amount: '123.45' }) });
+    const denied = { kind: 'forbidden', status: 403 };
+    await expect(appQueryClient.fetchQuery({ ...options, queryFn: async () => { throw denied; } })).rejects.toEqual(denied);
+    expect(appQueryClient.getQueryData(queryKey)).toBeUndefined();
+    expect(appQueryClient.getQueryState(queryKey)?.error).toEqual(denied);
+  });
+
   it('clears user A tenant data so user B cannot read it from the same QueryClient', async () => {
     transitionIdentity({ userId: 1, companyId: 10 });
     const keyA = tenantKey({ userId: 1, companyId: 10 }, 'statement', 'fastag', 7);

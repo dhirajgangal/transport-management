@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tenancy\Services;
 
+use App\Domain\Fleet\Enums\DriverEmploymentStatus;
 use App\Domain\Fleet\Models\Driver;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\TenantRole;
@@ -89,6 +90,7 @@ final class OperationalAccess
         }
 
         return Driver::query()
+            ->where('employment_status', DriverEmploymentStatus::Active)
             ->where('user_id', $user->id)
             ->where('company_id', $companyId)
             ->value('id');

@@ -8,6 +8,7 @@ use App\Domain\Shared\Models\CompanyScopedModel;
 use App\Domain\Trips\Enums\AllocationScope;
 use App\Models\User;
 use Database\Factories\TripExpenseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -70,6 +71,13 @@ class TripExpense extends CompanyScopedModel
     protected static function newFactory(): TripExpenseFactory
     {
         return TripExpenseFactory::new();
+    }
+
+    /** @return Builder<static> */
+    public static function visibleToDriver(User $user, ?int $driverId): Builder
+    {
+        return static::query()->where('created_by', $user->id)
+            ->whereHas('trip', fn ($trip) => $trip->whereNotNull('driver_id')->where('driver_id', $driverId));
     }
 
     public function trip(): BelongsTo

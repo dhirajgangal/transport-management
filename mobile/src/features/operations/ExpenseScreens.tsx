@@ -20,6 +20,7 @@ import { loadDropdowns } from '@/features/masters/masterApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import { canEnterExpenses, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadExpenses, readClassified } from '@/features/operations/operationsApi';
+import { useEntryRead } from '@/features/operations/useEntryRead';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
@@ -34,9 +35,9 @@ export function ExpenseList() {
   const { colors } = useTheme();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
+  const read = useEntryRead(allowed, userId, companyId, role, 'expenses');
   const list = useInfiniteQuery({
-    queryKey: tenantKey({ userId, companyId }, 'expenses', role),
-    enabled: allowed,
+    ...read,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => loadExpenses(role, pageParam, signal),
     getNextPageParam: (last) => (last.page < last.lastPage ? last.page + 1 : undefined),
@@ -45,7 +46,8 @@ export function ExpenseList() {
   if (!allowed) {
     return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
   }
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const data = read.enabled && !list.isError ? list.data : undefined;
+  const items = data?.pages.flatMap((page) => page.items) ?? [];
   const error = readClassified(list.error);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -57,7 +59,7 @@ export function ExpenseList() {
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
             <AppText weight="bold" style={{ fontSize: 28 }}>{t('ops.expensesTitle')}</AppText>
-            {typeof list.data?.pages[0]?.total === 'number' ? <AppText muted>{String(list.data.pages[0].total)}</AppText> : null}
+            {typeof data?.pages[0]?.total === 'number' ? <AppText muted>{String(data.pages[0].total)}</AppText> : null}
             {error?.kind === 'forbidden' ? <PermissionDeniedState /> : null}
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
             {list.isLoading ? <LoadingState /> : null}
@@ -181,9 +183,9 @@ export function ExpenseDetail({ id }: { id: number }) {
   const { colors } = useTheme();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
+  const read = useEntryRead(allowed, userId, companyId, role, 'expense', id);
   const entry = useQuery({
-    queryKey: tenantKey({ userId, companyId }, 'expense', id, role),
-    enabled: allowed,
+    ...read,
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trip-expenses/${id}`, signal });
       return asRecord(stripDriverTree(response.data.trip_expense, role));
@@ -193,7 +195,7 @@ export function ExpenseDetail({ id }: { id: number }) {
   if (!allowed) {
     return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
   }
-  if (entry.isLoading) return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}><LoadingState /></View>;
+  if (!read.enabled || entry.isLoading) return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}><LoadingState /></View>;
   const error = readClassified(entry.error);
   if (entry.isError || !entry.data) {
     if (error?.kind === 'forbidden' || error?.kind === 'not_found' || error?.kind === 'unauthenticated') {

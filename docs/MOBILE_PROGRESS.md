@@ -1,5 +1,9 @@
 # Mobile progress
 
+## Driver Security Preflight · 28 November 2026
+
+On Android, the driver saw their own expense and historical diesel. The office expense and the revoked expense detail were denied. Mobile Jest passed 74 tests across 9 suites. TypeScript and ESLint passed. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
+
 ## Correction A1.2 — navigation at the approval gate (27 November 2026)
 
 Dashboard and profile destinations that returned to Home now open. Expo Router was sending `href: null` tabs back to Home. The profile Log out bar no longer sits on top of the last row; a row on the fold still needs a scroll. Owner, staff home, and driver home were checked on `emulator-5554` against `transportpro_testing`. The QA driver finance route shows permission denied and no amount. Report: `docs/mobile-audit/CORRECTION_A1_2_NAVIGATION.md`.

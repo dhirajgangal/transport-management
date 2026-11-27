@@ -1,5 +1,9 @@
 # API Progress Tracker
 
+## Driver Security Preflight · 28 November 2026
+
+The approved driver policy passed 28 focused tests with 241 assertions. The full suite passed 259 tests with 1 workbook test skipped and 1,927 assertions. Pint, PHPStan, and OpenAPI checks passed. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
+
 ## Current phase
 
 **Phase 9 — mobile API readiness and backend handoff — at the approval gate.** OpenAPI 0.19.5. ADR-053. 397 operations. Mobile Phase 3 trips, diesel, and expenses are in `mobile/` and are at their own gate. Native visual approval is pending. Eleven signed-in Super Admin screenshot candidates remain unapproved. `updateSnapshots` stays `none`.

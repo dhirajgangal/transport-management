@@ -3,15 +3,14 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { shouldEndSession } from '@/api/errors';
-import { api } from '@/api/runtime';
+import { approveFastagLink, fastagReconciliationScope, suggestFastagLink } from '@/features/accounting/guardedActions';
+import { useMutationGuard } from '@/session/useMutationGuard';
 import { AppButton } from '@/components/AppButton';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
 import { RecordList } from '@/features/accounting/RecordList';
 import { hasPermission } from '@/features/accounting/contract';
-import { mutationRefusedOffline, newIdempotencyKey } from '@/features/operations/contract';
-import { readClassified } from '@/features/operations/operationsApi';
+import { mutationRefusedOffline } from '@/features/operations/contract';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -23,8 +22,10 @@ export default function FastagReconciliationRoute() {
   const online = useConnectivityStore((state) => state.online);
   const permissions = useSessionStore((state) => state.active?.permissions ?? []);
   const [stagedId, setStagedId] = useState('');
-  const [linkId, setLinkId] = useState('');
+  const [link, setLink] = useState<{ id: string; generation: number }>();
   const [notice, setNotice] = useState('');
+  const guard = useMutationGuard(fastagReconciliationScope, t('error.body'));
+  const linkId = link?.generation === guard.generation ? link.id : '';
   const canReconcile = permissions.includes('fastag.manage');
   return (
     <View style={{ flex: 1 }}>
@@ -37,17 +38,18 @@ export default function FastagReconciliationRoute() {
       />
       {canReconcile ? (
         <View style={{ paddingHorizontal: 18, paddingBottom: 12 + insets.bottom, gap: 8, backgroundColor: colors.background }}>
-          {notice ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
-          <AppInput label={t('accounts.targetId')} value={stagedId} onChangeText={setStagedId} keyboardType="number-pad" />
-          <AppButton label={t('accounts.suggest')} onPress={() => { void suggest(); }} />
+          {guard.error || notice ? <AppText style={{ color: colors.error }}>{guard.error ?? notice}</AppText> : null}
+          <AppInput label={t('accounts.targetId')} value={stagedId} onChangeText={(value) => { setStagedId(value); setLink(undefined); }} editable={!guard.submitting} keyboardType="number-pad" />
+          <AppButton disabled={guard.submitting} accessibilityState={{ busy: guard.submitting }} label={t(guard.submitting ? 'common.loading' : 'accounts.suggest')} onPress={() => { void suggest(); }} />
           <AppText muted>{linkId ? `${t('accounts.targetId')} ${linkId}` : t('accounts.reconcileNote')}</AppText>
-          <AppButton label={t('accounts.approveLink')} variant="secondary" disabled={linkId === ''} onPress={() => { void approve(); }} />
+          <AppButton label={t('accounts.approveLink')} variant="secondary" disabled={linkId === '' || guard.submitting} accessibilityState={{ busy: guard.submitting }} onPress={() => { void approve(); }} />
         </View>
       ) : null}
     </View>
   );
 
   async function suggest(): Promise<void> {
+    if (!canReconcile) return;
     if (mutationRefusedOffline(online)) {
       setNotice(t('ops.offline'));
       return;
@@ -56,40 +58,24 @@ export default function FastagReconciliationRoute() {
       setNotice(t('validation.required'));
       return;
     }
-    try {
-      const response = await api.request<{ reconciliation?: { id?: number } }>({
-        method: 'POST',
-        path: `/accounting/fastag/reconciliation/suggest-individual/${stagedId.trim()}`,
-      });
-      const id = response.data.reconciliation?.id;
-      if (typeof id === 'number') setLinkId(String(id));
+    await guard.submit(() => {
       setNotice('');
-    } catch (error) {
-      const classified = readClassified(error);
-      if (classified && !shouldEndSession(classified)) setNotice(classified.message);
-    }
+      return suggestFastagLink(stagedId.trim());
+    }, (id) => setLink(typeof id === 'number' ? { id: String(id), generation: guard.generation } : undefined));
   }
 
   async function approve(): Promise<void> {
-    if (linkId === '') {
-      setNotice(t('validation.required'));
-      return;
-    }
+    if (linkId === '' || !canReconcile) return;
     if (mutationRefusedOffline(online)) {
       setNotice(t('ops.offline'));
       return;
     }
-    try {
-      await api.request({
-        method: 'POST',
-        path: `/accounting/fastag/reconciliation/${linkId}/approve`,
-        idempotencyKey: newIdempotencyKey(),
-        body: { create_journal: false },
-      });
-      setNotice(t('accounts.accrued'));
-    } catch (error) {
-      const classified = readClassified(error);
-      if (classified && !shouldEndSession(classified)) setNotice(classified.message);
-    }
+    await guard.submit(() => {
+      setNotice('');
+      return approveFastagLink(linkId);
+    }, () => {
+      setLink(undefined);
+      setNotice(t('accounts.reconciliationApproved'));
+    });
   }
 }

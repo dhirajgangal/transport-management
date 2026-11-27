@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { setActiveCompanyId, getActiveCompanyId } from '@/api/companyContext';
 import type { ClassifiedError } from '@/api/errors';
@@ -25,6 +25,13 @@ let protectedPaused = false;
 
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (_error, query) => {
+        if (query.meta?.entryScreen && query.state.data !== undefined) {
+          query.setState({ data: undefined, dataUpdatedAt: 0 });
+        }
+      },
+    }),
     defaultOptions: {
       queries: { retry: false },
       mutations: { retry: false },

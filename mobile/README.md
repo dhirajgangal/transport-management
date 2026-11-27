@@ -11,7 +11,7 @@ npm run typecheck
 npm run lint
 npm test
 npx expo-doctor
-npx expo start or npx expo start --go --lan --clear
+npx expo start or npx expo start --go --lan --clear ot npx expo start --go --android --clear
 ```
 
 Node on this machine is v22.12.0. Expo SDK 58 asks for Node `>=22.13.0`. Installs complete with an engine warning. Use Node 22.13 or newer before a store build.

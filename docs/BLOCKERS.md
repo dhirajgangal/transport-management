@@ -77,3 +77,10 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 | R-12 / DR-A03 | Ownership, capital, profit-sharing, remuneration remain separate configs — ADR-032 |
 | R-13 / B-DRV-01 | No seven-day compensation cap; days × rate — ADR-037 (day-counting inclusivity still open) |
 | R-14 / B-DRV-02 | Ticket fare = driver home-to-truck travel; greasing GU ગ્રીસ ફોડાય; daily-rate default ₹1400 — ADR-037 |
+
+## Driver Security Preflight decisions resolved · 28 November 2026
+
+- **B-DRV-SCOPE-01 resolved.** Driver trip expense reads require driver authorship and trip assignment.
+- **B-DRV-SCOPE-02 resolved.** Drivers may read their own diesel fills from a verified historical vehicle assignment. Edits require the assignment that covered the fill to remain current.
+
+[Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)

@@ -32,7 +32,7 @@ class DriverOperationsController extends Controller
 
         $driverId = $this->access->driverProfileId($request->user());
         $paginator = Trip::query()
-            ->where('driver_id', $driverId)
+            ->whereNotNull('driver_id')->where('driver_id', $driverId)
             ->orderByDesc('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
@@ -48,8 +48,7 @@ class DriverOperationsController extends Controller
         }
 
         $driverId = $this->access->driverProfileId($request->user());
-        $paginator = DieselEntry::query()
-            ->where('driver_id', $driverId)
+        $paginator = DieselEntry::visibleToDriver($driverId)
             ->orderByDesc('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
@@ -65,9 +64,7 @@ class DriverOperationsController extends Controller
         }
 
         $driverId = $this->access->driverProfileId($request->user());
-        $tripIds = Trip::query()->where('driver_id', $driverId)->pluck('id');
-        $paginator = TripExpense::query()
-            ->whereIn('trip_id', $tripIds)
+        $paginator = TripExpense::visibleToDriver($request->user(), $driverId)
             ->orderByDesc('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
