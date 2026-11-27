@@ -1,0 +1,7 @@
+/* Use with role="status" and a localized accessible label. */
+.tp-spinner{display:inline-block;width:2.5rem;height:2.5rem;border:4px solid var(--tp-track,#dbeafe);border-top-color:var(--tp-accent,#1264e8);border-radius:50%;animation:tp-spin .85s linear infinite}
+[data-theme="dark"]{--tp-track:#253d58;--tp-accent:#38bdf8}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+.tp-skeleton{background:linear-gradient(90deg,var(--tp-track,#dbeafe) 25%,transparent 50%,var(--tp-track,#dbeafe) 75%);background-size:200% 100%;animation:tp-shimmer 1.4s linear infinite;border-radius:8px;min-height:1rem}
+@keyframes tp-shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.tp-spinner,.tp-skeleton{animation:none}}

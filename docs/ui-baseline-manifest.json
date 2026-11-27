@@ -1,0 +1,145 @@
+{
+  "phase": "8A.2",
+  "recorded_on": "2026-11-26",
+  "viewport": "1440x900",
+  "theme_note": "These 14 rows are the approved light-theme Playwright baselines at 1440x900. Dark and responsive evidence PNGs are listed under not_approved and are not baselines.",
+  "snapshot_updates": "none",
+  "approved_on": "2026-11-26",
+  "approved_count": 14,
+  "unapproved_count": 0,
+  "baselines_written": true,
+  "not_approved": {
+    "dark_theme": "super-admin/e2e/screenshots/phase-8a-2/*-dark.png are evidence only. They are not Playwright baselines.",
+    "responsive": "super-admin/e2e/screenshots/phase-8a-2/*-390.png, *-768.png, *-1024.png, and *-1440.png are evidence only. They are not Playwright baselines."
+  },
+  "candidates": [
+    {
+      "screen_id": "SA-LOGIN",
+      "route": "/login",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/login-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/login-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-MFA",
+      "route": "/mfa",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/mfa-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/mfa-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-DENIED",
+      "route": "/access-denied",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/access-denied-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/access-denied-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-DASH",
+      "route": "/",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/dashboard-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/dashboard-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-COMPANIES",
+      "route": "/companies",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/companies-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/companies-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-COMPANY-CREATE",
+      "route": "/companies/new",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/company-create-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/company-create-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-COMPANY-DETAIL",
+      "route": "/companies/7",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/company-detail-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/company-detail-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-PLANS",
+      "route": "/plans",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/plans-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/plans-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-PLAN-CREATE",
+      "route": "/plans/new",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/plan-create-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/plan-create-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-PLAN-CREATE-PREVIEW",
+      "route": "/plans/new",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/plan-create-preview-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/plan-create-preview-win32.png",
+      "human_approval": "approved",
+      "note": "The evidence file uses a -light suffix. The Playwright snapshot name does not."
+    },
+    {
+      "screen_id": "SA-PLAN-DETAIL",
+      "route": "/plans/4",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/plan-detail-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/plan-detail-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-PLAN-DETAIL-PREVIEW",
+      "route": "/plans/4",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/plan-detail-preview-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/plan-detail-preview-win32.png",
+      "human_approval": "approved",
+      "note": "The evidence file uses a -light suffix. The Playwright snapshot name does not. The test opens the Preview tab before the shot."
+    },
+    {
+      "screen_id": "SA-FEATURES",
+      "route": "/features",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/features-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/features-light-win32.png",
+      "human_approval": "approved"
+    },
+    {
+      "screen_id": "SA-PROFILE",
+      "route": "/profile",
+      "theme": "light",
+      "viewport": "1440x900",
+      "candidate_screenshot": "super-admin/e2e/screenshots/phase-8a-2/profile-light.png",
+      "approved_baseline": "super-admin/e2e/phase-8a-2-visual.spec.ts-snapshots/profile-light-win32.png",
+      "human_approval": "approved"
+    }
+  ]
+}

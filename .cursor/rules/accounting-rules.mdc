@@ -1,0 +1,20 @@
+---
+description: "Apply to trip profitability, ledgers, payments, diesel, payroll, partners and monthly closing"
+globs: ""
+alwaysApply: false
+---
+
+# Accounting Rules
+
+- Laravel is the sole authoritative financial engine; use decimal-safe arithmetic (upgrade off float before 4A), transactions, row locks and idempotent posting.
+- Separate revenue from cash receipts, fuel purchase from pump payment, party advance from driver advance, salary from advance, trip expense from fixed vehicle expense, FASTag recharge from toll, acquisition from opex. Avoid double posting when invoicing trips or summing loads.
+- **સિલક** is driver advance (ADR-031): Dr Advance/Cr Cash on issue; Dr Expense/Cr Advance on settle; Dr Cash/Cr Advance on return. Only actual expenses hit P&amp;L. Historical workbook Silak ≠ confirmed expense.
+- Driver pay concepts stay separate: monthly salary, salaried daily allowance, daily-rate wages, actual expenses, advances, settlements, reimbursements (ADR-037). Compensation journals → Phase 4E; do not double-post via expense + settlement.
+- Ownership / capital / profit-sharing / remuneration configs stay separate (ADR-032).
+- Maintain party receivable and pump payable via journals/documents; opening balances are authorized entries. Posted records are immutable; use audited reversals/adjustments.
+- Preserve effective-dated partner configurations; distribution uses staged schemes (ADR-023), not hardcoded %. Deterministic rounding; monthly snapshots; closed periods enforced including sync.
+- Distinguish EMI principal/interest (only when known), workbook distributable result, accounting profit, and cash flow as separate measures.
+- Multi-load contribution patterns and negative allocations are workbook-confirmed; loss settlement/statutory remuneration remain open — see `ACCOUNTING_DECISION_REGISTER.md`.
+- Proposal discrepancy: 101500 - 38700 - 42091 = 20709, not stated 9959; difference 10750. Never hardcode an adjustment.
+- Full-tank mileage: distance between full tanks / fuel after first through second, including partials. Validate chronological odometer and audited corrections.
+- Test partial payments, rounding, duplicate postings, negatives, locked periods, load vs trip freight, vehicle vs group distribution, and reconciliation.

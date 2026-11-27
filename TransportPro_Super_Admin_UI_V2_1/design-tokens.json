@@ -1,0 +1,35 @@
+{
+  "primary": "#1264E8",
+  "accent": "#38BDF8",
+  "success": "#059669",
+  "error": "#DC2626",
+  "light": {
+    "background": "#F1F7FD",
+    "card": "#FFFFFF"
+  },
+  "dark": {
+    "background": "#101E34",
+    "card": "#172C46"
+  },
+  "logicalViewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "pngScale": 2,
+  "radius": {
+    "card": 15,
+    "input": 8,
+    "button": 9
+  },
+  "fontFamily": [
+    "Inter",
+    "Noto Sans Gujarati",
+    "Noto Sans Devanagari",
+    "system fallback"
+  ],
+  "motionMs": [
+    150,
+    300
+  ],
+  "sidebarWidth": 242
+}

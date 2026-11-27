@@ -1,0 +1,5 @@
+appId: com.transportpro.mobile
+---
+# Infrastructure only. This flow has not been executed on a device.
+- launchApp
+- assertVisible: "Log in"

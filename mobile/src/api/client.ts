@@ -1,0 +1,175 @@
+import type { components } from '../../../packages/api-contract/schema';
+
+import type { ClassifiedError } from '@/api/errors';
+import { classifyHttpError } from '@/api/errors';
+
+export type MobileLoginRequest = components['schemas']['MobileLoginRequest'];
+
+export type PageMeta = {
+  page?: number;
+  current_page?: number;
+  last_page?: number;
+  per_page?: number;
+  total?: number;
+  pagination?: {
+    current_page?: number;
+    last_page?: number;
+    per_page?: number;
+    total?: number;
+  };
+};
+
+export type ApiSuccess<T> = {
+  data: T;
+  meta: PageMeta | null;
+  requestId: string | null;
+};
+
+export type RequestOptions = {
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  path: string;
+  body?: unknown;
+  formData?: FormData;
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+export type ApiCaller = {
+  request<T>(options: RequestOptions): Promise<ApiSuccess<T>>;
+};
+
+const DEFAULT_TIMEOUT_MS = 20000;
+
+export function createApiClient(deps: {
+  baseUrl: string;
+  getToken: () => Promise<string | null>;
+  getCompanyId: () => string | null;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  deviceOnline?: () => boolean;
+  onFailure?: (error: ClassifiedError) => void;
+  onSuccess?: () => void;
+}): ApiCaller {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+
+  return {
+    async request<T>(options: RequestOptions): Promise<ApiSuccess<T>> {
+      if (!deps.baseUrl) {
+        const missing: ClassifiedError = {
+          kind: 'config',
+          status: null,
+          code: 'config',
+          message: 'API base URL is not configured.',
+          fieldErrors: {},
+          requestId: null,
+        };
+        throw missing;
+      }
+
+      const requestId = createRequestId();
+      const controller = new AbortController();
+      const timeoutMs = options.timeoutMs ?? deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const onAbort = () => controller.abort();
+      options.signal?.addEventListener('abort', onAbort);
+
+      try {
+        const headers = new Headers();
+        headers.set('Accept', 'application/json');
+        const token = await deps.getToken();
+        if (token) {
+          headers.set('Authorization', `Bearer ${token}`);
+        }
+        const companyId = deps.getCompanyId();
+        if (companyId) {
+          headers.set('X-Company-Id', companyId);
+        }
+        if (options.idempotencyKey) {
+          headers.set('Idempotency-Key', options.idempotencyKey);
+        }
+
+        let body: BodyInit | undefined;
+        if (options.formData) {
+          body = options.formData;
+        } else if (options.body !== undefined) {
+          headers.set('Content-Type', 'application/json');
+          body = JSON.stringify(options.body);
+        }
+
+        const response = await fetchImpl(`${deps.baseUrl}${options.path}`, {
+          method: options.method,
+          headers,
+          body,
+          signal: controller.signal,
+        });
+        const responseRequestId = response.headers.get('x-request-id') ?? requestId;
+        const parsed = await parseJson(response);
+
+        if (!response.ok) {
+          const classified = classifyHttpError({
+            status: response.status,
+            body: parsed,
+            requestId: responseRequestId,
+            deviceOnline: deps.deviceOnline?.(),
+          });
+          deps.onFailure?.(classified);
+          throw classified;
+        }
+
+        const record = isRecord(parsed) ? parsed : {};
+        const data = (record.data ?? record) as T;
+        const meta = isRecord(record.meta) ? (record.meta as PageMeta) : null;
+        deps.onSuccess?.();
+        return { data, meta, requestId: responseRequestId };
+      } catch (error) {
+        if (isClassified(error)) {
+          throw error;
+        }
+        const aborted = controller.signal.aborted;
+        const timedOut = aborted && !options.signal?.aborted;
+        const classified = classifyHttpError({
+          status: null,
+          body: null,
+          networkFailure: !aborted,
+          timedOut,
+          aborted: aborted && !timedOut,
+          deviceOnline: deps.deviceOnline?.(),
+          requestId,
+        });
+        deps.onFailure?.(classified);
+        throw classified;
+      } finally {
+        clearTimeout(timer);
+        options.signal?.removeEventListener('abort', onAbort);
+      }
+    },
+  };
+}
+
+async function parseJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { message: text };
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isClassified(error: unknown): error is ClassifiedError {
+  return isRecord(error) && typeof error.kind === 'string' && typeof error.code === 'string';
+}
+
+function createRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}`;
+}

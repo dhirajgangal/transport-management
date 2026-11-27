@@ -1,0 +1,15 @@
+---
+description: "TransportPro workspace, phase gates and shared API contract"
+globs: ""
+alwaysApply: true
+---
+
+# Project Architecture
+
+- Read the relevant master prompt (01 Laravel API + Super Admin; 02 React Native) and progress documents before work.
+- Single repository: backend/ Laravel REST API, super-admin/ ReactJS TypeScript, mobile/ Expo React Native TypeScript, docs/; MySQL central database. No second backend or nested Git repositories.
+- API first; implement only the explicitly approved phase (including 3.1A/3.1B/4A–4G). Stop for approval at its gate. Do not start UI business integration before relevant APIs pass acceptance. Analysis-only phases must not ship feature migrations or production imports.
+- Inspect existing files, preserve approved assets, keep changes focused; resolve routine issues independently, ask only for genuine blockers or business decisions.
+- Maintain docs/openapi.yaml, API.md, API_CHANGELOG.md, ROLE_MATRIX.md, DATABASE.md, BUSINESS_RULES.md and relevant API_PROGRESS.md / MOBILE_PROGRESS.md. Update contracts with implementation and tests; never invent endpoints or silently break clients.
+- Verify supported dependency versions and compatibility before installing; commit lockfiles. Use Windows-friendly instructions. Never commit secrets or destroy data.
+- Record actual commands, changed files, test results, blockers and next phase. Never claim unverified work is complete. Flag conflicts between requirements rather than silently guessing.

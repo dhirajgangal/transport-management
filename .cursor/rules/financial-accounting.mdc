@@ -1,0 +1,16 @@
+---
+description: "Apply to journals, ledgers, payments, periods, capital, loans, FASTag, payroll posting"
+globs: backend/app/Domain/Accounting/**/*,docs/FINANCIAL_POSTING_RULES.md,docs/ACCOUNTING_ARCHITECTURE.md
+alwaysApply: false
+---
+
+# Financial accounting
+
+- Journals + COA are the single financial source of truth; subledgers project from posted documents/journals.
+- Use decimal-safe non-float money math before Phase 4A acceptance; API amounts as strings; DECIMAL columns.
+- Separate revenue vs receipt, fuel purchase vs pump payment, salary vs advance, FASTag recharge vs toll, acquisition vs opex, EMI principal vs interest.
+- Posted records immutable; reversals/adjustments only; unique source posting keys; audited period lock/reopen.
+- Never invent principal/interest/tax/statutory classifications; record blockers instead.
+- Workbook investment basis is not automatic asset capitalization (ADR-025).
+- Incomplete periods must not be reported as finalized losses.
+- Platform/driver: no tenant financial access by default.

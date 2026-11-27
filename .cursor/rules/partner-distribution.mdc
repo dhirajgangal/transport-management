@@ -1,0 +1,17 @@
+---
+description: "Partner shares, vehicle groups, capital vs ownership vs profit-sharing, distribution engine"
+globs: backend/app/Domain/Fleet/**/*,backend/app/Domain/Accounting/**/Distribution*/**,docs/ACCOUNTING_DECISION_REGISTER.md
+alwaysApply: false
+---
+
+# Partner distribution
+
+- Ownership %, capital investment, profit-sharing %, and remuneration % are **independent** (ADR-032 / DR-A03). Never derive one from another.
+- Validate active ownership configs to 100% independently; validate direct profit distributions to 100%; sequential stages against their bases; final lines must reconcile to the full distributable amount.
+- Use one config-driven staged distribution engine; never hardcode vehicle numbers, partner names, or percentages (examples in docs are illustrative only).
+- Support direct %, remuneration-then-residual, equal residual splits, signed negatives, effective dates, draft/active, snapshots, immutable finalized runs + reversals.
+- Same beneficiary may appear in multiple stages; negatives do not auto-create cash obligations without policy (DR-A01 open).
+- Vehicle group results must not double-distribute the same economic result as member vehicle runs (exclusivity policy open — DR-A18).
+- `GJ-14-Z-4680` and `GJ-14-AT-4680` are different vehicles (ADR-030); never merge by suffix. Use explicit identity maps for other variants.
+- Organization / joint partners must not create cross-tenant access.
+- Rented-vehicle partnership rules remain open (DR-A02).

@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Domain\Accounting\Models;
+
+use App\Domain\Fleet\Models\Partner;
+use App\Domain\Shared\Models\CompanyScopedModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+/**
+ * @property string $opening_balance
+ * @property Carbon|string|null $opening_balance_date
+ */
+class PartnerCurrentAccount extends CompanyScopedModel
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'company_id', 'uuid', 'partner_id', 'name', 'status',
+        'opening_balance', 'opening_balance_date', 'opening_posted', 'notes',
+        'created_by', 'updated_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'opening_balance' => 'decimal:2',
+            'opening_balance_date' => 'date',
+            'opening_posted' => 'boolean',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (PartnerCurrentAccount $model): void {
+            if (empty($model->uuid)) {
+                $model->uuid = (string) Str::uuid();
+            }
+        });
+    }
+
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(Partner::class);
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(PartnerCurrentTransaction::class);
+    }
+}

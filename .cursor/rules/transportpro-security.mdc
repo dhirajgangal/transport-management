@@ -1,0 +1,13 @@
+---
+description: Security and tenancy hard rules
+alwaysApply: true
+---
+
+# Security hard rules
+
+- Never trust client-supplied `company_id` without verified membership.
+- Drivers: no freight, profit, party/pump balances, or other vehicles in API payloads.
+- Platform support access to tenant financials must be explicit, audited, and time-limited.
+- No secrets, tokens, or passwords in logs, fixtures committed to git, or chat dumps.
+- Sanctum cookies for first-party web; revocable device tokens for mobile.
+- Idempotency keys for financial/operational writes that may be retried offline.

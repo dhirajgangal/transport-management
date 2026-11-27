@@ -1,0 +1,11 @@
+# Offline sync (Phase 5)
+
+- Protocol 1.0 lives under `App\Domain\Sync\*`. Server is authoritative.
+- Allowlisted operations only (`SyncOperationType`). Never accept journals, settlements, capital adjustments, closing, or distribution via sync.
+- Tenant isolation + verified membership; never trust client `company_id`.
+- Devices must be registered; revoked devices fail closed.
+- Operation UUID + payload hash idempotency; blocked dependencies retryable with same UUID after parent applies.
+- Pull cursors are `sync_change_log.id`; expired cursors require rebootstrap without discarding client pending ops.
+- Strip driver commercial fields from bootstrap/pull payloads.
+- Subscription billing hooks are placeholders until Phase 6; never silently delete pending offline ops.
+- Docs: `docs/OFFLINE_SYNC_ARCHITECTURE.md`, `docs/SYNC_API_CONTRACT.md`, `docs/MOBILE_SQLITE_HANDOFF.md`.

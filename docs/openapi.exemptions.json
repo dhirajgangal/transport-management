@@ -1,0 +1,12 @@
+{
+  "exemptions": [
+    {
+      "method": "HEAD",
+      "reason": "Laravel registers HEAD automatically beside every GET. The GET operation is the contract; HEAD is not a separate application operation."
+    },
+    {
+      "method": "OPTIONS",
+      "reason": "CORS preflight is framework middleware, not an application operation."
+    }
+  ]
+}

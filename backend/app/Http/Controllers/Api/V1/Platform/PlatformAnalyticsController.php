@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Platform;
+
+use App\Domain\SaaS\Services\PlatformAnalyticsService;
+use App\Domain\Shared\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+class PlatformAnalyticsController extends Controller
+{
+    public function __construct(private readonly PlatformAnalyticsService $analytics) {}
+
+    public function dashboard(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['sometimes', 'date'],
+            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+        ]);
+        $zone = 'Asia/Kolkata';
+        $to = isset($data['to'])
+            ? Carbon::parse($data['to'], $zone)->endOfDay()
+            : now($zone)->endOfDay();
+        $from = isset($data['from'])
+            ? Carbon::parse($data['from'], $zone)->startOfDay()
+            : $to->copy()->startOfMonth()->subMonths(5);
+
+        return ApiResponse::success($this->analytics->dashboard($from, $to));
+    }
+
+    public function companyStatusCounts(): JsonResponse
+    {
+        return ApiResponse::success(['companies' => $this->analytics->companyStatusCounts()]);
+    }
+
+    public function companySummaries(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'company_ids' => ['required', 'array', 'max:100'],
+            'company_ids.*' => ['integer', 'min:1'],
+        ]);
+
+        return ApiResponse::success([
+            'summaries' => $this->analytics->companySummaries(array_map('intval', $data['company_ids'])),
+        ]);
+    }
+
+    public function subscriptions(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:32'],
+        ]);
+        $page = (int) ($data['page'] ?? 1);
+        $perPage = (int) ($data['per_page'] ?? 20);
+        $result = $this->analytics->subscriptionDirectory($page, $perPage, $data['search'] ?? null, $data['status'] ?? null);
+
+        return ApiResponse::success([
+            'subscriptions' => $result['rows'],
+            'counts' => $result['counts'],
+        ], [
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $result['total'],
+        ]);
+    }
+}

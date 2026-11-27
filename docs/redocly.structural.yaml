@@ -1,0 +1,15 @@
+# Structural OpenAPI checks for CI.
+# no-ambiguous-paths is off: Laravel registers both
+# /accounting/fastag/reconciliation/{reconciliation}/review and
+# /accounting/fastag/reconciliation/suggest-individual/{staged}.
+# The static segment wins at runtime. Both operations stay documented.
+extends: []
+rules:
+  struct: error
+  no-unresolved-refs: error
+  no-identical-paths: error
+  no-ambiguous-paths: off
+  operation-operationId: error
+  operation-operationId-unique: error
+  path-parameters-defined: error
+  security-defined: error

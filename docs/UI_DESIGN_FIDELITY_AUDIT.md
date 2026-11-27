@@ -1,0 +1,182 @@
+# UI design fidelity audit — Phase 8A.2
+
+Phase 8A.1 visual approval failed. This pass rebuilds page structure against `TransportPro_Super_Admin_UI_V2_1/screens/`. Comparison with those original PNGs stays PARTIAL where intentional differences are documented. No original-reference row is marked PASS.
+
+Phase 8A.2 is complete for continued development. The human approved the 14 light-theme 1440×900 screenshots on 2026-11-26, and those Playwright baselines pass with `updateSnapshots` set to `none`. Dark and responsive screenshots are not baselines.
+
+Evidence directory: `super-admin/e2e/screenshots/phase-8a-2/`.
+
+Mocked shots come from `e2e/phase-8a-2-visual.spec.ts` at 1440×900 with synthetic fixtures. Live shots (`live-*.png`) are the development API on `http://localhost:5173` after an existing platform session. Reference PNGs are 2880×1800 (1440×900 at 2×). Comparisons place the PNG beside the implementation. They are not a similarity score.
+
+## Totals
+
+| | Count |
+|--|--|
+| Screens audited | 16 |
+| Structure corrected | 13 |
+| Visual status PASS | 0 |
+| PARTIAL | 13 |
+| FAIL | 0 |
+| REFERENCE_MISSING | 3 |
+
+PARTIAL means the section hierarchy is in place and the remaining differences are listed. A human still has to approve the images. No screen is PASS.
+
+## Requirement verdicts — 2026-11-26 evidence
+
+These verdicts are for the named corrections. They are not visual approval.
+
+| Requirement | Verdict | Evidence |
+|--|--|--|
+| Company Create two-column form | IMPLEMENTED | `company-create-light.png`, `company-create-dark.png`, `company-create-390.png`, `company-create-768.png`, `company-create-1024.png`, `company-create-1440.png`. Two columns with compact field grids. Legal name, locale, plan, and renewal stay unavailable. Password remains because the API requires it. The action is Save. |
+| Company Detail KPI cards and sections | IMPLEMENTED | `company-detail-light.png`, `company-detail-dark.png`, `company-suspend-light.png`, `company-suspend-dark.png`. Four cards, profile, and service/access. The suspend confirmation was captured in both themes. |
+| Plan Create pricing, trial, limits | IMPLEMENTED | `plan-create-light.png`, `plan-create-dark.png`, `plan-create-pricing-light.png`, `plan-create-features-light.png`. Tabs keep pricing, trial, limits, and entitlements without one long stack. Typed prices stay when the tab changes. |
+| Plan Detail grouped entitlements and history | IMPLEMENTED | `plan-detail-light.png`, `plan-detail-pricing-light.png`, `plan-detail-features-light.png`, `plan-detail-history-light.png`, `plan-detail-dark.png`. Overview, pricing, features, history, and preview are separate tabs. History stays read-only. Save details and Save new version remain separate actions. |
+| Feature matrix | PARTIAL | `features-light.png`, `features-dark.png`, both comparison images. Columns are real plans. Planned and synthetic rows say they are not a customer benefit. The page title remains Feature catalog. |
+| MFA split layout | IMPLEMENTED | `mfa-light.png`, `mfa-dark.png`, both comparison images. Blue branding panel and highway-truck illustration. Enrollment and verification code flow remain. |
+| Profile and security sections | PARTIAL | `profile-light.png`, `profile-dark.png`, both comparison images. Personal information and Security are separate. Password change and session management are unavailable. The reference form inputs are not editable fields. |
+| Access denied | IMPLEMENTED | `access-denied-light.png`, `access-denied-dark.png`, both comparison images. Centered card, no platform navigation. Heading remains "You do not have platform access." |
+| Dashboard unavailable states | IMPLEMENTED | `dashboard-light.png`, `dashboard-dark.png`, `dashboard-390.png`, `dashboard-768.png`, `dashboard-1024.png`, `dashboard-1440.png`. Four KPI cards. The growth chart has no axis scale and no month labels. Only the company total comes from the API. |
+| Dark mode contrast | IMPLEMENTED | `login-dark.png` and the company-create name field assert text `rgb(244, 248, 253)` and field background `rgb(19, 40, 63)`. Dashboard logout asserts the same text color. `company-suspend-dark.png` and `plan-create-dark.png` are captured. |
+| V2.1 styles.css, render.js, screens.js | PARTIAL | Layout, tokens, English/Gujarati title lines, and `highway-truck.png` were ported into React. The kit files are read-only and are not loaded by the app. |
+
+## Shared shell
+
+Corrected against `screens/light/companies.png` and `screens/light/dashboard.png`: navy sidebar, TransportPro mark, Workspace / Governance / Service groups, active blue item, chevrons, sidebar footer, 64px header, Platform breadcrumb, search chip, disabled notification button, theme and language controls, avatar initials, content padding, page footer.
+
+Intentional differences: theme and language stay real `<select>` controls because the tests and the three locales depend on them. Log out stays a visible button. Planned and blocked destinations keep a second status line, so the sidebar is longer than the kit. Feature catalog, Profile, FASTag providers, and GPS retention stay reachable. The kit’s Design gallery is not a product route. Global search is not wired.
+
+## Missing API contracts
+
+These layouts keep the reference slots and show an unavailable or disabled state:
+
+- Company status aggregates (active, trial, suspended). The list `meta.total` is the only platform-wide company count used.
+- Plan name, member counts, and renewal date on a company.
+- Company export, date-range filter, and extra filters.
+- Subscription revenue, active-subscription total, renewal queue, growth series, and lifecycle breakdown.
+- Plan subscriber counts, plan export, and plan date filter.
+- Notification feed and global search.
+- Remember-device and platform password reset on the sign-in form.
+
+Company status and subscription status are not combined.
+
+## Screens
+
+| Screen | ID | Reference | Actual | Comparison | Status |
+|--|--|--|--|--|--|
+| Login | SA-LOGIN | `TransportPro_Super_Admin_UI_V2_1/screens/light/login.png` and `screens/dark/login.png` | `login-light.png`, `login-dark.png` | `login-light-comparison.png`, `login-dark-comparison.png` | PARTIAL |
+| MFA | SA-MFA | `screens/light/mfa.png`, `screens/dark/mfa.png` | `mfa-light.png`, `mfa-dark.png` | `mfa-light-comparison.png`, `mfa-dark-comparison.png` | PARTIAL |
+| Dashboard | SA-DASH | `screens/light/dashboard.png`, `screens/dark/dashboard.png` | `dashboard-light.png` (1440×900 viewport), `dashboard-light-full.png`, `dashboard-dark.png`, `live-dashboard-light.png`, `live-dashboard-dark.png` | `dashboard-light-comparison.png`, `dashboard-dark-comparison.png` | PARTIAL |
+| Companies | SA-COMPANIES | `screens/light/companies.png`, `screens/dark/companies.png` | `companies-light.png`, `companies-dark.png`, `companies-mobile.png`, `live-companies-light.png` | `companies-light-comparison.png`, `companies-dark-comparison.png` | PARTIAL |
+| Company create | SA-COMPANY-CREATE | `screens/light/company-create.png` | `company-create-light.png`, `company-create-dark.png` | `company-create-light-comparison.png` | PARTIAL |
+| Company detail | SA-COMPANY-DETAIL | `screens/light/company-detail.png` | `company-detail-light.png`, `company-detail-dark.png` | `company-detail-light-comparison.png` | PARTIAL |
+| Company suspend dialog | nearest company-suspend | `screens/light/company-suspend.png` | no open-dialog shot | none | PARTIAL |
+| Plans | SA-PLANS | `screens/light/plans.png`, `screens/dark/plans.png` | `plans-light.png`, `plans-dark.png`, `live-plans-light.png` | `plans-light-comparison.png`, `plans-dark-comparison.png` | PARTIAL |
+| Plan create | nearest `plan-editor.png` | `plan-create-light.png`, `plan-create-dark.png` | `plan-create-light-comparison.png` | PARTIAL. Not an exact V2.1 screen. |
+| Plan detail and version history | nearest `plan-editor.png` | `plan-detail-light.png`, `plan-detail-dark.png` | `plan-detail-light-comparison.png` | PARTIAL. Not an exact V2.1 screen. |
+| Feature catalog | nearest `feature-matrix.png` | `features-light.png`, `features-dark.png` | `features-light-comparison.png` | PARTIAL. Matrix columns are supported plans. Planned and synthetic rows are not a customer benefit. |
+| Profile | SA-PROFILE | `screens/light/profile.png` | `profile-light.png`, `profile-dark.png` | `profile-light-comparison.png` | PARTIAL |
+| Access denied | SA-DENIED | `screens/light/access-denied.png`, `screens/dark/access-denied.png` | `access-denied-light.png`, `access-denied-dark.png` | `access-denied-light-comparison.png`, `access-denied-dark-comparison.png` | PARTIAL |
+| Not found | SA-NOT-FOUND | no matching PNG | `not-found-light.png`, `not-found-dark.png` | none | REFERENCE_MISSING |
+| Blocked feature | no matching PNG | `blocked-light.png`, `blocked-dark.png` | none | REFERENCE_MISSING |
+| Deferred destination | no matching PNG | `deferred-light.png`, `deferred-dark.png` | none | REFERENCE_MISSING |
+
+### What changed on the pilot screens
+
+Companies now has the eyebrow, title, Gujarati subtitle, description, Add company, disabled Export, four KPI cards, table card, compact search, status filter, disabled date range, disabled filters, columns Company / Company ID / Plan / Members / Status / Renewal, status pills, row menu, and pagination inside the card. Live data shows Maruti Logistics and Shree Transport. Active, trial, and suspended totals stay Unavailable. Plan, members, and renewal cells stay Unavailable.
+
+Dashboard now uses Platform overview, the four reference KPI labels, two chart cards, and the renewals table. Only the company paginator total and the health check are live. Revenue, active subscriptions, the series, the lifecycle chart, and the renewal rows stay unavailable inside those cards.
+
+### Remaining differences on every PARTIAL screen
+
+- Header uses a search chip, a disabled bell, theme and language selects, and a Log out button. The kit uses an icon theme button and a profile menu.
+- Sidebar includes implemented routes and status lines the kit does not draw.
+- The growth chart is an unavailable panel. It does not draw a scale, month labels, or a series.
+- Forms for company create, plan create, plan detail, MFA, profile, and access denied follow the shared card structure. They are not pixel copies of the longer reference forms.
+- Dark viewport shots now exist for login, MFA, dashboard, companies, company create, company detail, plans, plan create, plan detail, feature catalog, profile, and access denied. Visual approval is still pending. `toHaveScreenshot` has no accepted baseline.
+
+## Session check
+
+The development session on port 5173 stayed on the dashboard and companies list across navigation and a theme change. Companies still listed the two live rows. That is the environment where the earlier session-cookie logout was fixed.
+
+The disposable Playwright run (`transportpro_e2e`, Vite on 5174) later passed session reload, logout, MFA, and the planned-feature POST at **422** `saas_feature_not_operational`. That 401 was a missing `Origin` on `page.request`, recorded in `docs/API_PROGRESS.md`. It is not an open failure.
+
+The 2026-11-26 visual spec checks document `scrollWidth` at 390, 768, 1024, and 1440, waits for headings and loaded rows, and compares reference and implementation images only after both have loaded. No screen is PASS.
+
+## Acceptance corrections
+
+The shared shell, login, MFA, dashboard, companies list, company detail, plans list, feature catalog, profile, and access denied were not redesigned.
+
+The plan editor in `PlanCreatePage.tsx`, `PlanDetailPage.tsx`, `PlanEditor.tsx`, `VersionForm.tsx`, and `FeatureMatrix.tsx` uses tabs for overview, pricing, features, history, and preview. Form values stay in React state across tabs. Validation errors remain in an alert that can open the section they belong to. Save details and Save new version stay separate. Historical rows are read-only.
+
+Company create uses compact two-column field grids inside each card. Unavailable fields stay disabled.
+
+New screenshots, all under `super-admin/e2e/screenshots/phase-8a-2/`:
+
+- `plan-create-light.png`, `plan-create-dark.png`, `plan-create-pricing-light.png`, `plan-create-features-light.png`
+- `plan-detail-light.png`, `plan-detail-dark.png`, `plan-detail-pricing-light.png`, `plan-detail-features-light.png`, `plan-detail-history-light.png`
+- `company-create-light.png`, `company-create-dark.png`, `company-create-390.png`, `company-create-768.png`, `company-create-1024.png`, `company-create-1440.png`
+- `company-suspend-light.png`, `company-suspend-dark.png`
+
+`toHaveScreenshot` candidates exist for the accepted screens. No baseline files were written. `updateSnapshots` remains `none`.
+
+## Final UI polish
+
+The accepted screens were not redesigned. Three corrections are in the current build:
+
+- The sidebar uses a thin translucent scrollbar (`.sidebar-scroll`) and still scrolls independently. Collapsed and truncated menu labels expose the full name in a tooltip on hover and keyboard focus. Mobile navigation keeps the same scrollbar treatment.
+- Plan preview is a subscription summary card bound to the form: name, code, monthly and yearly prices, trial, resource limits, and selected features. Blank prices stay Unknown. Blank limits stay Unlimited. Trial days stay blank until entered. No prices, limits, or trial defaults were added.
+- Create plan disables Version history until the plan exists. Existing plans keep an enabled, read-only history tab. Save details and Save new version are unchanged.
+
+Updated screenshots under `super-admin/e2e/screenshots/phase-8a-2/`:
+
+- `plan-create-light.png`, `plan-create-dark.png`, `plan-create-preview-light.png`
+- `plan-detail-preview-light.png`, `plan-detail-preview-dark.png`
+- `dashboard-light.png` (thin sidebar scrollbar)
+
+Preview baseline candidates are `plan-create-preview` and `plan-detail-preview`, alongside the earlier accepted-screen candidates. On 2026-11-26 the unapproved run was **14 failed**. Every failure is a missing `*-win32.png` snapshot. No baseline file was written. `updateSnapshots` remains `none`. No screen is PASS.
+
+## Design freeze gate
+
+The working design system is frozen in `docs/UI_DESIGN_FREEZE.md`. On 2026-11-26 the human approved the 14 light-theme 1440×900 candidates. Their Playwright baselines are written and `human_approval` is `approved` in `docs/ui-baseline-manifest.json`. `updateSnapshots` remains `none`. The verification run passed 14 tests. V2.1 reference PNGs were not overwritten.
+
+Dark-theme and responsive screenshots remain evidence only. They are not baselines. Screens stay PARTIAL against the original V2.1 PNGs where `docs/PHASE_8A2_INTENTIONAL_DIFFERENCES.md` records a difference. That approval accepts the current design for continued development. It does not approve missing API behavior.
+
+## Phase 8B screens
+
+These rows are not approved baselines. Status is PARTIAL: the structure follows the V2.1 page, and the data follows the API. No original-reference row is PASS.
+
+| Screen | Reference | Evidence | Comparison | Status |
+|--------|-----------|----------|------------|--------|
+| Subscriptions | `TransportPro_Super_Admin_UI_V2_1/screens/light/subscriptions.png` and `screens/dark/subscriptions.png` | `super-admin/e2e/screenshots/phase-8b/subscriptions-light.png`, `subscriptions-dark.png`, `subscriptions-390.png` | Reference PNG beside the evidence PNG. No comparison image was written | PARTIAL |
+| Subscription detail | `screens/light/subscription-detail.png` and `screens/dark/subscription-detail.png` | `subscription-detail-light.png`, `subscription-detail-dark.png` | Reference PNG beside the evidence PNG | PARTIAL |
+| Invoices and payments | `screens/light/invoices.png`, `screens/light/billing-payments.png`, and the dark pair | `billing-light.png`, `billing-dark.png` | One company page holds both tables | PARTIAL |
+| Invoice detail | `screens/light/invoice-detail.png` and `screens/dark/invoice-detail.png` | `invoice-detail-light.png`, `invoice-detail-dark.png`, `invoice-detail-390.png` | Reference PNG beside the evidence PNG | PARTIAL |
+| Audit log | `screens/light/audit-logs.png` and `screens/dark/audit-logs.png` | `audit-light.png`, `audit-dark.png`, `audit-390.png` | Reference PNG beside the evidence PNG | PARTIAL |
+| Audit event | `screens/light/audit-event.png` and `screens/dark/audit-event.png` | `audit-event-light.png` | Reference PNG beside the evidence PNG. Dark event shot was not captured | PARTIAL |
+
+Intentional differences:
+
+- Phase 8B evidence was captured before the directory endpoint. Phase 8C counts come from `GET /platform/saas/subscriptions` and are not copied from the kit.
+- Company status is a separate column from subscription status.
+- Create, export, download, record payment, and manage renewal stay disabled.
+- Trial extension sends `extra_days` only. Reason and notify-owner are not on the API.
+- There is no plan-change list. Apply uses a stored request id.
+- Invoice balance and received totals are not separate fields.
+- Provider `test` is labeled synthetic. Payment payloads are not rendered.
+- Audit meta is redacted on the server. IP addresses are not returned. `GET /platform/audit-events/{id}` opens one event directly.
+- Phase 8C removes the Later phase label from Subscriptions and Audit and points Billing at the company billing list. That sidebar change is intentional. The 14 approved baselines were not overwritten.
+
+## Phase 8C screens
+
+These rows are not approved baselines. The dashboard, companies, and plans pages keep the frozen layout. Charts render only when the API reports activity. A missing summary stays Unavailable.
+
+| Screen | Reference | Evidence | Comparison | Status |
+|--------|-----------|----------|------------|--------|
+| Platform overview | `screens/light/dashboard.png` and `screens/dark/dashboard.png` | `super-admin/e2e/screenshots/phase-8c/dashboard-light.png`, `dashboard-dark.png`, `dashboard-390.png` | Layout kept. KPI and chart values come from the mocked dashboard API. An empty series is not drawn | PARTIAL |
+| Companies | `screens/light/companies.png` | Same evidence folder when captured | Plan, members, and expiry appear only from company summaries | PARTIAL |
+| Plans | `screens/light/plans.png` | Same evidence folder when captured | Subscriber count appears only when the plan list sends it | PARTIAL |
+| Subscriptions | `screens/light/subscriptions.png` | `e2e/screenshots/phase-8b/` until a new shot is stored | One directory request. Counts are not the current page | PARTIAL |
+
+## Stop
+
+React Native foundation, Mobile Phase 2 masters, and Mobile Phase 3 trips are in `mobile/` and are recorded in `docs/MOBILE_PROGRESS.md` and `docs/MOBILE_UI_FIDELITY.md`. Native screenshots are not captured, so mobile visual approval is pending. Phase 8C screenshots are not approved baselines. The eleven signed-in candidates were not overwritten. Mobile Phase 4 has not started.

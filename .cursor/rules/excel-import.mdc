@@ -1,0 +1,15 @@
+---
+description: "Excel/workbook import batches, mapping, preview, approval — never silent financial post"
+globs: backend/app/Domain/Import/**/*,docs/EXCEL_IMPORT_STRATEGY.md,docs/EXCEL_*.md,references/**/*
+alwaysApply: false
+---
+
+# Excel import
+
+- Tenant-scoped batches only; private storage; never commit customer workbooks (`/references/` gitignored).
+- Preserve raw values, formulas, cached values, sheet/row/cell references.
+- Preview and explicit approve before posting; idempotent re-runs; compensating reversals for rollback.
+- Require explicit vehicle/partner identity maps; no silent fuzzy merges.
+- Distinguish missing vs zero; quarantine invalid dates; flag formula vs cached mismatches.
+- Do not execute production imports during analysis-only phases.
+- Redact PII from logs; keep reconciliation totals without dumping full confidential sheets.

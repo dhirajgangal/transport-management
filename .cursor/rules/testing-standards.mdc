@@ -1,0 +1,14 @@
+---
+description: "Apply to implementation, testing, CI, code review and phase acceptance"
+globs: ""
+alwaysApply: false
+---
+
+# Testing Standards
+
+- Use Laravel unit/feature tests with isolated testing database; verify environment before refresh or destructive test setup.
+- Test auth, role/field restrictions, tenant isolation, nested IDs/files/exports/jobs, financial reconciliation, idempotency, monthly locks, audit trails and API validation/contracts.
+- Use frontend unit/integration tests and Playwright web E2E; mobile unit/integration and Maestro or equivalent E2E. Test offline, reconnect, duplicate sync, conflict and tenant switching.
+- Verify English/Hindi/Gujarati, light/dark, accessibility, responsive screen sizes, loading/error/empty states and reduced motion.
+- Run relevant Pint, PHP static analysis, ESLint, Prettier, TypeScript typecheck, test and build commands. Use compatible tools; do not fake pass results or weaken assertions.
+- Record exact commands, results, failures, screenshots where applicable and untested devices/platforms. Update phase progress; stop for approval. No phase is complete with unresolved mandatory acceptance checks.

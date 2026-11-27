@@ -1,0 +1,17 @@
+---
+description: Laravel backend architecture conventions for TransportPro
+globs: backend/**/*
+alwaysApply: false
+---
+
+# Backend conventions
+
+- REST API under `/api/v1` only for client contracts.
+- Domain code under `app/Domain/{Tenancy,Fleet,Trips,Fuel,Accounting,Platform,Shared}/`.
+- Controllers stay thin; policies + form requests + API resources enforce tenancy and field-level visibility.
+- All tenant models use `company_id` + `BelongsToCompany` (fail closed without `TenantContext`).
+- Money columns: `DECIMAL(14,2)` (or documented precision); serialize as strings in JSON.
+- Timestamps stored UTC; business dates interpreted in company timezone (default Asia/Kolkata).
+- Prefer feature tests against MySQL `transportpro_testing` with `RefreshDatabase`.
+- Run `composer lint`, `composer analyse`, and `composer test` after substantive backend changes.
+- Keep `docs/openapi.yaml` and `docs/API.md` in sync with routes and resources.

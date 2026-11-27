@@ -1,0 +1,16 @@
+---
+description: "Expo React Native mobile application, native features and offline sync"
+globs: "mobile/**"
+alwaysApply: false
+---
+
+# React Native
+
+- Use Expo, React Native, TypeScript strict, Expo Router, consistent native styling, Reanimated/Lottie, TanStack Query, React Hook Form/Zod and i18next. Verify SDK compatibility; use expo install for native packages.
+- One app with distinct Owner, Staff and Driver routes. No super-admin UI. Keep route files thin; feature modules, native services, reusable components and typed API client.
+- Consume existing Laravel OpenAPI contract only; log missing functionality in docs/MOBILE_API_BLOCKERS.md. Do not change backend/admin without approval.
+- Store revocable tokens in SecureStore, not AsyncStorage or logs. Enforce role restrictions and partition caches by company/user.
+- Use SQLite for offline entries; durable operation IDs, atomic queue writes, retries, conflict handling, attachment persistence and server acknowledgements. Show pending/synced/failed/conflict states; sync on foreground/reconnect/manual action; background execution is best effort.
+- Never silently discard pending entries on logout/switch. Do not show fabricated GPS or progress. Request camera/location permissions only as needed.
+- Use safe areas, keyboard-aware forms, accessible touch targets, simple driver flow, all themes/locales. Test Android and iOS; report untested platforms. Use development builds for native features when needed.
+- Maintain MOBILE_SCREEN_MAP.md and MOBILE_PROGRESS.md; run lint/typecheck/tests and actual device/build checks.

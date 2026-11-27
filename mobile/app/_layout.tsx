@@ -1,0 +1,117 @@
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
+import { I18nextProvider } from 'react-i18next';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import * as Network from 'expo-network';
+import { getLocales } from 'expo-localization';
+import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { NotoSansGujarati_400Regular, NotoSansGujarati_600SemiBold, NotoSansGujarati_700Bold } from '@expo-google-fonts/noto-sans-gujarati';
+import { NotoSansDevanagari_400Regular, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari';
+
+import i18n from '@/i18n';
+import { normalizeLocale } from '@/i18n/resources';
+import { secureStore } from '@/security/secureStore';
+import { useConnectivityStore } from '@/stores/connectivityStore';
+import { usePreferenceStore } from '@/stores/preferenceStore';
+import { useSessionStore } from '@/stores/sessionStore';
+import { ThemeProvider } from '@/theme/ThemeProvider';
+import { LoadingState } from '@/components/LoadingState';
+import { openAppDatabase } from '@/database/client';
+
+void SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false },
+    mutations: { retry: false },
+  },
+});
+
+export default function RootLayout() {
+  const theme = usePreferenceStore((state) => state.theme);
+  const locale = usePreferenceStore((state) => state.locale);
+  const hydrated = usePreferenceStore((state) => state.hydrated);
+  const hydrate = usePreferenceStore((state) => state.hydrate);
+  const user = useSessionStore((state) => state.user);
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    NotoSansGujarati_400Regular,
+    NotoSansGujarati_600SemiBold,
+    NotoSansGujarati_700Bold,
+    NotoSansDevanagari_400Regular,
+    NotoSansDevanagari_600SemiBold,
+    NotoSansDevanagari_700Bold,
+  });
+
+  useEffect(() => {
+    void hydrate(secureStore, getLocales()[0]?.languageCode ?? null);
+    void openAppDatabase().catch(() => undefined);
+  }, [hydrate]);
+
+  useEffect(() => {
+    void i18n.changeLanguage(locale);
+  }, [locale]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    const nextLocale = normalizeLocale(user.locale);
+    const nextTheme = user.preferred_theme;
+    if (nextLocale !== usePreferenceStore.getState().locale) {
+      void usePreferenceStore.getState().setLocale(secureStore, nextLocale);
+    }
+    if ((nextTheme === 'light' || nextTheme === 'dark' || nextTheme === 'system') && nextTheme !== usePreferenceStore.getState().theme) {
+      void usePreferenceStore.getState().setTheme(secureStore, nextTheme);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    void Network.getNetworkStateAsync().then((state) => {
+      if (active) {
+        useConnectivityStore.getState().setOnline(state.isConnected !== false);
+      }
+    });
+    const subscription = Network.addNetworkStateListener((state) => {
+      useConnectivityStore.getState().setOnline(state.isConnected !== false);
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (fontsLoaded && hydrated) {
+      void SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, hydrated]);
+
+  if (!fontsLoaded || !hydrated) {
+    return (
+      <SafeAreaProvider>
+        <ThemeProvider preference="system">
+          <LoadingState />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  }
+
+  return (
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>
+        <SafeAreaProvider>
+          <ThemeProvider preference={theme}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </QueryClientProvider>
+    </I18nextProvider>
+  );
+}

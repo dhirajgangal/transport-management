@@ -1,0 +1,2981 @@
+{
+    "schema_version": "1.0",
+    "kit_version": "2.2",
+    "status": "phase_7_foundation_implemented",
+    "generated_for": "Phase 7 Super Admin foundation is implemented. V2.2 SA22 screens stay blocked or deferred. Mobile prompt 02 is not started.",
+    "api_contract": {
+        "openapi_version": "0.19.5",
+        "openapi_operations": 397,
+        "implemented_routes_api_v1": 397,
+        "implemented_routes_missing_from_openapi": 0,
+        "note": "OpenAPI 0.19.5 documents every supported /api/v1 operation, including the four Phase 9 reads. HEAD and OPTIONS are excluded. FASTag reversal still has no route. v22_design_png_generated stays 0."
+    },
+    "baseline": {
+        "mobile_v21": {
+            "path": "TransportPro_Mobile_UI_V2_1/",
+            "screens": 147,
+            "png": 294,
+            "webp_thumbnails": 294
+        },
+        "super_admin_v21": {
+            "path": "TransportPro_Super_Admin_UI_V2_1/",
+            "screens": 76,
+            "png": 152
+        }
+    },
+    "totals": {
+        "mobile": {
+            "v21": 147,
+            "v22_new": 29,
+            "v22_updated": 14,
+            "final_unique": 176
+        },
+        "super_admin": {
+            "v21": 76,
+            "v22_new": 6,
+            "v22_updated": 4,
+            "final_unique": 82
+        },
+        "v22_entries": 53,
+        "v22_design_png_generated": 0
+    },
+    "conventions": {
+        "endpoint_status": {
+            "implemented": "Route exists in backend/routes/api.php",
+            "missing": "No backend route; screen action blocked until API phase approved"
+        },
+        "offline": {
+            "online_only": "Requires connectivity; show offline-state; never queue",
+            "queue": "Allowed via POST /sync/push using listed SyncOperationType",
+            "read_cache": "May show last synced data with stale badge; no writes"
+        },
+        "l10n_key_pattern": "{l10n_prefix}.{element}  (locales: en, hi, gu)",
+        "design_asset_status": {
+            "v21_available": "V2.1 PNG exists for light and dark; V2.2 changes are spec-only",
+            "missing": "No PNG exists; expected_path listed is NOT present"
+        }
+    },
+    "screens": [
+        {
+            "id": "M22-CC-01",
+            "app": "mobile",
+            "kit_id": "cash-credit-facilities",
+            "change": "new",
+            "title_en": "Cash Credit accounts",
+            "title_gu": "\u0a95\u0ac7\u0ab6 \u0a95\u0acd\u0ab0\u0ac7\u0aa1\u0abf\u0a9f \u0a96\u0abe\u0aa4\u0abe\u0a82",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Accounting > Cash Credit",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/cash-credit-facilities",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingCashCreditFacilities"
+                }
+            ],
+            "permissions": [
+                "cash_credit.read",
+                "cash_credit.manage"
+            ],
+            "entitlements": [
+                "cash_credit"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "cashCredit.list",
+            "blocked": [],
+            "blockers": [
+                "B-19"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/cash-credit-facilities.png",
+                "nearest_v21_reference": "company/loans"
+            },
+            "operation_ids": [
+                "getAccountingCashCreditFacilities"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-CC-02",
+            "app": "mobile",
+            "kit_id": "cash-credit-facility-form",
+            "change": "new",
+            "title_en": "Add Cash Credit account",
+            "title_gu": "\u0a95\u0ac7\u0ab6 \u0a95\u0acd\u0ab0\u0ac7\u0aa1\u0abf\u0a9f \u0a96\u0abe\u0aa4\u0ac1\u0a82 \u0a89\u0aae\u0ac7\u0ab0\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Cash Credit list > Add",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/cash-credit-facilities",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingCashCreditFacilities"
+                }
+            ],
+            "permissions": [
+                "cash_credit.manage"
+            ],
+            "entitlements": [
+                "cash_credit"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "cashCredit.form",
+            "blocked": [],
+            "blockers": [
+                "B-19"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/cash-credit-facility-form.png",
+                "nearest_v21_reference": "company/loan-form"
+            },
+            "operation_ids": [
+                "postAccountingCashCreditFacilities"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-CC-03",
+            "app": "mobile",
+            "kit_id": "cash-credit-statement",
+            "change": "new",
+            "title_en": "Cash Credit statement",
+            "title_gu": "\u0a95\u0ac7\u0ab6 \u0a95\u0acd\u0ab0\u0ac7\u0aa1\u0abf\u0a9f \u0ab8\u0acd\u0a9f\u0ac7\u0a9f\u0aae\u0ac7\u0aa8\u0acd\u0a9f",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Cash Credit list > Account",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/cash-credit-facilities/{cashCreditFacility}",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingCashCreditFacilitiesByCashCreditFacility"
+                }
+            ],
+            "permissions": [
+                "cash_credit.read",
+                "cash_credit.manage"
+            ],
+            "entitlements": [
+                "cash_credit"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "cashCredit.statement",
+            "blocked": [],
+            "blockers": [
+                "B-19"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/cash-credit-statement.png",
+                "nearest_v21_reference": "company/bank-statement"
+            },
+            "operation_ids": [
+                "getAccountingCashCreditFacilitiesByCashCreditFacility"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-CC-04",
+            "app": "mobile",
+            "kit_id": "cash-credit-transaction",
+            "change": "new",
+            "title_en": "Drawdown, repayment or interest",
+            "title_gu": "\u0a89\u0aaa\u0abe\u0aa1, \u0a9a\u0ac1\u0a95\u0ab5\u0aa3\u0ac0 \u0a85\u0aa5\u0ab5\u0abe \u0ab5\u0acd\u0aaf\u0abe\u0a9c",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Cash Credit statement > Add transaction (mode tabs)",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/cash-credit-facilities/{cashCreditFacility}/drawdowns",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingCashCreditFacilitiesByCashCreditFacilityDrawdowns"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/cash-credit-facilities/{cashCreditFacility}/principal-repayments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingCashCreditFacilitiesByCashCreditFacilityPrincipalRepayments"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/cash-credit-facilities/{cashCreditFacility}/interest-charges",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingCashCreditFacilitiesByCashCreditFacilityInterestCharges"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/payment-accounts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listPaymentAccounts"
+                }
+            ],
+            "permissions": [
+                "cash_credit.manage"
+            ],
+            "entitlements": [
+                "cash_credit"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "cashCredit.txn",
+            "blocked": [
+                "Shared multi-vehicle interest allocation (B-19) \u2014 no allocation UI"
+            ],
+            "blockers": [
+                "B-19"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/cash-credit-transaction.png",
+                "nearest_v21_reference": "company/emi-payment"
+            },
+            "operation_ids": [
+                "postAccountingCashCreditFacilitiesByCashCreditFacilityDrawdowns",
+                "postAccountingCashCreditFacilitiesByCashCreditFacilityPrincipalRepayments",
+                "postAccountingCashCreditFacilitiesByCashCreditFacilityInterestCharges",
+                "listPaymentAccounts"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-DC-01",
+            "app": "mobile",
+            "kit_id": "compensation-rates",
+            "change": "new",
+            "title_en": "Daily allowance and wage rates",
+            "title_gu": "\u0aa6\u0ac8\u0aa8\u0abf\u0a95 \u0aad\u0aa5\u0acd\u0aa5\u0ac1\u0a82 \u0a85\u0aa8\u0ac7 \u0aae\u0a9c\u0ac2\u0ab0\u0ac0 \u0aa6\u0ab0",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "none"
+            },
+            "nav": "Drivers > Compensation rates",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/driver-compensation/rates",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getDriverCompensationRates"
+                },
+                {
+                    "method": "POST",
+                    "path": "/driver-compensation/rates",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postDriverCompensationRates"
+                }
+            ],
+            "permissions": [
+                "trips.manage (non-driver)"
+            ],
+            "entitlements": [
+                "drivers.manage"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "compensation.rates",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/compensation-rates.png",
+                "nearest_v21_reference": "company/masters"
+            },
+            "operation_ids": [
+                "getDriverCompensationRates",
+                "postDriverCompensationRates"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-DC-02",
+            "app": "mobile",
+            "kit_id": "driver-compensation-profile",
+            "change": "new",
+            "title_en": "Driver salary and wage structure",
+            "title_gu": "\u0aa1\u0acd\u0ab0\u0abe\u0a87\u0ab5\u0ab0 \u0aaa\u0a97\u0abe\u0ab0 \u0aae\u0abe\u0ab3\u0a96\u0ac1\u0a82",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Driver detail > Compensation structure",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/drivers/{driver}/salary-history",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingDriversByDriverSalaryHistory"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/drivers/{driver}/salary-history",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingDriversByDriverSalaryHistory"
+                }
+            ],
+            "permissions": [
+                "driver_salary.read",
+                "driver_salary.manage"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "compensation.profile",
+            "blocked": [],
+            "blockers": [
+                "B-05"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/driver-compensation-profile.png",
+                "nearest_v21_reference": "company/driver-detail"
+            },
+            "operation_ids": [
+                "getAccountingDriversByDriverSalaryHistory",
+                "postAccountingDriversByDriverSalaryHistory"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-DC-03",
+            "app": "mobile",
+            "kit_id": "compensation-approval",
+            "change": "updated",
+            "title_en": "Trip compensation (inclusive days)",
+            "title_gu": "\u0aa6\u0ac8\u0aa8\u0abf\u0a95 \u0aae\u0ab9\u0ac7\u0aa8\u0aa4\u0abe\u0aa3\u0ac1\u0a82",
+            "roles": {
+                "owner": "full",
+                "staff": "enter",
+                "driver": "none"
+            },
+            "nav": "Trip detail > Compensation",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/compensation-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripCompensationEntries"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/compensation-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postTripsByTripCompensationEntries"
+                },
+                {
+                    "method": "POST",
+                    "path": "/driver-compensation/quote",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postDriverCompensationQuote"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/driver-compensation-entries/{compensationEntry}/accrue",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingDriverCompensationEntriesByCompensationEntryAccrue"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/driver-compensation-entries/{compensationEntry}/payments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingDriverCompensationEntriesByCompensationEntryPayments"
+                }
+            ],
+            "permissions": [
+                "trips.manage",
+                "driver_salary.manage (accrue/pay)"
+            ],
+            "entitlements": [
+                "trips.manage",
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "compensation.trip",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/compensation-approval.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/compensation-approval.png"
+            },
+            "operation_ids": [
+                "getTripsByTripCompensationEntries",
+                "postTripsByTripCompensationEntries",
+                "postDriverCompensationQuote",
+                "postAccountingDriverCompensationEntriesByCompensationEntryAccrue",
+                "postAccountingDriverCompensationEntriesByCompensationEntryPayments"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-DC-04",
+            "app": "mobile",
+            "kit_id": "driver-compensation-history",
+            "change": "new",
+            "title_en": "Compensation history",
+            "title_gu": "\u0aae\u0ab9\u0ac7\u0aa8\u0aa4\u0abe\u0aa3\u0ac1\u0a82 \u0a87\u0aa4\u0abf\u0ab9\u0abe\u0ab8",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Driver detail > History",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/drivers/{driver}/financial-ledger",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingDriversByDriverFinancialLedger"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/drivers/{driver}/salary-history",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingDriversByDriverSalaryHistory"
+                }
+            ],
+            "permissions": [
+                "driver_salary.read"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "compensation.history",
+            "blocked": [
+                "Cross-trip compensation-entry list per driver \u2014 no dedicated endpoint; ledger used"
+            ],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/driver-compensation-history.png",
+                "nearest_v21_reference": "company/salary"
+            },
+            "operation_ids": [
+                "getAccountingDriversByDriverFinancialLedger",
+                "getAccountingDriversByDriverSalaryHistory"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-DC-05",
+            "app": "mobile",
+            "kit_id": "compensation",
+            "change": "updated",
+            "title_en": "My daily compensation",
+            "title_gu": "\u0aa6\u0ac8\u0aa8\u0abf\u0a95 \u0aae\u0ab9\u0ac7\u0aa8\u0aa4\u0abe\u0aa3\u0ac1\u0a82",
+            "roles": {
+                "owner": "none",
+                "staff": "none",
+                "driver": "own"
+            },
+            "nav": "Driver > Active trip > Compensation",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/driver-compensation/quote",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postDriverCompensationQuote"
+                },
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/compensation-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripCompensationEntries"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/compensation-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postTripsByTripCompensationEntries"
+                }
+            ],
+            "permissions": [
+                "driver (own assigned trip)"
+            ],
+            "entitlements": [
+                "trips.manage"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "driver.compensation",
+            "blocked": [
+                "Offline compensation entry \u2014 not in sync allowlist"
+            ],
+            "blockers": [
+                "B-05"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/driver/light/compensation.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/driver/dark/compensation.png"
+            },
+            "operation_ids": [
+                "postDriverCompensationQuote",
+                "getTripsByTripCompensationEntries",
+                "postTripsByTripCompensationEntries"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-DC-06",
+            "app": "mobile",
+            "kit_id": "salary-entry",
+            "change": "updated",
+            "title_en": "Monthly salary accrual and payment",
+            "title_gu": "\u0aaa\u0a97\u0abe\u0ab0\u0aa8\u0ac0 \u0a8f\u0aa8\u0acd\u0a9f\u0acd\u0ab0\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Accounting > Driver salary > Entry",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/driver-salary-records",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "accrueDriverSalary"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/driver-salary-records/{driverSalaryRecord}/payments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingDriverSalaryRecordsByDriverSalaryRecordPayments"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/drivers/{driver}/salary-history",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingDriversByDriverSalaryHistory"
+                }
+            ],
+            "permissions": [
+                "driver_salary.manage"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "salary.entry",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/salary-entry.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/salary-entry.png"
+            },
+            "operation_ids": [
+                "accrueDriverSalary",
+                "postAccountingDriverSalaryRecordsByDriverSalaryRecordPayments",
+                "getAccountingDriversByDriverSalaryHistory"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-DA-01",
+            "app": "mobile",
+            "kit_id": "advance-settle",
+            "change": "updated",
+            "title_en": "Advance settlement",
+            "title_gu": "\u0ab8\u0abf\u0ab2\u0a95\u0aa8\u0acb \u0ab9\u0abf\u0ab8\u0abe\u0aac",
+            "roles": {
+                "owner": "full",
+                "staff": "preview",
+                "driver": "none"
+            },
+            "nav": "Trip detail > Advance settlement",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/advance-settlement",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripAdvanceSettlement"
+                },
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/advances",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listTripAdvances"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/advance-returns",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postTripsByTripAdvanceReturns"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/trips/{trip}/advance-settlements/post",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingTripsByTripAdvanceSettlementsPost"
+                }
+            ],
+            "permissions": [
+                "driver_advances.read",
+                "driver_settlements.manage (post)"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "advance.settle",
+            "blocked": [
+                "Historical settlement evidence import (B-11)"
+            ],
+            "blockers": [
+                "B-11"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/advance-settle.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/advance-settle.png"
+            },
+            "operation_ids": [
+                "getTripsByTripAdvanceSettlement",
+                "listTripAdvances",
+                "postTripsByTripAdvanceReturns",
+                "postAccountingTripsByTripAdvanceSettlementsPost"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-DA-02",
+            "app": "mobile",
+            "kit_id": "advance-reimbursement",
+            "change": "new",
+            "title_en": "Pay driver reimbursement",
+            "title_gu": "\u0aa1\u0acd\u0ab0\u0abe\u0a87\u0ab5\u0ab0\u0aa8\u0ac7 \u0ab5\u0ab3\u0aa4\u0ab0 \u0a9a\u0ac1\u0a95\u0ab5\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Advance settlement > Reimbursement payable > Pay",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/driver-advance-settlements/{driverAdvanceSettlement}/reimbursement-payments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingDriverAdvanceSettlementsByDriverAdvanceSettlementReimbursementPayments"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/payment-accounts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listPaymentAccounts"
+                }
+            ],
+            "permissions": [
+                "driver_settlements.manage"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "advance.reimburse",
+            "blocked": [],
+            "blockers": [
+                "B-11"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/advance-reimbursement.png",
+                "nearest_v21_reference": "company/pump-payment"
+            },
+            "operation_ids": [
+                "postAccountingDriverAdvanceSettlementsByDriverAdvanceSettlementReimbursementPayments",
+                "listPaymentAccounts"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-DA-03",
+            "app": "mobile",
+            "kit_id": "advance-summary",
+            "change": "updated",
+            "title_en": "My advance (\u0ab8\u0abf\u0ab2\u0a95)",
+            "title_gu": "\u0aae\u0abe\u0ab0\u0ac0 \u0ab8\u0abf\u0ab2\u0a95",
+            "roles": {
+                "owner": "none",
+                "staff": "none",
+                "driver": "own"
+            },
+            "nav": "Driver > Active trip > Advance",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/advances",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listTripAdvances"
+                }
+            ],
+            "permissions": [
+                "driver (own operational advances only)"
+            ],
+            "entitlements": [
+                "trips.manage"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "driver.advance",
+            "blocked": [
+                "Driver settlement preview \u2014 driver access to GET /trips/{trip}/advance-settlement must be verified before display"
+            ],
+            "blockers": [
+                "B-05",
+                "B-11"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/driver/light/advance-summary.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/driver/dark/advance-summary.png"
+            },
+            "operation_ids": [
+                "listTripAdvances"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-VE-01",
+            "app": "mobile",
+            "kit_id": "expense-entry",
+            "change": "updated",
+            "title_en": "Expense entry (adds daily vehicle expense mode)",
+            "title_gu": "\u0a96\u0ab0\u0acd\u0a9a \u0a89\u0aae\u0ac7\u0ab0\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "enter",
+                "driver": "none"
+            },
+            "nav": "Expenses > Add > Vehicle daily",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/vehicle-fixed-expenses/enter",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingVehicleFixedExpensesEnter"
+                },
+                {
+                    "method": "POST",
+                    "path": "/vehicle-expenses",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "createVehicleExpense"
+                },
+                {
+                    "method": "GET",
+                    "path": "/expense-categories",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listExpenseCategories"
+                },
+                {
+                    "method": "POST",
+                    "path": "/attachments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "uploadAttachment"
+                }
+            ],
+            "permissions": [
+                "expenses.enter",
+                "expenses.manage"
+            ],
+            "entitlements": [
+                "expenses.manage"
+            ],
+            "offline": "queue:vehicle_expense.enter",
+            "l10n_prefix": "expense.vehicleDaily",
+            "blocked": [],
+            "blockers": [
+                "B-21"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/expense-entry.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/expense-entry.png"
+            },
+            "operation_ids": [
+                "postAccountingVehicleFixedExpensesEnter",
+                "createVehicleExpense",
+                "listExpenseCategories",
+                "uploadAttachment"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-VE-02",
+            "app": "mobile",
+            "kit_id": "vehicle-expense-approval",
+            "change": "new",
+            "title_en": "Vehicle expense approval and posting",
+            "title_gu": "\u0a97\u0abe\u0aa1\u0ac0 \u0a96\u0ab0\u0acd\u0a9a \u0aae\u0a82\u0a9c\u0ac2\u0ab0\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Expenses > Pending approval",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/vehicle-fixed-expenses/{vehicleFixedExpense}/post",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingVehicleFixedExpensesByVehicleFixedExpensePost"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/vehicle-fixed-expenses",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingVehicleFixedExpenses"
+                }
+            ],
+            "permissions": [
+                "expenses.post"
+            ],
+            "entitlements": [
+                "accounting.core"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "expense.approval",
+            "blocked": [],
+            "blockers": [
+                "B-21"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/vehicle-expense-approval.png",
+                "nearest_v21_reference": "company/expenses"
+            },
+            "operation_ids": [
+                "getAccountingVehicleFixedExpenses",
+                "postAccountingVehicleFixedExpensesByVehicleFixedExpensePost"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-01",
+            "app": "mobile",
+            "kit_id": "fastag",
+            "change": "updated",
+            "title_en": "FASTag accounts (multi-bank, individual/shared)",
+            "title_gu": "FASTag \u0a96\u0abe\u0aa4\u0abe\u0a82",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Accounting > FASTag",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag-accounts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listFastagAccounts"
+                }
+            ],
+            "permissions": [
+                "fastag.read"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "fastag.accounts",
+            "blocked": [],
+            "blockers": [
+                "B-FASTAG-01"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/fastag.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/fastag.png"
+            },
+            "operation_ids": [
+                "listFastagAccounts"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-02",
+            "app": "mobile",
+            "kit_id": "fastag-account-form",
+            "change": "new",
+            "title_en": "Add FASTag account",
+            "title_gu": "FASTag \u0a96\u0abe\u0aa4\u0ac1\u0a82 \u0a89\u0aae\u0ac7\u0ab0\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "FASTag > Add account",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-accounts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "createFastagAccount"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/providers",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagProviders"
+                }
+            ],
+            "permissions": [
+                "fastag.manage"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.accountForm",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-account-form.png",
+                "nearest_v21_reference": "company/fastag"
+            },
+            "operation_ids": [
+                "createFastagAccount",
+                "getAccountingFastagProviders"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-03",
+            "app": "mobile",
+            "kit_id": "fastag-account-detail",
+            "change": "new",
+            "title_en": "FASTag account statement",
+            "title_gu": "FASTag \u0ab8\u0acd\u0a9f\u0ac7\u0a9f\u0aae\u0ac7\u0aa8\u0acd\u0a9f",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "FASTag > Account",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/statement",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagAccountsByFastagAccountStatement"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/vehicle-mappings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagAccountsByFastagAccountVehicleMappings"
+                }
+            ],
+            "permissions": [
+                "fastag.read"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "fastag.accountDetail",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-account-detail.png",
+                "nearest_v21_reference": "company/bank-statement"
+            },
+            "operation_ids": [
+                "getAccountingFastagAccountsByFastagAccountStatement",
+                "getAccountingFastagAccountsByFastagAccountVehicleMappings"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-04",
+            "app": "mobile",
+            "kit_id": "fastag-vehicle-mapping",
+            "change": "new",
+            "title_en": "Map vehicles to FASTag wallet",
+            "title_gu": "\u0a97\u0abe\u0aa1\u0ac0 \u0a85\u0aa8\u0ac7 FASTag \u0a9c\u0acb\u0aa1\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "FASTag account > Vehicles > Add",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/vehicle-mappings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagVehicleMappings"
+                }
+            ],
+            "permissions": [
+                "fastag.manage"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.mapping",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-vehicle-mapping.png",
+                "nearest_v21_reference": "company/group-form"
+            },
+            "operation_ids": [
+                "postAccountingFastagVehicleMappings"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-05",
+            "app": "mobile",
+            "kit_id": "fastag-entry",
+            "change": "updated",
+            "title_en": "Manual FASTag entry (toll, trip, daily, recharge, refund)",
+            "title_gu": "FASTag \u0ab5\u0acd\u0aaf\u0ab5\u0ab9\u0abe\u0ab0",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "FASTag account > Add entry (mode selector)",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/toll-transactions",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagAccountsByFastagAccountTollTransactions"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/aggregate-tolls",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagAccountsByFastagAccountAggregateTolls"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/recharges",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagAccountsByFastagAccountRecharges"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/refunds",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagAccountsByFastagAccountRefunds"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag-transactions/{id}/reverse",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "fastag.manage"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.entry",
+            "blocked": [
+                "Reversal \u2014 no FASTag transaction reversal endpoint"
+            ],
+            "blockers": [
+                "B-02"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/fastag-entry.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/fastag-entry.png"
+            },
+            "operation_ids": [
+                "postAccountingFastagAccountsByFastagAccountTollTransactions",
+                "postAccountingFastagAccountsByFastagAccountAggregateTolls",
+                "postAccountingFastagAccountsByFastagAccountRecharges",
+                "postAccountingFastagAccountsByFastagAccountRefunds"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FT-06",
+            "app": "mobile",
+            "kit_id": "online-toll-payment",
+            "change": "new",
+            "title_en": "Online toll payment",
+            "title_gu": "\u0a93\u0aa8\u0ab2\u0abe\u0a87\u0aa8 \u0a9f\u0acb\u0ab2 \u0a9a\u0ac1\u0a95\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "FASTag > Online toll payment",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/online-toll-payments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingOnlineTollPayments"
+                }
+            ],
+            "permissions": [
+                "online_toll.manage"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.onlineToll",
+            "blocked": [],
+            "blockers": [
+                "B-20"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/online-toll-payment.png",
+                "nearest_v21_reference": "company/pump-payment"
+            },
+            "operation_ids": [
+                "postAccountingOnlineTollPayments"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-07",
+            "app": "mobile",
+            "kit_id": "fastag-connections",
+            "change": "new",
+            "title_en": "Optional bank connections",
+            "title_gu": "\u0aac\u0ac7\u0a82\u0a95 \u0a9c\u0acb\u0aa1\u0abe\u0aa3 (\u0ab5\u0ac8\u0a95\u0ab2\u0acd\u0aaa\u0abf\u0a95)",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "FASTag > Bank connections",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/providers",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagProviders"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/connections",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagConnections"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/connections",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagConnections"
+                }
+            ],
+            "permissions": [
+                "fastag.read",
+                "fastag.manage"
+            ],
+            "entitlements": [
+                "fastag.multi_provider"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.connections",
+            "blocked": [
+                "Live bank connections \u2014 planned (fastag.auto_sync / fastag.live_sync); providers with connectable_now=false must be non-actionable"
+            ],
+            "blockers": [
+                "B-FASTAG-01",
+                "B-FASTAG-02"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-connections.png",
+                "nearest_v21_reference": "company/payment-accounts"
+            },
+            "operation_ids": [
+                "getAccountingFastagProviders",
+                "getAccountingFastagConnections",
+                "postAccountingFastagConnections"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FT-08",
+            "app": "mobile",
+            "kit_id": "fastag-connection-detail",
+            "change": "new",
+            "title_en": "Connection detail and sync history",
+            "title_gu": "\u0a9c\u0acb\u0aa1\u0abe\u0aa3 \u0ab5\u0abf\u0a97\u0aa4\u0acb",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Bank connections > Connection",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/connections/{connection}/verify",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagConnectionsByConnectionVerify"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/connections/{connection}/capabilities",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagConnectionsByConnectionCapabilities"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/connections/{connection}/discover-accounts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagConnectionsByConnectionDiscoverAccounts"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/connections/{connection}/retrieve-transactions",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagConnectionsByConnectionRetrieveTransactions"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/connections/{connection}/sync",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagConnectionsByConnectionSync"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/sync-runs",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagSyncRuns"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/connections/{connection}/disconnect",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagConnectionsByConnectionDisconnect"
+                }
+            ],
+            "permissions": [
+                "fastag.read",
+                "fastag.manage"
+            ],
+            "entitlements": [
+                "fastag.multi_provider",
+                "fastag.sync.synthetic (sync, non-production only)"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.connectionDetail",
+            "blocked": [
+                "Automatic/scheduled live sync \u2014 planned"
+            ],
+            "blockers": [
+                "B-FASTAG-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-connection-detail.png",
+                "nearest_v21_reference": "shared/offline-sync"
+            },
+            "operation_ids": [
+                "postAccountingFastagConnectionsByConnectionVerify",
+                "getAccountingFastagConnectionsByConnectionCapabilities",
+                "getAccountingFastagConnectionsByConnectionDiscoverAccounts",
+                "postAccountingFastagConnectionsByConnectionRetrieveTransactions",
+                "postAccountingFastagConnectionsByConnectionSync",
+                "getAccountingFastagSyncRuns",
+                "postAccountingFastagConnectionsByConnectionDisconnect"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FT-09",
+            "app": "mobile",
+            "kit_id": "fastag-statement-upload",
+            "change": "new",
+            "title_en": "Upload FASTag statement",
+            "title_gu": "FASTag \u0ab8\u0acd\u0a9f\u0ac7\u0a9f\u0aae\u0ac7\u0aa8\u0acd\u0a9f \u0a85\u0aaa\u0ab2\u0acb\u0aa1",
+            "roles": {
+                "owner": "full",
+                "staff": "import",
+                "driver": "none"
+            },
+            "nav": "FASTag > Statements > Upload",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/statement-imports",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagStatementImports"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/statement-imports",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagStatementImports"
+                }
+            ],
+            "permissions": [
+                "fastag.import"
+            ],
+            "entitlements": [
+                "fastag.statement_import"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.statementUpload",
+            "blocked": [],
+            "blockers": [
+                "B-FASTAG-03"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-statement-upload.png",
+                "nearest_v21_reference": "company/excel-import"
+            },
+            "operation_ids": [
+                "getAccountingFastagStatementImports",
+                "postAccountingFastagStatementImports"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-10",
+            "app": "mobile",
+            "kit_id": "fastag-statement-mapping",
+            "change": "new",
+            "title_en": "Map statement columns and preview",
+            "title_gu": "\u0a95\u0ac9\u0ab2\u0aae \u0aae\u0ac7\u0aaa\u0abf\u0a82\u0a97",
+            "roles": {
+                "owner": "full",
+                "staff": "import",
+                "driver": "none"
+            },
+            "nav": "Statement import > Mapping",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/statement-mapping-profiles",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagStatementMappingProfiles"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/statement-imports/{statementImport}/preview",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagStatementImportsByStatementImportPreview"
+                }
+            ],
+            "permissions": [
+                "fastag.import"
+            ],
+            "entitlements": [
+                "fastag.statement_import"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.statementMapping",
+            "blocked": [
+                "Saving custom mapping profiles \u2014 no create-profile endpoint"
+            ],
+            "blockers": [
+                "B-FASTAG-03"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-statement-mapping.png",
+                "nearest_v21_reference": "company/import-preview"
+            },
+            "operation_ids": [
+                "getAccountingFastagStatementMappingProfiles",
+                "postAccountingFastagStatementImportsByStatementImportPreview"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FT-11",
+            "app": "mobile",
+            "kit_id": "fastag-statement-validation",
+            "change": "new",
+            "title_en": "Validate statement",
+            "title_gu": "\u0ab8\u0acd\u0a9f\u0ac7\u0a9f\u0aae\u0ac7\u0aa8\u0acd\u0a9f \u0a9a\u0a95\u0abe\u0ab8\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "import",
+                "driver": "none"
+            },
+            "nav": "Statement import > Validate",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/statement-imports/{statementImport}",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagStatementImportsByStatementImport"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/statement-imports/{statementImport}/validate",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagStatementImportsByStatementImportValidate"
+                }
+            ],
+            "permissions": [
+                "fastag.import"
+            ],
+            "entitlements": [
+                "fastag.statement_import"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.statementValidate",
+            "blocked": [],
+            "blockers": [
+                "B-FASTAG-03"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-statement-validation.png",
+                "nearest_v21_reference": "company/import-preview"
+            },
+            "operation_ids": [
+                "getAccountingFastagStatementImportsByStatementImport",
+                "postAccountingFastagStatementImportsByStatementImportValidate"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-12",
+            "app": "mobile",
+            "kit_id": "fastag-reconciliation",
+            "change": "new",
+            "title_en": "FASTag reconciliation",
+            "title_gu": "FASTag \u0aae\u0ac7\u0ab3\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "FASTag > Reconciliation (Individual | Aggregate tabs)",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/reconciliation",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagReconciliation"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/reconciliation/suggest-individual/{staged}",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagReconciliationSuggestIndividualByStaged"
+                },
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag/reconciliation-contract",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagReconciliationContract"
+                }
+            ],
+            "permissions": [
+                "fastag.read",
+                "fastag.reconcile"
+            ],
+            "entitlements": [
+                "fastag.statement_import",
+                "fastag.trip_matching"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.reconciliation",
+            "blocked": [
+                "GPS-assisted toll matching \u2014 planned (fastag.gps_reconciliation)"
+            ],
+            "blockers": [
+                "B-FASTAG-03"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-reconciliation.png",
+                "nearest_v21_reference": "company/unallocated-payments"
+            },
+            "operation_ids": [
+                "getAccountingFastagReconciliation",
+                "postAccountingFastagReconciliationSuggestIndividualByStaged",
+                "getAccountingFastagReconciliationContract"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FT-13",
+            "app": "mobile",
+            "kit_id": "fastag-aggregate-allocation",
+            "change": "new",
+            "title_en": "Allocate statement rows to aggregate entry",
+            "title_gu": "\u0a95\u0ac1\u0ab2 \u0a9f\u0acb\u0ab2 \u0aab\u0abe\u0ab3\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Reconciliation > Aggregate > Allocate",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/reconciliation/allocate-aggregate",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagReconciliationAllocateAggregate"
+                }
+            ],
+            "permissions": [
+                "fastag.reconcile"
+            ],
+            "entitlements": [
+                "fastag.statement_import"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.aggregateAllocate",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-aggregate-allocation.png",
+                "nearest_v21_reference": "company/receipt-allocation"
+            },
+            "operation_ids": [
+                "postAccountingFastagReconciliationAllocateAggregate"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-14",
+            "app": "mobile",
+            "kit_id": "fastag-difference-review",
+            "change": "new",
+            "title_en": "Difference review and approval",
+            "title_gu": "\u0aa4\u0aab\u0abe\u0ab5\u0aa4 \u0ab8\u0aae\u0ac0\u0a95\u0acd\u0ab7\u0abe",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Reconciliation > Item > Review",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/reconciliation/{reconciliation}/review",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagReconciliationByReconciliationReview"
+                },
+                {
+                    "method": "POST",
+                    "path": "/accounting/fastag/reconciliation/{reconciliation}/approve",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postAccountingFastagReconciliationByReconciliationApprove"
+                }
+            ],
+            "permissions": [
+                "fastag.reconcile"
+            ],
+            "entitlements": [
+                "fastag.statement_import"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "fastag.differenceReview",
+            "blocked": [],
+            "blockers": [
+                "B-02"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-difference-review.png",
+                "nearest_v21_reference": "shared/sync-conflict"
+            },
+            "operation_ids": [
+                "postAccountingFastagReconciliationByReconciliationReview",
+                "postAccountingFastagReconciliationByReconciliationApprove"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FT-15",
+            "app": "mobile",
+            "kit_id": "fastag-wallet-balance",
+            "change": "new",
+            "title_en": "Wallet balance reconciliation",
+            "title_gu": "\u0ab5\u0ac9\u0ab2\u0ac7\u0a9f \u0aac\u0ac7\u0ab2\u0ac7\u0aa8\u0acd\u0ab8 \u0aae\u0ac7\u0ab3\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "FASTag account > Balance",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/accounting/fastag-accounts/{fastagAccount}/balance-reconciliation",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getAccountingFastagAccountsByFastagAccountBalanceReconciliation"
+                }
+            ],
+            "permissions": [
+                "fastag.read"
+            ],
+            "entitlements": [
+                "fastag"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "fastag.walletBalance",
+            "blocked": [
+                "Low-balance alerts \u2014 planned (fastag.balance_alerts)"
+            ],
+            "blockers": [
+                "B-FASTAG-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fastag-wallet-balance.png",
+                "nearest_v21_reference": "company/payment-accounts"
+            },
+            "operation_ids": [
+                "getAccountingFastagAccountsByFastagAccountBalanceReconciliation"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-01",
+            "app": "mobile",
+            "kit_id": "trip-completion",
+            "change": "updated",
+            "title_en": "Complete round trip (odometer + optional fuel evidence)",
+            "title_gu": "\u0a9f\u0acd\u0ab0\u0ac0\u0aaa \u0aaa\u0ac2\u0ab0\u0acd\u0aa3 \u0a95\u0ab0\u0acb",
+            "roles": {
+                "owner": "none",
+                "staff": "none",
+                "driver": "own"
+            },
+            "nav": "Driver > Active trip > Complete",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/driver/trips/{trip}/complete",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postDriverTripsByTripComplete"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/complete",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "completeTrip"
+                },
+                {
+                    "method": "POST",
+                    "path": "/attachments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "uploadAttachment"
+                },
+                {
+                    "method": "POST",
+                    "path": "/sync/attachments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postSyncAttachments"
+                },
+                {
+                    "method": "GET",
+                    "path": "/driver/diesel-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "driverListDieselEntries"
+                }
+            ],
+            "permissions": [
+                "trips.status.update.own",
+                "diesel.manage.own"
+            ],
+            "entitlements": [
+                "trips.manage",
+                "mileage.trip (fuel evidence)"
+            ],
+            "offline": "queue:trip.complete",
+            "l10n_prefix": "driver.tripCompletion",
+            "blocked": [],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/driver/light/trip-completion.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/driver/dark/trip-completion.png"
+            },
+            "operation_ids": [
+                "postDriverTripsByTripComplete",
+                "completeTrip",
+                "uploadAttachment",
+                "postSyncAttachments",
+                "driverListDieselEntries"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FM-02",
+            "app": "mobile",
+            "kit_id": "trip-verify",
+            "change": "updated",
+            "title_en": "Trip completion and verification (with mileage result)",
+            "title_gu": "\u0a9f\u0acd\u0ab0\u0ac0\u0aaa \u0a9a\u0a95\u0abe\u0ab8\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "none"
+            },
+            "nav": "Trip detail > Complete / Verify",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/complete",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "completeTrip"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/verify",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "verifyTrip"
+                },
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/fuel-mileage",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripFuelMileage"
+                },
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/round-trip-report",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripRoundTripReport"
+                }
+            ],
+            "permissions": [
+                "trips.manage"
+            ],
+            "entitlements": [
+                "trips.manage",
+                "mileage.trip"
+            ],
+            "offline": "queue:trip.complete",
+            "l10n_prefix": "trip.verify",
+            "blocked": [
+                "Verify offline \u2014 trip.verify not in sync allowlist"
+            ],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/trip-verify.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/trip-verify.png"
+            },
+            "operation_ids": [
+                "completeTrip",
+                "verifyTrip",
+                "getTripsByTripFuelMileage",
+                "getTripsByTripRoundTripReport"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-03",
+            "app": "mobile",
+            "kit_id": "trip-fuel-evidence",
+            "change": "new",
+            "title_en": "Tank readings and fuel evidence",
+            "title_gu": "\u0a9f\u0abe\u0a82\u0a95\u0ac0 \u0ab0\u0ac0\u0aa1\u0abf\u0a82\u0a97",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "own"
+            },
+            "nav": "Trip detail > Fuel evidence",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/fuel-readings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postTripsByTripFuelReadings"
+                },
+                {
+                    "method": "GET",
+                    "path": "/diesel-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listDieselEntries"
+                },
+                {
+                    "method": "POST",
+                    "path": "/attachments",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "uploadAttachment"
+                }
+            ],
+            "permissions": [
+                "trips.manage",
+                "diesel.manage",
+                "driver: diesel.manage.own on assigned trip"
+            ],
+            "entitlements": [
+                "mileage.trip"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "mileage.fuelEvidence",
+            "blocked": [
+                "Standalone offline fuel-reading edit \u2014 not in sync allowlist (use trip.complete payload offline)"
+            ],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/{company,driver}/{light,dark}/trip-fuel-evidence.png",
+                "nearest_v21_reference": "driver/fuel-entry"
+            },
+            "operation_ids": [
+                "postTripsByTripFuelReadings",
+                "listDieselEntries",
+                "uploadAttachment"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-04",
+            "app": "mobile",
+            "kit_id": "fuel-tank-movement",
+            "change": "new",
+            "title_en": "Fuel transfer or drain",
+            "title_gu": "\u0aa1\u0ac0\u0a9d\u0ab2 \u0a9f\u0acd\u0ab0\u0abe\u0aa8\u0acd\u0ab8\u0aab\u0ab0 / \u0aa1\u0acd\u0ab0\u0ac7\u0aa8",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "none"
+            },
+            "nav": "Vehicle detail > Fuel movements > Add",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/fuel-tank-movements",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getFuelTankMovements"
+                },
+                {
+                    "method": "POST",
+                    "path": "/fuel-tank-movements",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postFuelTankMovements"
+                }
+            ],
+            "permissions": [
+                "diesel.manage"
+            ],
+            "entitlements": [
+                "mileage.trip"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "mileage.tankMovement",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/fuel-tank-movement.png",
+                "nearest_v21_reference": "company/fuel-entry"
+            },
+            "operation_ids": [
+                "getFuelTankMovements",
+                "postFuelTankMovements"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FM-05",
+            "app": "mobile",
+            "kit_id": "trip-mileage-result",
+            "change": "new",
+            "title_en": "Trip mileage result",
+            "title_gu": "\u0a9f\u0acd\u0ab0\u0ac0\u0aaa \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "own_view"
+            },
+            "nav": "Trip detail > Mileage",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/fuel-mileage/preview",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripFuelMileagePreview"
+                },
+                {
+                    "method": "GET",
+                    "path": "/trips/{trip}/fuel-mileage",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getTripsByTripFuelMileage"
+                },
+                {
+                    "method": "POST",
+                    "path": "/trips/{trip}/fuel-mileage/calculate",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postTripsByTripFuelMileageCalculate"
+                },
+                {
+                    "method": "GET",
+                    "path": "/gps/trips/{trip}/route",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getGpsTripsByTripRoute"
+                }
+            ],
+            "permissions": [
+                "trips.read",
+                "trips.manage (calculate)",
+                "driver: trips.read.own"
+            ],
+            "entitlements": [
+                "mileage.trip",
+                "gps.tracking (optional GPS distance)"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "mileage.tripResult",
+            "blocked": [
+                "Consumed-fuel cost per KM \u2014 no approved valuation method"
+            ],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/{company,driver}/{light,dark}/trip-mileage-result.png",
+                "nearest_v21_reference": "company/round-trip-report"
+            },
+            "operation_ids": [
+                "getTripsByTripFuelMileagePreview",
+                "getTripsByTripFuelMileage",
+                "postTripsByTripFuelMileageCalculate",
+                "getGpsTripsByTripRoute"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-06",
+            "app": "mobile",
+            "kit_id": "mileage-report",
+            "change": "updated",
+            "title_en": "Vehicle mileage report (trip-wise, weighted)",
+            "title_gu": "\u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c \u0ab0\u0abf\u0aaa\u0acb\u0ab0\u0acd\u0a9f",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Reports > Mileage",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/mileage-report",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getVehiclesByVehicleMileageReport"
+                },
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/fuel-mileage",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "vehicleFuelMileage"
+                },
+                {
+                    "method": "GET",
+                    "path": "/mileage-reports/fleet",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getMileageReportsFleet"
+                }
+            ],
+            "permissions": [
+                "reports.read"
+            ],
+            "entitlements": [
+                "mileage.trip",
+                "reports"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "mileage.vehicleReport",
+            "blocked": [
+                "Cross-month calendar allocation remains pending. The fleet read requires an explicit basis and does not choose a measurement method."
+            ],
+            "blockers": [
+                "B-MILE-01",
+                "B-MILE-02"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/mileage-report.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/mileage-report.png"
+            },
+            "operation_ids": [
+                "getVehiclesByVehicleMileageReport",
+                "vehicleFuelMileage",
+                "getMileageReportsFleet"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-07",
+            "app": "mobile",
+            "kit_id": "mileage-period-report",
+            "change": "new",
+            "title_en": "Monthly and yearly mileage trend",
+            "title_gu": "\u0aae\u0abe\u0ab8\u0abf\u0a95 / \u0ab5\u0abe\u0ab0\u0acd\u0ab7\u0abf\u0a95 \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Mileage report > Monthly | Yearly",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/mileage-report/monthly",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getVehiclesByVehicleMileageReportMonthly"
+                },
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/mileage-report/yearly",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getVehiclesByVehicleMileageReportYearly"
+                }
+            ],
+            "permissions": [
+                "reports.read"
+            ],
+            "entitlements": [
+                "mileage.trip",
+                "reports"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "mileage.periodReport",
+            "blocked": [
+                "True calendar-period consumption \u2014 cross-month allocation pending (B-MILE-02)"
+            ],
+            "blockers": [
+                "B-MILE-02"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/mileage-period-report.png",
+                "nearest_v21_reference": "company/annual-report"
+            },
+            "operation_ids": [
+                "getVehiclesByVehicleMileageReportMonthly",
+                "getVehiclesByVehicleMileageReportYearly"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-08",
+            "app": "mobile",
+            "kit_id": "driver-mileage-report",
+            "change": "new",
+            "title_en": "Driver-wise mileage",
+            "title_gu": "\u0aa1\u0acd\u0ab0\u0abe\u0a87\u0ab5\u0ab0 \u0aae\u0ac1\u0a9c\u0aac \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Driver detail > Mileage / Reports > Mileage > By driver",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/drivers/{driver}/mileage-report",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getDriversByDriverMileageReport"
+                }
+            ],
+            "permissions": [
+                "reports.read"
+            ],
+            "entitlements": [
+                "mileage.trip",
+                "reports"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "mileage.driverReport",
+            "blocked": [],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/driver-mileage-report.png",
+                "nearest_v21_reference": "company/driver-detail"
+            },
+            "operation_ids": [
+                "getDriversByDriverMileageReport"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-FM-09",
+            "app": "mobile",
+            "kit_id": "vehicle-mileage-settings",
+            "change": "new",
+            "title_en": "Vehicle mileage settings",
+            "title_gu": "\u0a97\u0abe\u0aa1\u0ac0 \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c \u0ab8\u0ac7\u0a9f\u0abf\u0a82\u0a97\u0acd\u0ab8",
+            "roles": {
+                "owner": "full",
+                "staff": "none",
+                "driver": "none"
+            },
+            "nav": "Vehicle detail > Mileage settings",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/mileage-settings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getVehiclesByVehicleMileageSettings"
+                },
+                {
+                    "method": "PUT",
+                    "path": "/vehicles/{vehicle}/mileage-settings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "putVehiclesByVehicleMileageSettings"
+                }
+            ],
+            "permissions": [
+                "masters.vehicles.read",
+                "trips.manage/company.settings.manage (write \u2014 owner)"
+            ],
+            "entitlements": [
+                "mileage.trip"
+            ],
+            "offline": "online_only",
+            "l10n_prefix": "mileage.settings",
+            "blocked": [
+                "Company-wide default method \u2014 not approved (B-MILE-01)"
+            ],
+            "blockers": [
+                "B-MILE-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/vehicle-mileage-settings.png",
+                "nearest_v21_reference": "company/vehicle-form"
+            },
+            "operation_ids": [
+                "getVehiclesByVehicleMileageSettings",
+                "putVehiclesByVehicleMileageSettings"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-10",
+            "app": "mobile",
+            "kit_id": "mileage-warnings",
+            "change": "new",
+            "title_en": "Low-mileage warnings",
+            "title_gu": "\u0a93\u0a9b\u0abe \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c\u0aa8\u0ac0 \u0a9a\u0ac7\u0aa4\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "owner": "full",
+                "staff": "read",
+                "driver": "none"
+            },
+            "nav": "Vehicle detail > Warnings / Dashboard alert",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/mileage-warnings",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getVehiclesByVehicleMileageWarnings"
+                }
+            ],
+            "permissions": [
+                "reports.read"
+            ],
+            "entitlements": [
+                "mileage.trip"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "mileage.warnings",
+            "blocked": [
+                "Warning acknowledge/dismiss \u2014 no endpoint",
+                "Push notification for warnings \u2014 not implemented"
+            ],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/mileage-warnings.png",
+                "nearest_v21_reference": "shared/notifications"
+            },
+            "operation_ids": [
+                "getVehiclesByVehicleMileageWarnings"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "M22-FM-11",
+            "app": "mobile",
+            "kit_id": "fuel-history",
+            "change": "updated",
+            "title_en": "Diesel history (full-tank markers, mileage links)",
+            "title_gu": "\u0aa1\u0ac0\u0a9d\u0ab2 \u0a85\u0aa8\u0ac7 \u0aae\u0abe\u0a87\u0ab2\u0ac7\u0a9c",
+            "roles": {
+                "owner": "full",
+                "staff": "full",
+                "driver": "none"
+            },
+            "nav": "Vehicle detail > Diesel",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/diesel-entries",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listDieselEntries"
+                },
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/fuel-mileage",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "vehicleFuelMileage"
+                },
+                {
+                    "method": "GET",
+                    "path": "/vehicles/{vehicle}/odometer-logs",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "listOdometerLogs"
+                }
+            ],
+            "permissions": [
+                "diesel.manage",
+                "trips.read"
+            ],
+            "entitlements": [
+                "diesel.manage"
+            ],
+            "offline": "read_cache",
+            "l10n_prefix": "fuel.history",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/fuel-history.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/fuel-history.png"
+            },
+            "operation_ids": [
+                "listDieselEntries",
+                "vehicleFuelMileage",
+                "listOdometerLogs"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-SH-01",
+            "app": "mobile",
+            "kit_id": "offline-sync",
+            "change": "updated",
+            "title_en": "Offline sync (new operation types)",
+            "title_gu": "Offline \u0ab8\u0abf\u0a82\u0a95",
+            "roles": {
+                "owner": "own",
+                "staff": "own",
+                "driver": "own"
+            },
+            "nav": "Settings > Sync / status banner",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/sync/push",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postSyncPush"
+                },
+                {
+                    "method": "GET",
+                    "path": "/sync/operations/{uuid}",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getSyncOperationsByUuid"
+                },
+                {
+                    "method": "GET",
+                    "path": "/sync/conflicts",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getSyncConflicts"
+                },
+                {
+                    "method": "POST",
+                    "path": "/sync/conflicts/{conflict}/resolve",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postSyncConflictsByConflictResolve"
+                }
+            ],
+            "permissions": [
+                "per operation"
+            ],
+            "entitlements": [
+                "sync.offline"
+            ],
+            "offline": "queue:*",
+            "l10n_prefix": "sync.queue",
+            "blocked": [],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/shared/light/offline-sync.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/shared/dark/offline-sync.png"
+            },
+            "operation_ids": [
+                "postSyncPush",
+                "getSyncOperationsByUuid",
+                "getSyncConflicts",
+                "postSyncConflictsByConflictResolve"
+            ],
+            "readiness": "api_ready"
+        },
+        {
+            "id": "M22-SH-02",
+            "app": "mobile",
+            "kit_id": "feature-locked",
+            "change": "updated",
+            "title_en": "Feature locked / planned",
+            "title_gu": "\u0ab8\u0ac1\u0ab5\u0abf\u0aa7\u0abe \u0a89\u0aaa\u0ab2\u0aac\u0acd\u0aa7 \u0aa8\u0aa5\u0ac0",
+            "roles": {
+                "owner": "view",
+                "staff": "view",
+                "driver": "view"
+            },
+            "nav": "Any gated entry point",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/subscription/entitlements",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getSubscriptionEntitlements"
+                },
+                {
+                    "method": "GET",
+                    "path": "/subscription/current",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getSubscriptionCurrent"
+                }
+            ],
+            "permissions": [
+                "subscription.read (upgrade CTA: subscription.manage)"
+            ],
+            "entitlements": [],
+            "offline": "read_cache",
+            "l10n_prefix": "saas.featureLocked",
+            "blocked": [
+                "Live payment checkout \u2014 gateway disabled (B-SaaS-02)"
+            ],
+            "blockers": [
+                "B-SaaS-02"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Mobile_UI_V2_1/screens/company/light/feature-locked.png",
+                "dark": "TransportPro_Mobile_UI_V2_1/screens/company/dark/feature-locked.png"
+            },
+            "operation_ids": [
+                "getSubscriptionEntitlements",
+                "getSubscriptionCurrent"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "SA22-01",
+            "app": "super_admin",
+            "kit_id": "fastag-provider-catalog",
+            "change": "new",
+            "title_en": "FASTag provider catalog",
+            "title_gu": "FASTag \u0aaa\u0acd\u0ab0\u0acb\u0ab5\u0abe\u0a87\u0aa1\u0ab0 \u0ab8\u0ac2\u0a9a\u0abf",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "Integrations > FASTag providers",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/fastag/providers",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.fastagProviders",
+            "blocked": [
+                "Entire screen \u2014 no platform-scoped provider endpoint. Tenant endpoint /accounting/fastag/providers must NOT be called from Super Admin."
+            ],
+            "blockers": [
+                "B-FASTAG-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/fastag-provider-catalog.png",
+                "nearest_v21_reference": "plans"
+            },
+            "operation_ids": [],
+            "readiness": "future"
+        },
+        {
+            "id": "SA22-02",
+            "app": "super_admin",
+            "kit_id": "fastag-provider-detail",
+            "change": "new",
+            "title_en": "Provider capability and integration status",
+            "title_gu": "\u0aaa\u0acd\u0ab0\u0acb\u0ab5\u0abe\u0a87\u0aa1\u0ab0 \u0a95\u0acd\u0ab7\u0aae\u0aa4\u0abe",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "FASTag providers > Provider",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/fastag/providers/{provider}",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.fastagProviderDetail",
+            "blocked": [
+                "Entire screen \u2014 no platform endpoint"
+            ],
+            "blockers": [
+                "B-FASTAG-01",
+                "B-FASTAG-02"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/fastag-provider-detail.png",
+                "nearest_v21_reference": "entitlement-policy"
+            },
+            "operation_ids": [],
+            "readiness": "future"
+        },
+        {
+            "id": "SA22-03",
+            "app": "super_admin",
+            "kit_id": "feature-matrix",
+            "change": "updated",
+            "title_en": "Plan feature configuration",
+            "title_gu": "\u0aab\u0ac0\u0a9a\u0ab0 \u0aa8\u0abf\u0aaf\u0a82\u0aa4\u0acd\u0ab0\u0aa3",
+            "roles": {
+                "platform_admin": "full"
+            },
+            "nav": "Billing > Feature matrix",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/saas/plans",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getPlatformSaasPlans"
+                },
+                {
+                    "method": "POST",
+                    "path": "/platform/saas/plans",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postPlatformSaasPlans"
+                },
+                {
+                    "method": "PATCH",
+                    "path": "/platform/saas/plans/{plan}",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "patchPlatformSaasPlansByPlan"
+                },
+                {
+                    "method": "POST",
+                    "path": "/platform/saas/plans/{plan}/versions",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postPlatformSaasPlansByPlanVersions"
+                },
+                {
+                    "method": "GET",
+                    "path": "/platform/saas/features",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getPlatformSaasFeatures"
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.featureMatrix",
+            "blocked": [
+                "Assigning planned features (fastag.auto_sync, fastag.live_sync, eta.provider) to sellable plans \u2014 UI must block; server-side rejection not verified"
+            ],
+            "blockers": [
+                "B-FASTAG-02",
+                "B-SaaS-03"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Super_Admin_UI_V2_1/screens/light/feature-matrix.png",
+                "dark": "TransportPro_Super_Admin_UI_V2_1/screens/dark/feature-matrix.png"
+            },
+            "operation_ids": [
+                "getPlatformSaasPlans",
+                "postPlatformSaasPlans",
+                "patchPlatformSaasPlansByPlan",
+                "postPlatformSaasPlansByPlanVersions",
+                "getPlatformSaasFeatures"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "SA22-04",
+            "app": "super_admin",
+            "kit_id": "feature-availability",
+            "change": "new",
+            "title_en": "Feature availability (planned, synthetic, live)",
+            "title_gu": "\u0ab8\u0ac1\u0ab5\u0abf\u0aa7\u0abe \u0a89\u0aaa\u0ab2\u0aac\u0acd\u0aa7\u0aa4\u0abe",
+            "roles": {
+                "platform_admin": "full"
+            },
+            "nav": "Billing > Feature availability",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/saas/features",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getPlatformSaasFeatures"
+                },
+                {
+                    "method": "POST",
+                    "path": "/platform/saas/features",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "postPlatformSaasFeatures"
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.featureAvailability",
+            "blocked": [
+                "Promoting planned live-provider features to available \u2014 requires B-FASTAG-01 resolution"
+            ],
+            "blockers": [
+                "B-FASTAG-01",
+                "B-GPS-03"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/feature-availability.png",
+                "nearest_v21_reference": "entitlement-policy"
+            },
+            "operation_ids": [
+                "getPlatformSaasFeatures",
+                "postPlatformSaasFeatures"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "SA22-05",
+            "app": "super_admin",
+            "kit_id": "integration-health",
+            "change": "new",
+            "title_en": "Platform integration health",
+            "title_gu": "\u0a87\u0aa8\u0acd\u0a9f\u0abf\u0a97\u0acd\u0ab0\u0ac7\u0ab6\u0aa8 \u0ab8\u0acd\u0aa5\u0abf\u0aa4\u0abf",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "Monitoring > Integrations",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/health",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "getHealth"
+                },
+                {
+                    "method": "GET",
+                    "path": "/platform/integrations/health",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.integrationHealth",
+            "blocked": [
+                "Per-integration status (FASTag adapters, payment provider, GPS broadcast, queues) \u2014 no platform endpoint; only GET /health"
+            ],
+            "blockers": [
+                "B-SaaS-02",
+                "B-FASTAG-01"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/integration-health.png",
+                "nearest_v21_reference": "system-health"
+            },
+            "operation_ids": [
+                "getHealth"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "SA22-06",
+            "app": "super_admin",
+            "kit_id": "support-access",
+            "change": "updated",
+            "title_en": "Support access grants",
+            "title_gu": "\u0ab8\u0aaa\u0acb\u0ab0\u0acd\u0a9f \u0a8d\u0a95\u0acd\u0ab8\u0ac7\u0ab8",
+            "roles": {
+                "platform_admin": "full"
+            },
+            "nav": "Support > Access grants",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/support-access-grants",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.supportAccess",
+            "blocked": [
+                "Grant list, request, approve, revoke \u2014 no support-access API"
+            ],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Super_Admin_UI_V2_1/screens/light/support-access.png",
+                "dark": "TransportPro_Super_Admin_UI_V2_1/screens/dark/support-access.png"
+            },
+            "operation_ids": [],
+            "readiness": "blocked"
+        },
+        {
+            "id": "SA22-07",
+            "app": "super_admin",
+            "kit_id": "support-access-request",
+            "change": "updated",
+            "title_en": "Request support access",
+            "title_gu": "\u0ab8\u0aaa\u0acb\u0ab0\u0acd\u0a9f \u0a8d\u0a95\u0acd\u0ab8\u0ac7\u0ab8 \u0ab5\u0abf\u0aa8\u0a82\u0aa4\u0ac0",
+            "roles": {
+                "platform_admin": "full"
+            },
+            "nav": "Support > Access grants > Request",
+            "endpoints": [
+                {
+                    "method": "POST",
+                    "path": "/platform/support-access-grants",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.supportAccessRequest",
+            "blocked": [
+                "Entire workflow \u2014 no API; tenant-owner approval flow undefined"
+            ],
+            "blockers": [],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Super_Admin_UI_V2_1/screens/light/support-access-request.png",
+                "dark": "TransportPro_Super_Admin_UI_V2_1/screens/dark/support-access-request.png"
+            },
+            "operation_ids": [],
+            "readiness": "blocked"
+        },
+        {
+            "id": "SA22-08",
+            "app": "super_admin",
+            "kit_id": "support-access-audit",
+            "change": "new",
+            "title_en": "Support access audit",
+            "title_gu": "\u0ab8\u0aaa\u0acb\u0ab0\u0acd\u0a9f \u0a8d\u0a95\u0acd\u0ab8\u0ac7\u0ab8 \u0a93\u0aa1\u0abf\u0a9f",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "Support > Access audit",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/audit-events",
+                    "openapi": true,
+                    "status": "implemented",
+                    "operation_id": "platformListAuditEvents"
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.supportAudit",
+            "blocked": [
+                "Support-grant-specific event types do not exist until grant API ships; generic audit filter only (company_id, action)"
+            ],
+            "blockers": [],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/support-access-audit.png",
+                "nearest_v21_reference": "audit-logs"
+            },
+            "operation_ids": [
+                "platformListAuditEvents"
+            ],
+            "readiness": "partial"
+        },
+        {
+            "id": "SA22-09",
+            "app": "super_admin",
+            "kit_id": "gps-retention-config",
+            "change": "new",
+            "title_en": "GPS retention configuration",
+            "title_gu": "GPS \u0aa1\u0ac7\u0a9f\u0abe \u0a9c\u0abe\u0ab3\u0ab5\u0aa3\u0ac0",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "Settings > GPS retention",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/gps/retention-policy",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.gpsRetention",
+            "blocked": [
+                "Entire screen \u2014 retention is server env config (GPS_RETENTION_DAYS=null, purge disabled); duration pending B-GPS-01"
+            ],
+            "blockers": [
+                "B-GPS-01",
+                "B-GPS-02"
+            ],
+            "design_asset": {
+                "status": "missing",
+                "expected_path": "TransportPro_Super_Admin_UI_V2_2/screens/{light,dark}/gps-retention-config.png",
+                "nearest_v21_reference": "gps-health"
+            },
+            "operation_ids": [],
+            "readiness": "future"
+        },
+        {
+            "id": "SA22-10",
+            "app": "super_admin",
+            "kit_id": "billing-settings",
+            "change": "updated",
+            "title_en": "Billing and payment provider settings",
+            "title_gu": "\u0aac\u0abf\u0ab2\u0abf\u0a82\u0a97 \u0ab8\u0ac7\u0a9f\u0abf\u0a82\u0a97\u0acd\u0ab8",
+            "roles": {
+                "platform_admin": "read"
+            },
+            "nav": "Settings > Billing",
+            "endpoints": [
+                {
+                    "method": "GET",
+                    "path": "/platform/saas/payment-providers",
+                    "openapi": false,
+                    "status": "missing",
+                    "operation_id": null
+                }
+            ],
+            "permissions": [
+                "platform + platform.mfa"
+            ],
+            "entitlements": [],
+            "offline": "online_only",
+            "l10n_prefix": "admin.billingSettings",
+            "blocked": [
+                "Payment provider configuration \u2014 env-only; live gateway disabled (SAAS_LIVE_GATEWAY=false). No credentials entry in UI."
+            ],
+            "blockers": [
+                "B-SaaS-02",
+                "B-SaaS-01",
+                "B-SaaS-03"
+            ],
+            "design_asset": {
+                "status": "v21_available",
+                "light": "TransportPro_Super_Admin_UI_V2_1/screens/light/billing-settings.png",
+                "dark": "TransportPro_Super_Admin_UI_V2_1/screens/dark/billing-settings.png"
+            },
+            "operation_ids": [],
+            "readiness": "future"
+        }
+    ],
+    "phase7_implementation": {
+        "implemented": ["SA-LOGIN", "SA-MFA", "SA-COMPANIES", "SA-COMPANY-CREATE", "SA-COMPANY-DETAIL", "SA-PROFILE", "SA-DENIED", "SA-NOT-FOUND"],
+        "partial": ["SA-DASH"],
+        "deferred_phase_8b": ["subscriptions", "audit"],
+        "blocked_panel": ["SA22-01", "SA22-02", "SA22-05", "SA22-06", "SA22-07", "SA22-09", "SA22-10"],
+        "note": "Phase 8A implemented SA-PLANS, SA-PLAN-CREATE, SA-PLAN-DETAIL, and SA22-04. SA22-03 matrix is part of the plan detail page. Subscriptions and audit remain Phase 8B. See docs/ADMIN_SCREEN_MAP.md."
+    },
+    "readiness_counts": {
+        "api_ready": 21,
+        "partial": 26,
+        "future": 4,
+        "blocked": 2
+    }
+}

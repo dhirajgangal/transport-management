@@ -1,0 +1,20 @@
+---
+description: TransportPro phase execution and API-first rules
+alwaysApply: true
+---
+
+# TransportPro phase rules
+
+- Execute only the requested phase from prompt 01 or 02. Do not auto-start the next phase.
+- Before coding, read `docs/API_PROGRESS.md`, `docs/DECISIONS.md`, and `docs/BLOCKERS.md`.
+- Current revised sequence after Phase 3: **3.1A** (docs) → **3.1B** (ops extensions) → **4A–4G** (accounting) → 5 sync → 6 SaaS → **6.1 GPS** → **6.2A FASTag foundation** → **6.2B statement/sync/reconcile** → **6.3 trip fuel mileage** → **6.2C optional live banks** → 7–8 Super Admin → 9 handoff → mobile prompt 02.
+- Phase 3.1A is analysis/docs only: no feature migrations, no Excel production import, no ledger posting.
+- API-first: backend contract and tests before Super Admin / mobile business UI.
+- Preserve V2.1 kits (`TransportPro_Mobile_UI_V2_1/`, `TransportPro_Super_Admin_UI_V2_1/`) and older UI kits as read-only design references. Prefer V2.1 for future UI work.
+- Never invent accounting/financial rules; document blockers / decision register instead.
+- Never commit secrets, `.env`, or customer workbooks (`/references/`).
+- Use `transportpro_testing` for automated tests; avoid destructive ops on `transportpro`.
+- Update `docs/API_PROGRESS.md` at each phase gate with real commands and test evidence.
+- Every supported `/api/v1` operation must be in `docs/openapi.yaml`. `tests/Feature/Contract/OpenApiRouteCoverageTest.php` enforces this. Exemptions live only in `docs/openapi.exemptions.json` (HEAD and OPTIONS).
+- Phase 7, Phase 8A, Phase 8B, and Phase 8C Super Admin live in `super-admin/`. Phase 9 mobile API handoff is at its approval gate. Mobile Phase 1, Mobile Phase 2, Mobile Phase 3, and Mobile Phase 4 are in `mobile/` and are at their approval gates. Native visual approval is pending. Mobile Phase 5 is at its approval gate. Encrypted persistence is not verified. Do not start Mobile Phase 6, GPS, live payment providers, partner distribution posting, monthly closing, or a later phase without explicit approval.
+- Do not mark unimplemented endpoints as Ready in API docs.

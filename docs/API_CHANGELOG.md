@@ -1,0 +1,231 @@
+# API Changelog
+
+## 0.19.5 — 2026-11-26 (Phase 9 — mobile read contracts)
+
+- Added `GET /accounting/vehicle-fixed-expenses` (`getAccountingVehicleFixedExpenses`). Default status is `draft`. The list requires `expenses.post` and does not post a journal.
+- Added `GET /driver-compensation/rates` (`getDriverCompensationRates`). Effective dates and historical rows are included. Suggested seed defaults are INR 900.00 and INR 1400.00 and are not written by the read. Drivers see only their own rates plus company defaults.
+- Added `GET /fuel-tank-movements` (`getFuelTankMovements`). Opening and closing litres are null unless the trip fuel reading is known.
+- Added `GET /mileage-reports/fleet` (`getMileageReportsFleet`). `basis` is required and is either `actual` or `estimated`. The bases are not combined. No default measurement method is applied. `cross_month_allocation_policy` remains `pending`.
+- FASTag reversal was not added. Refunds remain `POST /accounting/fastag-accounts/{fastagAccount}/refunds` (ADR-053).
+- Supported operation count is 397.
+
+## 0.19.4 — 2026-11-26 (Phase 8C — platform dashboard reads)
+
+- Added read-only platform routes: `GET /platform/dashboard`, `GET /platform/company-status-counts`, `GET /platform/saas/subscriptions`, `GET /platform/saas/company-summaries`, and `GET /platform/audit-events/{auditEvent}`.
+- Dashboard revenue is contracted MRR from the newest subscription per company. Only `active` rows with a stored price snapshot and interval are included. A yearly snapshot is divided by 12 with half-up decimal rounding. Currencies are not converted. Provider `test` is reported as synthetic and is excluded from verified payments.
+- Subscription directory counts are independent of the current page. `renewal_available` is false. Company status and subscription status stay separate. A company with no subscription is `none`, not active.
+- Audit responses redact secret-like metadata keys and omit IP address and user agent. Stored audit rows are unchanged. Billing payment responses no longer include request or verified payloads.
+- `GET /platform/saas/plans` adds `subscriber_count` for the platform plan list. Index `saas_sub_status_period_idx` supports period lookups.
+- Live gateway, automatic renewal charges, proration, grace, and repeat trials stay off (ADR-052).
+
+## 0.19.3 — 2026-11-26 (Phase 8B — subscription, billing, and audit response schemas)
+
+- No new routes. Company subscription, usage, lifecycle events, billing history, trial extension, suspend, reactivate, enforcement, and plan-change apply now have response schemas.
+- Amounts stay decimal strings. A null usage limit means unlimited. `subscription` is null when the company has none.
+- `GET /platform/audit-events` documents `page`, `per_page`, and the audit event resource. There is still no update or delete.
+- Provider payloads may exist on payment attempts. Clients must not render them. Provider `test` is the synthetic test provider.
+
+## 0.19.2 — 2026-11-25 (Phase 8A — plan and catalog response schemas)
+
+- No new routes. `GET/POST /platform/saas/plans`, `PATCH /platform/saas/plans/{plan}`, and `POST /platform/saas/plans/{plan}/versions` now document plan, version, decimal price, limit, and entitlement-snapshot fields.
+- `GET /platform/saas/plans` includes `current_version` and `versions`. Null resource limits mean unlimited. A duplicate plan code returns Laravel validation instead of a database error.
+- Feature list and upsert responses are documented. Catalog-planned features still cannot be sold (ADR-048).
+
+## 0.19.1 — 2026-11-25 (Phase 7 — Super Admin contract details)
+
+- No new routes. Response schemas for the Super Admin foundation: platform login, session, logout, MFA, preferences, company list/detail/lifecycle, and health.
+- `PlatformCreateCompanyRequest` matches `Platform\CompanyController::store` (optional `status`). It is separate from public `RegisterCompanyRequest`.
+- `LaravelValidationError` documents Laravel's 422 `{ message, errors }` body, which is distinct from `ApiError`.
+- Company list documents `page` and `per_page`.
+
+## 0.19.0 — 2026-11-25 (Phase 7-PRE — OpenAPI completeness)
+
+- Documented the 136 implemented `/api/v1` operations that 0.18.0 omitted. The specification now has 388 operations, one per supported route, each with a unique `operationId`.
+- Added `DecimalString`, `NullableDecimalString` and `ApiSuccess` so money and fuel quantities stay strings.
+- No new business routes, no schema change, no live bank or payment gateway.
+- Catalog-planned features (`fastag.auto_sync`, `fastag.live_sync`, `eta.provider`, `fastag.gps_reconciliation`, `fastag.balance_alerts`) can no longer be promoted or sold by editing the feature row (ADR-048).
+- Route coverage is enforced by `tests/Feature/Contract/OpenApiRouteCoverageTest.php`. Exemptions: `docs/openapi.exemptions.json`.
+- Quoted error descriptions that YAML was splitting on commas. Replaced OAS 3.0 `nullable: true` with OpenAPI 3.1 type arrays. Public operations (`health`, registration, password reset, platform and mobile login, test payment webhook) declare `security: []`. HMAC on the test webhook is not a Sanctum scheme.
+
+## 0.18.0 — 2026-11-25 (Phase 6.3 — Trip fuel mileage)
+
+- Parent-trip fuel mileage preview/result/calculate; optional tank readings on complete
+- Methods: tank_balance, full_tank_to_full_tank, purchased_fuel_estimate (no unapproved default)
+- Vehicle mileage settings, weighted reports (monthly/yearly/driver), warnings
+- Fuel tank movements (transfer/drain) with client_uuid idempotency
+- Round-trip report contract 1.1 includes `fuel_mileage`
+- Feature `mileage.trip` available; FASTag `fastag.auto_sync` corrected to planned; `fastag.sync.synthetic` for test adapters
+- ADR-047; no expense journals from consumed litres
+
+## 0.17.0 — 2026-11-25 (Phase 6.2B — FASTag statement import / sync / reconcile)
+
+- Statement import XLSX/CSV: upload, preview, validate/stage (private storage; no auto journals)
+- Mapping profiles (`generic_v1` EN/HI/GU); sync engine for verified test connections
+- Reconciliation list/suggest/allocate-aggregate/review/approve; wallet balance reconciliation
+- Permissions: `fastag.import`, `fastag.reconcile`
+- Features: `fastag.statement_import` available; synthetic `fastag.auto_sync` + trip suggestion available; balance_alerts + gps_reconciliation planned
+- ADR-046; live bank APIs still disabled (Phase 6.2C / B-FASTAG-01)
+
+## 0.16.0 — 2026-11-25 (Phase 6.2A — FASTag multi-bank foundation)
+
+- Extended FASTag accounts: wallet_scope, opening_balance_known, optional connection/provider
+- Aggregate tolls + refunds; source/granularity/funding_source on transactions
+- Provider catalog, optional connections (verify/disconnect/discover/retrieve), vehicle mappings
+- Synthetic test provider only; live bank APIs disabled; retrieve creates zero journals
+- Reconciliation/GPS matching contracts (no auto-match)
+- Features: `fastag.multi_provider` available; auto_sync/trip_matching/balance_alerts/gps_reconciliation planned
+- ADR-045
+
+## 0.15.0 — 2026-11-25 (Phase 6.1 — GPS tracking backend)
+
+- GPS consents, sessions (start/pause/resume/stop), batch location ingest, fleet latest/history, trip route, configuration
+- Tables: `gps_tracking_consents`, `gps_tracking_sessions`, `gps_location_points`, `gps_vehicle_latest_locations`, `gps_tracking_events`
+- Permissions: `gps.read`, `gps.track`, `gps.history`, `gps.manage` (staff does not auto-receive GPS)
+- Feature `gps.tracking` → available; planned `eta.provider` remains non-operational (including compatibility mode)
+- Private broadcast contracts + polling fallback; live WebSocket not claimed deployed
+- Retention purge command disabled until policy approved
+- ADR-044; mobile handoff in `MOBILE_GPS_HANDOFF.md`
+
+## 0.14.0 — 2026-11-25 (Phase 6 — SaaS subscriptions & entitlements)
+
+- Feature catalog, dynamic plans/versions, company subscriptions, invoices, test payments
+- Company APIs under `/subscription/*`; platform APIs under `/platform/saas/*`
+- Entitlement + quota middleware on vehicle/driver/user creates
+- Sync bootstrap returns entitlement snapshot; push rejects expired with pending-ops preserved
+- Scheduler `saas:process-subscription-states` (hourly)
+- Live gateway / grace / proration / repeat-trial / auto-renew charges blocked pending policy
+- ADR-043; GPS was still planned at Phase 6 gate (promoted in 0.15.0)
+
+## 0.13.0 — 2026-11-25 (Phase 5 — Offline sync protocol)
+
+- Sync devices: `POST/DELETE /sync/devices`
+- Bootstrap / pull / push / operation lookup / conflicts / attachment upload
+- Protocol 1.0: durable cursors, operation UUID idempotency, entity maps, tombstones
+- Offline allowlist only (no journals/settlements/closing/distribution via sync)
+- Driver commercial fields stripped from bootstrap/pull
+- Subscription entitlement hooks documented; billing not implemented
+- Docs: `OFFLINE_SYNC_ARCHITECTURE.md`, `SYNC_API_CONTRACT.md`, conflict/security/attachment/mobile/subscription handoffs
+- ADR-042
+
+## 0.12.1 — 2026-11-25 (Phase 4G.1 — Cash Credit, online toll, operational import, Indic PDF)
+
+- Cash Credit facilities: limit, verified opening utilized, drawdown, principal repayment, actual interest (5310) once; GL 2510 liability.
+- Online toll payments (`direct_online`, `liability_settlement`) with duplicate prevention; FASTag wallet path unchanged.
+- Daily/vehicle expenses: `expenses.enter` (staff) vs `expenses.post` (owner); payment_date; multiple same-day rows.
+- Import `commit-operational` (no journals); duplicate SHA warning; workbook profile detection improved.
+- PDF exports embed Noto Sans Gujarati/Devanagari (OFL); OTL fallback when mPDF GPOS unsupported.
+- Safeguards preserved: closing/distribution/capitalization/loan_breakdown/import_financial_posting_blocked.
+
+## 0.12.0 — 2026-11-25 (Phase 4G — Excel import staging + day clarifications)
+
+- Inclusive trip day counting via `departure_date`/`return_date` (company timezone); same-day=1; Mon–Wed=3; no 7-day cap.
+- Salaried daily allowance explicitly additive to monthly salary (`additive_to_monthly_salary` on quotes).
+- Excel import batches: private upload, parse, validate, preview, identity mappings, approve.
+- `POST .../attempt-apply` → `import_financial_posting_blocked` (no journals from Excel).
+- Permissions: `import.preview` (owner/staff), `import.approve_post` (owner).
+- ADR-040. Prior closing/distribution/capitalization/EMI blockers unchanged.
+
+## 0.11.0 — 2026-11-25 (Phase 4F — Reports, monthly closing, exports)
+
+- Monthly vehicle / group / company P&L, annual profit & distribution, cash flow, trial balance, balance-sheet foundation, monthly readiness.
+- Monthly closing workflow: prepare → validate → calculate → review; finalize returns `closing_policy_blocked` while DR-A16 open.
+- Private XLSX (`phpoffice/phpspreadsheet`) and PDF (`mpdf/mpdf`) exports with tenant-scoped download.
+- Permissions: `reports.read`, `reports.export`, `accounting.close`, `accounting.review`, `accounting.reopen`.
+- Postman collection added under `postman/`.
+- Safeguards preserved: distribution posting, capitalization, loan breakdown pending, closing policy blocked.
+
+## 0.10.0 — 2026-11-25 (Phase 4E — Loans, FASTag, driver accounting)
+
+- Vehicle loans: create, disburse, EMI payments; unknown P/I → `loan_breakdown_pending`.
+- FASTag accounts: recharge (Dr 1300), toll (Dr 5030 / Cr 1300), statement.
+- Driver salary history + accrual + partial payment (no double expense).
+- Daily compensation accrue/pay via 5110/5120 and 2110 (B-DRV-03; ADR-037 rates).
+- Driver advance issue/settlement/reimbursement journals (ADR-031).
+- Vehicle fixed operating expenses; financial readiness report.
+- Permissions: `loans.*`, `fastag.*`, `driver_salary.*`, `driver_advances.*`, `driver_settlements.manage`.
+- Distribution posting remains blocked.
+
+## 0.9.0 — 2026-11-24 (Phase 4D — Distribution engine)
+
+- Configurable distribution schemes (vehicle / vehicle_group) with effective-dated versions and stages.
+- Multi-stage BCMath calculation: direct %, remuneration-then-residual, equal split; signed negatives preserved.
+- Immutable run snapshots + beneficiary totals; lock-snapshot without journals.
+- `POST .../attempt-post` → `distribution_posting_policy_blocked` until DR-A01/A09/A16/A17/A18 + month close.
+- Permissions: `distribution.schemes.read|manage`, `distribution.runs.finalize` (drivers denied; staff cannot manage).
+- V2.1 design / subscription / GPS requirements documented (no frontend or GPS/billing implementation).
+
+## 0.8.0 — 2026-11-24 (Phase 4C — Capital & acquisition)
+
+- Partner capital accounts + capital transactions (opening/contribution/withdrawal/adjustment) with journals.
+- Partner current accounts + transactions (GL 2400) — distinct from capital equity.
+- Vehicle acquisitions capture investment basis; capitalize endpoint blocked (`capitalization_policy_blocked`) until DR-A11.
+- Permissions: `capital.read`, `capital.manage` (drivers denied).
+
+## 0.7.0 — 2026-11-24 (Phase 4B — Ledgers & payments)
+
+- Party ledger, outstanding, receivables; party receipts with partial allocation and reverse.
+- Pump ledger, outstanding, payables; pump payments with allocation/reverse; diesel entry post (credit/cash).
+- Explicit `POST /accounting/trip-loads/{id}/recognize`; automatic recognition remains blocked (DR-A05/A06).
+- Payment account statements + account transfers (no income/expense).
+- Receivables/payables/ageing/unallocated reports.
+- Tables: `receivables`, `payables`, `party_receipts`, `pump_payments`, `payment_allocations`, `payment_account_transfers`.
+- Drivers denied; cross-company allocation rejected.
+
+## 0.6.0 — 2026-11-24 (Phase 4A — Accounting foundation)
+
+- `Money` upgraded to BCMath (T-04).
+- Chart of accounts CRUD + idempotent system seed (`POST /accounting/accounts/seed`).
+- Journal entry list/show + authorized reverse (no unrestricted journal create).
+- Accounting periods ensure/list/lock; closed-period posting guard.
+- Payment accounts (cash/bank) linked to GL.
+- Reconciliation report (`GET /accounting/reconciliation`).
+- Permissions: `accounting.read|manage|reverse|reconcile` (drivers denied).
+- Source-level financial posting idempotency (`financial_source_postings`).
+
+## 0.4.0 — 2026-11-24 (Phase 3 — Operational API)
+
+- Trips CRUD + lifecycle: `assign` / `start` / `complete` / `verify` / `cancel`, status history, advances.
+- Trip profit preview (`freight − trip diesel − trip expenses`) — `reports.profit.read` only; no partner distribution.
+- Diesel entries CRUD + verify; server-side `amount = litres × rate` snapshot; rate override requires reason; no pump ledgers.
+- Trip expenses + vehicle expenses CRUD.
+- Vehicle odometer logs + full-tank fuel mileage endpoint.
+- `Idempotency-Key` on create POSTs (company + user scoped).
+- Dashboard operations summary; driver-scoped `/driver/trips|diesel-entries|trip-expenses`.
+- `POST /attachments` with optional attachable morph + purpose.
+- Overlapping trips are not hard-blocked (documented as B-09).
+
+## 0.3.0 — 2026-11-24 (Phase 2 — Master data)
+
+- Tenant masters under `/api/v1`: vehicles, vehicle-types, drivers, parties, fuel-pumps, partners, expense-categories, locations, routes, materials.
+- Vehicle driver assign/unassign + assignment history; registration number normalization and company-scoped uniqueness.
+- Fuel pump rate history + applicable rate for a datetime; rates are append-only.
+- Vehicle partnership configuration (atomic) with active profit shares totaling 100%; draft incomplete configs allowed.
+- Private vehicle/driver document upload + authorized download; document expirations (default 30 days).
+- `GET /masters/dropdowns` lightweight options for mobile/forms.
+- Expense category system defaults seeded on company registration (idempotent).
+- Opening balance fields stored on party/pump masters only (no ledger posting yet).
+
+## 0.2.1 — 2026-11-24 (Phase 1 completion)
+
+- `POST /me/password` — authenticated change password (revokes other device tokens).
+- Tenant `GET/PATCH /company`, `POST/GET /company/logo`, branch CRUD under `/company/branches`.
+- Platform `POST /platform/companies/{id}/activate|suspend|reactivate` with member token revocation on suspend.
+- `GET /platform/audit-events` — paginated platform audit feed.
+- `account.active` middleware blocks disabled/suspended users and destroys current credentials.
+- Mobile Sanctum token expiration default 30 days (`SANCTUM_TOKEN_EXPIRATION_MINUTES`).
+
+## 0.2.0 — 2026-11-24 (Phase 1)
+
+- Authentication: platform cookie session login/logout/session; mobile bearer login/logout; device list/revoke.
+- MFA setup/confirm/verify for platform admins (TOTP).
+- Password forgot/reset via email or mobile identifier.
+- Company self-registration and platform company onboarding.
+- `/me`, preferences, memberships list/select/invite.
+- Tenant `company/settings` (isolation proving ground).
+- Login identifier: email **or** mobile.
+
+## 0.1.0 — 2026-11-24 (Phase 0)
+
+- Added `GET /api/v1/health`.
+- Established success/error envelope conventions.
+- Published OpenAPI 3.1 skeleton.

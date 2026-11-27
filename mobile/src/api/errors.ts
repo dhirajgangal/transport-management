@@ -1,0 +1,163 @@
+export type ErrorKind =
+  | 'unauthenticated'
+  | 'account_inactive'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'validation'
+  | 'rate_limited'
+  | 'subscription'
+  | 'server'
+  | 'offline'
+  | 'network'
+  | 'timeout'
+  | 'cancelled'
+  | 'config';
+
+export type ClassifiedError = {
+  kind: ErrorKind;
+  status: number | null;
+  code: string;
+  message: string;
+  fieldErrors: Record<string, string[]>;
+  requestId: string | null;
+};
+
+const SUBSCRIPTION_CODES = new Set([
+  'subscription_feature_denied',
+  'subscription_inactive',
+  'subscription_missing',
+  'subscription_quota_exceeded',
+  'saas_feature_unavailable',
+  'saas_feature_not_operational',
+]);
+
+export function isSubscriptionCode(code: string): boolean {
+  return SUBSCRIPTION_CODES.has(code) || code.startsWith('subscription_');
+}
+
+export function shouldEndSession(error: ClassifiedError): boolean {
+  return error.kind === 'unauthenticated' || error.kind === 'account_inactive';
+}
+
+type ErrorBody = {
+  success?: boolean;
+  message?: string;
+  errors?: Record<string, string[]>;
+  error?: {
+    code?: string;
+    message?: string;
+    details?: unknown;
+  };
+};
+
+export function classifyHttpError(input: {
+  status: number | null;
+  body: unknown;
+  networkFailure?: boolean;
+  timedOut?: boolean;
+  aborted?: boolean;
+  deviceOnline?: boolean;
+  requestId?: string | null;
+}): ClassifiedError {
+  const requestId = input.requestId ?? null;
+  if (input.aborted) {
+    return {
+      kind: 'cancelled',
+      status: input.status,
+      code: 'cancelled',
+      message: 'Request cancelled.',
+      fieldErrors: {},
+      requestId,
+    };
+  }
+  if (input.timedOut) {
+    return {
+      kind: 'timeout',
+      status: input.status,
+      code: 'timeout',
+      message: 'Request timed out.',
+      fieldErrors: {},
+      requestId,
+    };
+  }
+  if (input.networkFailure || input.status === null) {
+    return {
+      kind: input.deviceOnline === false ? 'offline' : 'network',
+      status: null,
+      code: input.deviceOnline === false ? 'offline' : 'network',
+      message: 'Network request failed.',
+      fieldErrors: {},
+      requestId,
+    };
+  }
+
+  const body = isRecord(input.body) ? (input.body as ErrorBody) : {};
+  const code = body.error?.code ?? '';
+  const fieldErrors = {
+    ...normalizeDetails(body.error?.details),
+    ...normalizeFieldErrors(body.errors),
+  };
+  const message = body.error?.message ?? body.message ?? 'Request failed.';
+
+  if (input.status === 401 || code === 'unauthenticated') {
+    return { kind: 'unauthenticated', status: input.status, code: code || 'unauthenticated', message, fieldErrors, requestId };
+  }
+  if (code === 'account_inactive') {
+    return { kind: 'account_inactive', status: input.status, code, message, fieldErrors, requestId };
+  }
+  if (isSubscriptionCode(code)) {
+    return { kind: 'subscription', status: input.status, code, message, fieldErrors, requestId };
+  }
+  if (input.status === 403) {
+    return { kind: 'forbidden', status: input.status, code: code || 'forbidden', message, fieldErrors, requestId };
+  }
+  if (input.status === 404) {
+    return { kind: 'not_found', status: input.status, code: code || 'not_found', message, fieldErrors, requestId };
+  }
+  if (input.status === 409) {
+    return { kind: 'conflict', status: input.status, code: code || 'conflict', message, fieldErrors, requestId };
+  }
+  if (input.status === 422) {
+    return { kind: 'validation', status: input.status, code: code || 'validation', message, fieldErrors, requestId };
+  }
+  if (input.status === 429) {
+    return { kind: 'rate_limited', status: input.status, code: code || 'rate_limited', message, fieldErrors, requestId };
+  }
+  if (input.status >= 500) {
+    return { kind: 'server', status: input.status, code: code || 'server', message, fieldErrors, requestId };
+  }
+  return { kind: 'server', status: input.status, code: code || 'request_failed', message, fieldErrors, requestId };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function normalizeFieldErrors(errors: Record<string, string[]> | undefined): Record<string, string[]> {
+  if (!errors) {
+    return {};
+  }
+  const result: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(errors)) {
+    if (Array.isArray(value)) {
+      result[key] = value.filter((item) => typeof item === 'string');
+    }
+  }
+  return result;
+}
+
+function normalizeDetails(details: unknown): Record<string, string[]> {
+  if (typeof details !== 'object' || details === null) {
+    return {};
+  }
+  const result: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(details)) {
+    if (typeof value === 'string') {
+      result[key] = [value];
+    } else if (Array.isArray(value)) {
+      result[key] = value.filter((item) => typeof item === 'string');
+    }
+  }
+  return result;
+}

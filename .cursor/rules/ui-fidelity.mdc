@@ -1,0 +1,77 @@
+---
+description: Visual fidelity for Super Admin and future mobile screens against the approved V2.1 kits
+globs: super-admin/**,mobile/**
+alwaysApply: false
+---
+
+# UI fidelity
+
+Approved V2.1 PNG references are mandatory visual specifications. They are not optional inspiration, and they are not production data. Color tokens alone are not a design match.
+
+This rule applies to the Super Admin React app and to future React Native work.
+
+## Before changing a screen
+
+- Inventory the route and its screen ID before editing.
+- Open the matching light PNG and dark PNG in `TransportPro_Super_Admin_UI_V2_1/screens/` or `TransportPro_Mobile_UI_V2_1/`. Inspect the image itself, not only the written spec.
+- Where a V2.2 screen has no PNG, follow the approved V2.2 specification and the nearest V2.1 reference. Do not claim an exact visual match.
+- Keep both kits read-only. Copy only a required runtime asset into the app.
+- Build real components. Do not place a screenshot behind the working page, and do not substitute a static image for a working control.
+
+## What must match
+
+For each screen, match the reference section hierarchy, grid, content width, header and footer placement, KPI card size, card content, table columns and alignment, row height, toolbar, form layout, button placement, typography, icon style, colors, spacing, borders, and shadows.
+
+Shared chrome: TransportPro branding, navy sidebar, navigation group headings, item spacing, active item, icons and chevrons, sidebar footer, header height, breadcrumb, search, theme, language, notifications, and profile area.
+
+Unimplemented destinations stay visible and are marked unavailable or planned. Do not remove a working action only to match a screenshot.
+
+## Data
+
+- Preserve the reference layout when a value is missing. Show an unavailable state, a designed empty state inside the intended card, or a disabled action.
+- Do not fabricate platform statistics, and do not derive platform-wide status counts from one paginated response.
+- Keep company status and subscription status separate.
+- Synthetic fixtures are allowed only in isolated visual tests. Live screens use API data.
+
+## Before calling a screen done
+
+- Render the real React or React Native screen.
+- Capture it at the reference viewport, accounting for device pixel ratio. Super Admin desktop reference is 1440×900 logical (PNG is 2880×1800 at 2×).
+- Save the implementation shot, and a side-by-side comparison with the PNG, under the phase evidence folder.
+- Inspect both images. Correct significant layout and styling differences. Repeat.
+- Verify light and dark, and the responsive behavior that screen already has.
+- Functional tests do not prove visual fidelity. A screen is not accepted because the shell, palette, or API call works.
+- Record the screen ID, reference path, actual path, comparison path, differences corrected, intentional remaining differences, missing API dependencies, light/dark result, and status: PASS, PARTIAL, FAIL, or REFERENCE_MISSING.
+
+## Mobile
+
+- Future React Native screens follow the same per-screen inspection and comparison against `TransportPro_Mobile_UI_V2_1/`.
+- Driver screens keep large targets. Do not copy freight, profit, or other-vehicle figures from mockups unless the role matrix allows them.
+
+## Frozen Super Admin design system
+
+`docs/UI_DESIGN_FREEZE.md` is the working design system for later Super Admin work. Do not redesign these during feature development:
+
+- TransportPro branding and the premium navy sidebar, including its thin scrollbar and label tooltips.
+- Header, navigation groups, and the blue palette (`#1264E8`, `#38BDF8`, `#059669`, `#F1F7FD`, `#101E34`, `#172C46`).
+- Typography, spacing, cards, tables, forms, and dialogs already in `super-admin/src/components`.
+- The tabbed plan editor and the subscription summary preview.
+- Responsive layout, light, dark, and system themes, and English, Hindi, and Gujarati.
+- Existing premium icons and the highway-truck illustration.
+
+Reuse those components. Avoid a global styling change unless the screen cannot be built without it. Keep `TransportPro_Super_Admin_UI_V2_1/` and `TransportPro_Mobile_UI_V2_1/` read-only.
+
+## Every future screen
+
+Before a React or React Native screen is called done:
+
+- Inspect the approved reference image and the original design source for that screen.
+- Reuse existing design-system components.
+- Match the approved page structure.
+- Preserve actual API functionality. Do not replace a working action with a picture, and do not invent data the API does not return.
+- Capture an actual browser or device screenshot after fonts and images have loaded. Use deterministic fixtures and stable timestamps in visual tests. Disable animations.
+- Compare that screenshot with the reference.
+- Pass the functional tests and the visual regression checks that already exist.
+- Obtain human approval before adding or replacing a Playwright screenshot baseline.
+
+A missing baseline is not approval. Do not run snapshot updates, and do not copy a candidate into `*-snapshots`, unless the human has approved that exact screenshot. The 14 light 1440×900 baselines in `docs/ui-baseline-manifest.json` are approved. Dark and responsive shots are not baselines. Phase 8B evidence in `super-admin/e2e/screenshots/phase-8b/` and Phase 8C evidence in `super-admin/e2e/screenshots/phase-8c/` are not baselines. The 11 shell candidates from the sidebar label change are not approved. Do not mark an unreviewed screen as visually approved.

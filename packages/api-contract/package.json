@@ -1,0 +1,10 @@
+{
+  "name": "@transportpro/api-contract",
+  "version": "0.19.5",
+  "private": true,
+  "type": "module",
+  "types": "./schema.ts",
+  "exports": {
+    ".": "./schema.ts"
+  }
+}

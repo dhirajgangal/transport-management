@@ -1,0 +1,465 @@
+{
+  "screen_count": 76,
+  "png_count": 152,
+  "export_resolution": [
+    2880,
+    1800
+  ],
+  "preserved_png_icon_count": 56,
+  "derived_png_icon_count": 12,
+  "total_png_icons": 68,
+  "new_or_refreshed_pngs": 28,
+  "all_png_files_verified": true,
+  "new_render_checks": [
+    {
+      "id": "plans",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 604.765625
+    },
+    {
+      "id": "plans",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 604.765625
+    },
+    {
+      "id": "dashboard",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 865.515625
+    },
+    {
+      "id": "dashboard",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 865.515625
+    },
+    {
+      "id": "plan-editor",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 682.390625
+    },
+    {
+      "id": "plan-editor",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 682.390625
+    },
+    {
+      "id": "feature-matrix",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 702.703125
+    },
+    {
+      "id": "feature-matrix",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 702.703125
+    },
+    {
+      "id": "trial-policy",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 601.390625
+    },
+    {
+      "id": "trial-policy",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 601.390625
+    },
+    {
+      "id": "report-catalog",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 760.171875
+    },
+    {
+      "id": "report-catalog",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 760.171875
+    },
+    {
+      "id": "trial-detail",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 652.984375
+    },
+    {
+      "id": "trial-detail",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 652.984375
+    },
+    {
+      "id": "trials",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 674.515625
+    },
+    {
+      "id": "trials",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 674.515625
+    },
+    {
+      "id": "trial-extension",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 601.390625
+    },
+    {
+      "id": "trial-extension",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 601.390625
+    },
+    {
+      "id": "entitlement-policy",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 717.984375
+    },
+    {
+      "id": "entitlement-policy",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 717.984375
+    },
+    {
+      "id": "gps-health",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 723.359375
+    },
+    {
+      "id": "gps-health",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 723.359375
+    },
+    {
+      "id": "gps-support-access",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 602.390625
+    },
+    {
+      "id": "gps-support-access",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 602.390625
+    },
+    {
+      "id": "gps-access-expired",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 702.390625
+    },
+    {
+      "id": "gps-access-expired",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 702.390625
+    },
+    {
+      "id": "gps-support-map",
+      "role": null,
+      "theme": "light",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 695.390625
+    },
+    {
+      "id": "gps-support-map",
+      "role": null,
+      "theme": "dark",
+      "size": [
+        2880,
+        1800
+      ],
+      "width": 1440,
+      "height": 900,
+      "mainWidth": 1198,
+      "mainView": 1198,
+      "mainScroll": false,
+      "missing": [],
+      "foot": 695.390625
+    }
+  ],
+  "old_render_checks_file": "render-verification.json",
+  "notes": "Only changed/new layouts re-rendered in V2.1; prior screenshots retained. Mobile content may scroll. No native device QA."
+}

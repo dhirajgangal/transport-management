@@ -1,0 +1,16 @@
+---
+description: "MySQL schema, migrations, relational integrity and financial precision"
+globs: "backend/database/**"
+alwaysApply: false
+---
+
+# Database Standards
+
+- Use MySQL InnoDB, utf8mb4, snake_case and Laravel migrations; no per-vehicle or per-month tables.
+- Separate platform and tenant data. Require company_id on tenant-owned records; use tenant-aware composite foreign keys and scoped unique indexes where applicable.
+- Define indexes from query patterns and foreign keys; avoid unbounded reads. Preserve ownership and assignment history.
+- Use DECIMAL for money and quantities with documented precision; never floating point for authoritative money calculations. Serialize currency amounts as decimal strings.
+- Store timestamps UTC and business dates in company timezone (default Asia/Kolkata); default INR.
+- Use transactions and row locks for ledger posting, idempotency and closing. Preserve immutable posted entries and reversal history.
+- Never run destructive migrations/reset on development or production without explicit approval. Verify isolated testing database before destructive test setup.
+- Document schema changes and ERD; plan safe migration/backfill and rollback.

@@ -1,0 +1,16 @@
+---
+description: "Mandatory tenant isolation, authorization and secrets protection"
+globs: ""
+alwaysApply: true
+---
+
+# Multi Tenant Security
+
+- Resolve active company from verified authenticated membership; fail closed without valid context. Never trust client-supplied company_id alone.
+- Enforce tenant scope on reads/writes, nested IDs, route binding, relationships, raw queries, cache, queues, exports, private files and offline sync. Reset context in long-lived workers.
+- Platform super admin is distinct from owner/staff/driver. No unrestricted tenant financial access by default; sensitive support access must be authorized, time-limited and audited.
+- Enforce backend policies and field-level response restrictions. Drivers see assigned vehicle/trips only; no freight, profit, other vehicles or restricted party/pump balances. Expense/salary visibility requires approved role rules.
+- Use secure password hashing, rate limits, platform MFA, token revocation, protected mass assignment and secure storage. Never commit or log secrets; production HTTPS.
+- Maintain audit trail for administrative and financial changes. Validate file ownership and type; never make private uploads public.
+- Partition/clear client caches per user and company; never silently discard pending offline entries on switch/logout.
+- Test cross-company reads, writes, nested IDs, files, exports, sync and jobs. Never bypass controls to pass tests.

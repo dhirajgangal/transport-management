@@ -1,0 +1,14 @@
+---
+description: "ReactJS TypeScript Super Admin frontend"
+globs: "super-admin/**"
+alwaysApply: false
+---
+
+# React Web
+
+- Use ReactJS, TypeScript strict, Vite, Tailwind, shadcn/ui, React Router, TanStack Query, React Hook Form/Zod, i18next and Motion with compatible versions.
+- Use feature-based architecture, reusable components/hooks, thin pages and centralized typed API client. Use Zustand only for client state where needed.
+- Follow OpenAPI; use Sanctum first-party cookie/CSRF; handle auth expiry and access denial. Never duplicate authoritative financial logic or bypass backend permissions.
+- Implement responsive sidebar/topbar, tables with search/filter/pagination, accessible forms and mobile/tablet layouts. Follow approved admin screenshot references.
+- Support en/hi/gu, light/dark/system, loaders, skeletons, empty/error/retry/success states. No fake live metrics; labeled mocks only in prototypes.
+- Maintain docs/ADMIN_SCREEN_MAP.md with reference, route, endpoint, locale/theme coverage. Run lint, typecheck, tests, build and Playwright critical flows.

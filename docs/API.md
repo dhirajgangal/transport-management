@@ -1,0 +1,211 @@
+# TransportPro API
+
+Base URL (local): `http://127.0.0.1:8000/api/v1`  
+Contract: `docs/openapi.yaml` (OpenAPI 3.1) — **0.19.5** (Phase 9 mobile reads on top of 0.19.4 platform dashboard reads)  
+Changelog: `docs/API_CHANGELOG.md`
+
+## Conventions
+
+### Success / error envelopes
+
+Unchanged from Phase 0. Money amounts serialize as decimal **strings**.
+
+### Idempotency
+
+Create POSTs (`/trips`, `/diesel-entries`, `/trip-expenses`, `/vehicle-expenses`, `/trips/{id}/advances`) accept optional header `Idempotency-Key`. Scoped to company + user. Replay returns stored response; payload mismatch → `409 idempotency_conflict`.
+
+### Auth schemes
+
+| Client | Mechanism |
+|--------|-----------|
+| Super Admin (SPA) | Sanctum cookie session + CSRF (`/sanctum/csrf-cookie`) |
+| Mobile | `Authorization: Bearer {token}` (device-revocable) |
+
+Login identifier (**ADR-009 / B-06**): **email or mobile**.
+
+### Tenant context
+
+1. Authenticate.
+2. `GET /memberships` then `POST /memberships/select` with `company_id` (verified membership).
+3. Optional `X-Company-Id` header also accepted **only after membership verification** (never trusted blindly).
+4. Tenant routes use middleware `tenant` and fail closed with `403 tenant_context_required`.
+
+### Rate limits
+
+Login / register / password endpoints use Laravel `throttle` (typically 5–10 / minute).
+
+## Endpoint readiness
+
+| Method | Path | Phase | Status |
+|--------|------|-------|--------|
+| GET | `/health` | 0 | Ready |
+| POST | `/auth/register-company` | 1 | **Ready** |
+| POST | `/auth/password/forgot` | 1 | **Ready** |
+| POST | `/auth/password/reset` | 1 | **Ready** |
+| POST | `/auth/platform/login` | 1 | **Ready** |
+| POST | `/auth/platform/logout` | 1 | **Ready** |
+| GET | `/auth/platform/session` | 1 | **Ready** |
+| POST | `/auth/platform/mfa/setup\|confirm\|verify` | 1 | **Ready** |
+| POST | `/auth/mobile/login` | 1 | **Ready** |
+| POST | `/auth/mobile/logout` | 1 | **Ready** |
+| GET/DELETE | `/auth/mobile/devices` | 1 | **Ready** |
+| GET | `/me` | 1 | **Ready** |
+| PATCH | `/me/preferences` | 1 | **Ready** |
+| POST | `/me/password` | 1 | **Ready** |
+| GET | `/memberships` | 1 | **Ready** |
+| POST | `/memberships/select` | 1 | **Ready** |
+| POST | `/memberships/invite` | 1 | **Ready** |
+| GET/PATCH | `/company` | 1 | **Ready** |
+| GET/POST | `/company/logo` | 1 | **Ready** (private storage) |
+| GET/POST/PATCH/DELETE | `/company/branches` | 1 | **Ready** |
+| GET/PUT | `/company/settings` | 1 | **Ready** |
+| GET | `/company/settings/{key}` | 1 | **Ready** |
+| GET/POST | `/platform/companies` | 1 | **Ready** |
+| GET | `/platform/companies/{id}` | 1 | **Ready** |
+| POST | `/platform/companies/{id}/activate` | 1 | **Ready** |
+| POST | `/platform/companies/{id}/suspend` | 1 | **Ready** (revokes member tokens) |
+| POST | `/platform/companies/{id}/reactivate` | 1 | **Ready** |
+| GET | `/platform/audit-events` | 1 | **Ready** |
+| GET | `/platform/audit-events/{auditEvent}` | 8C | **Ready** — secret-like meta redacted |
+| GET | `/platform/dashboard` | 8C | **Ready** — stored aggregates, no currency conversion |
+| GET | `/platform/company-status-counts` | 8C | **Ready** |
+| GET | `/platform/saas/subscriptions` | 8C | **Ready** — current subscription directory |
+| GET | `/platform/saas/company-summaries` | 8C | **Ready** |
+| GET/POST/PATCH/DELETE | `/vehicles` (+ assign/unassign, assignments, documents, partnerships, restore) | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/vehicle-types` | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/drivers` (+ create-login, documents) | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/parties` | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/fuel-pumps` (+ rates, applicable-rate) | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/partners` | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/expense-categories` | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/locations`, `/routes`, `/materials` | 2 | **Ready** |
+| GET | `/masters/dropdowns` | 2 | **Ready** |
+| GET | `/documents/expirations` | 2 | **Ready** |
+| GET | `/attachments/{id}/download` | 2 | **Ready** |
+| GET/POST/PATCH/DELETE | `/trips` (+ assign/start/complete/verify/cancel/status-history/profit-preview/advances) | 3 | **Ready** |
+| GET/POST/PATCH/DELETE | `/diesel-entries` (+ verify) | 3 | **Ready** |
+| GET/POST/PATCH/DELETE | `/trip-expenses` | 3 | **Ready** |
+| GET/POST/PATCH/DELETE | `/vehicle-expenses` | 3 | **Ready** |
+| GET/POST | `/vehicles/{id}/odometer-logs` | 3 | **Ready** |
+| GET | `/vehicles/{id}/fuel-mileage` | 3 | **Ready** |
+| GET | `/dashboard/operations` | 3 | **Ready** |
+| GET/POST | `/driver/trips` (+ `{id}`, start/complete), `/driver/diesel-entries`, `/driver/trip-expenses` | 3 | **Ready** |
+| POST | `/attachments` | 3 | **Ready** |
+
+### Phase 2 notes
+
+- Money / rates / balances serialize as decimal **strings**.
+- Drivers see only assigned vehicles/own profile; salary and commercial opening balances stripped.
+- Party/pump opening balances: controlled preview/post in 4B (ADR-017); bulk historical cutover still pending.
+- Locations/routes/materials are supporting enhancements (distances/coordinates never invented).
+
+### Phase 3 notes
+
+- Trip lifecycle matrix in `BUSINESS_RULES.md`; overlapping trips allowed pending B-09.
+- Diesel amount is server-side `litres × rate`; pump ledgers deferred (ADR-020).
+- Profit preview excludes partner distribution; office staff cannot call it.
+- Drivers never receive `freight_amount` / profit fields (`FieldVisibility`).
+
+## Phase 4A accounting (Ready)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET/POST | `/accounting/accounts` | COA; drivers forbidden |
+| POST | `/accounting/accounts/seed` | Idempotent system COA |
+| GET/PATCH/DELETE | `/accounting/accounts/{id}` | No delete if posted lines |
+| GET | `/accounting/journal-entries` | List/show only |
+| POST | `/accounting/journal-entries/{id}/reverse` | Reason required |
+| GET/POST | `/accounting/periods`, `/ensure`, `/{id}/lock` | Period foundation |
+| GET/POST | `/accounting/payment-accounts` | Cash/bank config |
+| GET | `/accounting/payment-accounts/{id}/statement` | Cash/bank statement |
+| POST | `/accounting/payment-account-transfers` | Transfer; no income/expense |
+| GET | `/accounting/reconciliation` | Synthetic engine check |
+
+No unrestricted journal create. Money arithmetic is BCMath (`docs/ACCOUNTING_PRECISION.md`).
+
+## Phase 4B ledgers & payments (Ready)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/accounting/trip-loads/{id}/recognize` | Explicit freight recognition only |
+| POST | `/accounting/trip-loads/{id}/attempt-automatic-recognition` | Always blocked (DR-A05/A06) |
+| GET | `/accounting/parties/{id}/ledger\|outstanding\|receivables` | Party AR |
+| POST | `/accounting/parties/{id}/opening-balance/post` | ADR-017 controlled |
+| GET/POST | `/accounting/party-receipts` (+ allocate/reverse) | Receipts + allocations |
+| GET | `/accounting/fuel-pumps/{id}/ledger\|outstanding\|payables` | Pump AP |
+| POST | `/accounting/fuel-pumps/{id}/opening-balance/post` | Opening payable |
+| GET/POST | `/accounting/pump-payments` (+ allocate/reverse) | Payments; never re-expense diesel |
+| POST | `/accounting/diesel-entries/{id}/post` | Credit/cash diesel → payable |
+| GET | `/accounting/reports/receivables\|payables\|*-ageing\|unallocated` | Owner/staff |
+
+Drivers are denied all ledger/financial report endpoints.
+
+## Phase 4C capital & acquisition (Ready)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET/POST | `/accounting/partner-capital-accounts` (+ ensure, statement) | Equity capital |
+| POST | `/accounting/capital-transactions` (+ reverse) | Owner manage |
+| GET/POST | `/accounting/partner-current-accounts` (+ ensure, statement) | ≠ capital |
+| POST | `/accounting/partner-current-transactions` (+ reverse) | GL 2400 |
+| GET/POST | `/accounting/vehicle-acquisitions` | Investment basis only |
+| POST | `.../attempt-capitalize` | Blocked until DR-A11 |
+
+Workbook investment basis ≠ automatic vehicle asset capitalization (ADR-025).
+
+## Phase 4D distribution engine (Ready — calculation only)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET/POST | `/accounting/distribution-schemes` | Vehicle or group target |
+| GET | `/accounting/distribution-schemes/{id}` | Versions + stages |
+| POST | `/accounting/distribution-schemes/{id}/versions` | New draft version |
+| PUT | `/accounting/distribution-scheme-versions/{id}/stages` | Replace draft stages |
+| GET | `.../validate` | Readiness + DR-A18 warnings |
+| POST | `.../activate` | No overlapping active versions |
+| GET/POST | `/accounting/distribution-runs` (+ `/calculate`) | BCMath snapshot |
+| POST | `.../lock-snapshot` | Immutable calc; no journals |
+| POST | `.../attempt-post` | Always `distribution_posting_policy_blocked` |
+
+Staff cannot manage schemes/runs. Drivers denied. See `docs/PARTNER_DISTRIBUTION.md`.
+
+## Phase 4E loans / FASTag / driver accounting (Ready — approved posting paths)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET/POST | `/accounting/vehicle-loans` | + disburse / payments / statement |
+| GET/POST | `/accounting/fastag-accounts` | + recharge / toll / statement |
+| GET/POST | `/accounting/drivers/{id}/salary-history` | Effective-dated |
+| POST | `/accounting/driver-salary-records` (+ payments) | Accrual ≠ payment |
+| POST | `/accounting/driver-compensation-entries/{id}/accrue\|payments` | B-DRV-03 |
+| POST | `/accounting/trip-advances/{id}/post` | Silak asset |
+| POST | `/accounting/trips/{id}/advance-settlements/post` | Utilize / return / reimburse |
+| POST | `/accounting/vehicle-fixed-expenses` | Operating only |
+| GET | `/accounting/reports/financial-readiness` | Distribution still blocked |
+| GET | `/accounting/drivers/{id}/financial-ledger` | Restricted |
+
+Unknown EMI breakdown → `loan_breakdown_pending`. See `docs/VEHICLE_LOAN_MANAGEMENT.md`, `docs/FASTAG_ACCOUNTING.md`, `docs/DRIVER_ADVANCE_SETTLEMENT.md`.
+
+## Phase 9 mobile reads (Ready — no new journals)
+
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/accounting/vehicle-fixed-expenses` | Default `draft`. Requires `expenses.post`. `posting` is `not_performed` |
+| GET | `/driver-compensation/rates` | Historical effective dates. Seed defaults are not written |
+| GET | `/fuel-tank-movements` | Unknown tank readings are null |
+| GET | `/mileage-reports/fleet` | Required `basis=actual` or `basis=estimated` |
+
+FASTag reversal is not a route. Refunds stay on `POST /accounting/fastag-accounts/{id}/refunds`.
+
+## Local demo accounts
+
+Only when `php artisan db:seed` runs in `local` / `testing`. Password from `DEMO_SEED_PASSWORD` / `config('transport.demo_seed_password')` (default `Password1!`).
+
+| Account | Login |
+|---------|-------|
+| Platform admin | `platform@transportpro.local` |
+| Company A owner/staff/driver | `shree_a.owner@…` / `.staff@` / `.driver@` |
+| Company B owner/staff/driver | `maruti_b.owner@…` / … |
+| Multi-company owner | `shared.owner@transportpro.local` |
+
+Never use these in production.

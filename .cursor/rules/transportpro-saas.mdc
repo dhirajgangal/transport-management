@@ -1,0 +1,11 @@
+# SaaS subscriptions (Phase 6)
+
+- Platform `saas_*` billing is separate from tenant accounting journals.
+- Never invent grace/proration/repeat-trial/live-gateway policy; keep config flags false until approved.
+- Existing companies: `subscription_enforcement=false` compatibility open until onboarded.
+- Entitlements: auth → membership → role → subscription → feature → quota.
+- Planned features must not be granted as operational entitlements.
+- Paid activation only via verified provider events — never client success alone.
+- Sync expiry rejects apply but preserves pending ops/attachments.
+- GPS backend (Phase 6.1): `gps.tracking` is available; mobile E2E remains prompt 02. Planned GPS extras (e.g. `eta.provider`) stay non-operational even in compatibility mode.
+- Compatibility mode must not bypass planned-feature, tenant, consent, or role checks.

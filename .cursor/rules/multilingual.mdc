@@ -1,0 +1,13 @@
+---
+description: "English, Hindi and Gujarati localization across API, web and mobile"
+globs: "backend/**, super-admin/**, mobile/**"
+alwaysApply: false
+---
+
+# Multilingual
+
+- Support en, hi, gu from day one. Feature-based translation resources and consistent keys; no hardcoded user-facing strings.
+- Translate labels, navigation, forms, validation, notifications, reports and invoices. Persist user locale; use Accept-Language and stable API error codes.
+- Use Inter and appropriate Noto Sans Gujarati/Devanagari fonts or system fallbacks; respect font licenses. Verify Gujarati/Hindi PDF shaping.
+- Localize date, number and INR formatting using company timezone. Do not translate user-entered names, identifiers or vehicle numbers automatically.
+- Test language switching, missing keys, long text, layout wrapping and accessibility in both themes. Do not copy garbled generated Gujarati from mockups.

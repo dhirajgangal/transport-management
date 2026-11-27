@@ -1,0 +1,17 @@
+---
+description: "Approved TransportPro visual references, theme, illustrations and loading states"
+globs: "super-admin/**, mobile/**"
+alwaysApply: false
+---
+
+# Ui Design System
+
+- Primary kits: TransportPro_Mobile_UI_V2_1 and TransportPro_Super_Admin_UI_V2_1 (see docs/DESIGN_SYSTEM_V2_1.md). Older UI_Kit / V2 folders are historical. Keep all kits read-only; copy needed runtime assets and retain licenses.
+- Build real interactive components; never embed full screenshot as a working screen. Correct mock text/figures/permissions. Extend incomplete dark references to every screen.
+- Central design tokens: primary #1264E8, accent #38BDF8, success #059669, light background #F1F7FD, light card #FFFFFF, dark background #101E34, dark card #172C46, error #DC2626.
+- Premium blue/cyan gradients, rounded cards, clear typography, consistent icons and spacing. Light/dark/system preference persists; accessible contrast and focus.
+- Attractive truck onboarding/login illustrations; use actual Lottie or animated layers for motion, not claims that static pictures animate. Use subtle 150–300ms interactions, reduced-motion support and meaningful haptics on mobile.
+- Separate page, login and API loaders; skeletons, empty/error/retry/success/confirmation states; prevent duplicate submissions. Keep daily operations fast.
+- Driver UI: large targets (44pt/48dp), few menus, clear Gujarati/Hindi/English labels and offline status. Test small screens and text expansion.
+- Compare implemented screenshots with approved references; document differences and obtain approval for major redesign.
+- The Phase 8A.2 Super Admin shell, tokens, plan editor, and preview card are frozen in `docs/UI_DESIGN_FREEZE.md`. Phase 8B reuses them. Do not restyle them globally for a new feature. New Playwright baselines require explicit human approval in `docs/ui-baseline-manifest.json`. Phase 8B screenshots are evidence only.

@@ -1,0 +1,20 @@
+{
+  "light": {
+    "primary": "#1264E8",
+    "background": "#F1F7FD",
+    "surface": "#FFFFFF",
+    "text": "#10233D",
+    "border": "#D5E4F3"
+  },
+  "dark": {
+    "primary": "#38BDF8",
+    "background": "#101E34",
+    "surface": "#172C46",
+    "text": "#F1F7FD",
+    "border": "#304963"
+  },
+  "success": "#059669",
+  "warning": "#D97706",
+  "error": "#DC2626",
+  "radius": 12
+}

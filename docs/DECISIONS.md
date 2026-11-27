@@ -1,0 +1,413 @@
+# Architecture Decision Record (Phase 0)
+
+## ADR-001 — Modular monolith with shared-DB tenancy
+
+- **Decision:** Single Laravel app; shared MySQL schema; `company_id` isolation.
+- **Why:** Fits fleet SaaS scale, simpler ops than DB-per-tenant for early commercial stage; strong app-layer isolation with tests.
+- **Status:** Accepted.
+
+## ADR-002 — Laravel 13 + PHP 8.4
+
+- **Decision:** Pin to Laravel `^13` (installed 13.43.0) on PHP 8.4.27.
+- **Why:** Current stable line; verified Composer compatibility with installed PHP.
+- **Status:** Accepted.
+
+## ADR-003 — Sanctum for web + mobile
+
+- **Decision:** Stateful cookie auth for Super Admin; personal access tokens for mobile devices.
+- **Why:** First-party SPA + native mobile without heavier OAuth for v1.
+- **Status:** Accepted (implementation Phase 1).
+
+## ADR-004 — Force InnoDB
+
+- **Decision:** `DB_ENGINE=InnoDB` + session `default_storage_engine=InnoDB` in `AppServiceProvider`.
+- **Why:** WAMP MySQL 8.4.7 was configured with `default_storage_engine=MYISAM`, which breaks utf8mb4 unique indexes and forbids proper FKs.
+- **Status:** Accepted.
+
+## ADR-005 — MySQL for automated tests
+
+- **Decision:** PHPUnit uses `transportpro_testing` on MySQL, not SQLite memory.
+- **Why:** Closer parity for decimal, InnoDB constraints, and tenant indexes.
+- **Status:** Accepted.
+
+## ADR-006 — Domain-oriented folder structure
+
+- **Decision:** `app/Domain/*` for tenancy/shared kernels; HTTP layer remains thin.
+- **Why:** Clear boundaries for accounting-critical logic and future module growth.
+- **Status:** Accepted.
+
+## ADR-007 — Platform vs tenant data separation
+
+- **Decision:** SaaS billing/plans/tickets are platform concerns; tenant freight ledgers are company-scoped. No default platform edit of tenant books.
+- **Why:** Security + mockup correction (admin boards overstate cross-tenant ops).
+- **Status:** Accepted.
+
+## ADR-008 — Do not invent accounting fixes
+
+- **Decision:** Record ₹10,750 profit discrepancy as blocker; no hardcoded reconciling entry.
+- **Why:** Prompt + accountant confirmation required.
+- **Status:** Accepted.
+
+## ADR-009 — Login identifier is email or mobile
+
+- **Decision:** Tenant and platform login accept a single `login` field resolved against `users.email` **or** `users.mobile`. Email may be null for mobile-only users.
+- **Why:** PDF specifies mobile+password; SaaS/admin flows need email; resolves blocker B-06 without forcing one channel.
+- **Status:** Accepted (Phase 1).
+
+## ADR-010 — Tenant context via verified membership select + optional header
+
+- **Decision:** `POST /memberships/select` stores active company on session and Sanctum token abilities (`company:{id}`). Optional `X-Company-Id` is allowed only after membership verification.
+- **Why:** Avoid blind trust of client-supplied company id while supporting mobile multi-company switching.
+- **Status:** Accepted (Phase 1).
+
+## ADR-011 — Platform MFA via built-in TOTP
+
+- **Decision:** RFC 6238 TOTP implemented in-app (`App\Domain\Shared\Support\Totp`); required before platform company APIs when enabled.
+- **Why:** Avoid extra dependencies for Phase 1 while meeting MFA requirement for platform admins.
+- **Status:** Accepted (Phase 1).
+
+## ADR-012 — Custom role/permission tables (not Spatie)
+
+- **Decision:** Use `permissions` + `role_permissions` with role enum on `company_memberships`. Do not add Spatie `roles` / `model_has_roles` / `model_has_permissions` / `role_has_permissions`.
+- **Why:** Tenant roles are fixed (`owner` / `office_staff` / `driver`); avoids duplicate permission systems and keeps membership as the authorization anchor.
+- **Status:** Accepted (Phase 1).
+
+## ADR-013 — Preferences on users; branches in Phase 1 foundation
+
+- **Decision:** Persist locale/theme on `users`. Add lightweight `company_branches` in Phase 1 (not deferred entirely to masters).
+- **Why:** Checklist requested preferences + branches for SaaS foundation; separate preferences table adds little value for two columns.
+- **Status:** Accepted (Phase 1).
+
+## ADR-014 — Suspend company revokes all member device tokens
+
+- **Decision:** Platform suspend deletes Sanctum tokens for every member of that company (including multi-company users).
+- **Why:** Fail closed — suspended tenants must not keep calling APIs with prior credentials; multi-company users re-login and select another company.
+- **Status:** Accepted (Phase 1).
+
+## ADR-015 — Subscription billing deferred to Phase 6
+
+- **Decision:** Phase 1 implements company lifecycle statuses only (`trial` / `active` / `suspended` / `expired`). Plans, invoices, and payment gateway remain Phase 6.
+- **Why:** Prompt 01 places SaaS billing in Phase 6; status gates access now without inventing pricing rules.
+- **Status:** Accepted (Phase 1).
+
+## ADR-016 — Phase 2 master table naming
+
+- **Decision:** Use `drivers`, `driver_vehicle_assignments`, and `vehicle_partners` (instead of earlier draft names `driver_profiles`, `vehicle_driver_assignments`, `vehicle_ownerships`).
+- **Why:** Align with Phase 2 execution prompt; clearer operational naming. `vehicle_partners.share_type` distinguishes `profit` vs `ownership` until BR-06/B-08 resolve semantics.
+- **Status:** Accepted (Phase 2).
+
+## ADR-017 — Opening balances on masters until Phase 4
+
+- **Decision:** Store party/pump opening balance fields on master rows in Phase 2. Do **not** create ledger entries or fake accounting transactions yet.
+- **Why:** Phase 2 prompt forbids duplicate ledgers; BUSINESS_RULES still require authorized ledger openings — Phase 4 will post typed `opening_balance` ledger entries from these masters.
+- **Status:** Accepted (Phase 2). **Superseded in part by Phase 4B:** controlled preview/post APIs create opening journals + receivable/payable docs; bulk historical cutover still pending.
+
+## ADR-018 — Manual current odometer updates require correction flag
+
+- **Decision:** `PATCH /vehicles` ignores `current_odometer` unless `odometer_correction=true` with a reason. Create sets current from opening odometer.
+- **Why:** Prevent silent overwrite of operational history; full correction workflow remains Phase 3+.
+- **Status:** Accepted (Phase 2).
+
+## ADR-019 — Trip lifecycle state machine and concurrent trip numbers
+
+- **Decision:** Trip statuses are `draft → assigned → in_progress → completed → verified`, with `cancelled` from non-verified states. Transitions enforced in `TripLifecycleService`. Trip numbers use `T{YYYYMM}{seq}` with row locks per company. Master snapshots stored on assign/update. Cancel requires reason and does **not** delete diesel/expenses.
+- **Why:** Matches operational workflow; concurrent-safe numbering; auditability of status changes.
+- **Status:** Accepted (Phase 3).
+
+## ADR-020 — Diesel amount snapshot without pump ledgers
+
+- **Decision:** Diesel `amount` is always server-calculated as `litres × rate_per_litre`. Rate defaults from `FuelPumpRateService` applicable rate; overrides require `rate_override_reason`. Phase 3 does **not** post pump payable ledgers (Phase 4).
+- **Why:** Prevent client-side amount tampering; keep accounting posting in the ledger phase.
+- **Status:** Accepted (Phase 3).
+
+## ADR-021 — Idempotency keys for operational creates
+
+- **Decision:** Optional `Idempotency-Key` header on create POSTs is scoped to `(company_id, user_id, key)`. Same key + same payload replays stored response; same key + different payload returns `409 idempotency_conflict`. Keys expire after 7 days.
+- **Why:** Safe mobile/offline retries without duplicate trips/diesel/expenses.
+- **Status:** Accepted (Phase 3).
+
+## ADR-022 — Parent trip with child loads (Phase 3.1A design)
+
+- **Decision:** Evolve from single-freight trips to **parent `trips` + child `trip_loads`** (and ordered stops). Backfill one legacy load per existing trip. `trips.freight_amount` remains API-compatible as server-maintained sum of loads. Revenue posts from loads only — never trip freight and load freight together. Shared diesel/expenses stay trip-scoped once.
+- **Why:** Workbooks show multi-load rounds (e.g. 9510 JULY `M3=(E3+E4-F3-G3-H3-H4)`) while preserving Phase 3 data and clients.
+- **Status:** Accepted (design); implement in Phase 3.1B.
+
+## ADR-023 — Configuration-driven distribution engine
+
+- **Decision:** One generic staged distribution engine (remuneration / residual % / equal split / etc.) with effective dating, draft/active schemes, run snapshots, signed amounts, deterministic rounding, immutable finalized runs + authorized reversals. No hardcoded partner names, vehicle numbers, or percentages in calculation code.
+- **Why:** Verified schemes differ by vehicle and month (direct 50/15/15/20 vs 12% then residual; equal `/2` or `/4`).
+- **Status:** **Implemented Phase 4D** (calculation + snapshots). Journal posting remains blocked pending DR-A01/A09/A16/A17/A18.
+
+## ADR-024 — Double-entry journal foundation
+
+- **Decision:** Phase 4 accounting uses tenant chart of accounts + balanced journal entries as the single financial source of truth. Subledgers and reports project from journals/documents. Upgrade `Money` to non-float arithmetic before 4A acceptance.
+- **Why:** Prevent divergent party/pump/cash totals and support reversals, period lock, and audit.
+- **Status:** **Implemented Phase 4A** — see `JOURNAL_POSTING_ENGINE.md`, `CHART_OF_ACCOUNTS.md`.
+
+## ADR-035 — BCMath money arithmetic (T-04)
+
+- **Decision:** `Money` authoritative math uses BCMath string arithmetic at scale 2. API amounts remain strings. Float casts are read-path serialization only.
+- **Why:** Prevent binary float drift in journals and freight/fuel calculations.
+- **Status:** Accepted (Phase 4A).
+
+## ADR-036 — Source-level financial posting idempotency
+
+- **Decision:** Unique `(company_id, source_type, source_id, purpose)` in `financial_source_postings` with payload hash. HTTP Idempotency-Key (ADR-021) remains for transport retries but cannot alone prevent duplicate financial posts.
+- **Why:** Same business event must not post twice under different HTTP keys.
+- **Status:** Accepted (Phase 4A).
+
+## ADR-025 — Workbook investment basis ≠ automatic capitalization
+
+- **Decision:** Capture workbook capital/investment figures (e.g. 4680 basis 1,547,000) as capital/acquisition inputs, but do **not** auto-post asset capitalization without accountant-approved mapping.
+- **Why:** Workbooks mix purchase price, diesel, and other costs into “મૂળ કિંમત” without statutory classification.
+- **Status:** Accepted (Phase 3.1A).
+
+## ADR-026 — Explicit identity reconciliation on import
+
+- **Decision:** Vehicle/partner identity mismatches (notably master `GJ 14 Z 4680` vs workbook `GJ-14-AT-4680`) require explicit mapping records. No silent merge by normalized similarity alone.
+- **Why:** Wrong merge corrupts capital, shares, and history across assets.
+- **Status:** Accepted (Phase 3.1A); tooling in 3.1B/4G.
+
+## ADR-027 — Revised phase split after workbook review
+
+- **Decision:** Insert Phase 3.1A (docs) + 3.1B (ops extensions) before accounting; split former Phase 4 into 4A–4G (foundation → ledgers → capital → distribution → loans/FASTag/payroll → close/reports → Excel import).
+- **Why:** Workbook scope exceeds original single Phase 4; reduces risk of inventing rules mid-implementation.
+- **Status:** Accepted (Phase 3.1A).
+
+## ADR-028 — Multi-load is not an overlapping-trip decision
+
+- **Decision:** Multiple loads are children of one parent trip. B-09 (overlapping parent trips for same vehicle/driver) remains a separate product policy and is not resolved by multi-load support.
+- **Why:** Avoid conflating operational modeling with concurrency policy.
+- **Status:** Accepted (Phase 3.1A).
+
+## ADR-029 — Block overlapping active round trips (B-09 / DR-A19)
+
+- **Decision:** A vehicle may have only one **active operational** round trip at a time. Active = status `in_progress` only. Multiple `draft` / `assigned` trips allowed. Multiple loads and stops within one trip allowed. Starting a second trip while another is `in_progress` is hard-blocked on all API entry points with transactional locking (vehicle row + conflicting trip locks). No owner override unless separately approved. `completed`, `verified`, and `cancelled` do not block. Do not silently cancel or modify conflicting trips; provide a reconciliation report for existing violations. Localized conflict code `trip_overlap_conflict`.
+- **Why:** Owner-approved operational policy; prevents concurrent round-trip accounting corruption.
+- **Status:** Accepted (Phase 3.1B).
+
+## ADR-030 — Distinct vehicle identity for Z vs AT 4680 (B-10 / DR-A15)
+
+- **Decision:** `GJ-14-Z-4680` and `GJ-14-AT-4680` are **different vehicles**. Maintain independent records for trips, fuel, expenses, capital, partnerships, and financial reports. Never merge by registration number suffix. Preserve exact registration identity on Excel import; do not auto-associate histories.
+- **Why:** Owner confirmation; wrong merge would corrupt capital and history.
+- **Status:** Accepted (Phase 3.1B); import tooling continues to use explicit `entity_identity_maps` for other variants.
+
+## ADR-031 — સિલક is driver advance (B-11 / DR-A07)
+
+- **Decision:** Gujarati “સિલક” is money advanced to the driver for operational trip expenses — **not** an automatic operating expense. Operational records must separately track advance issued, additional advance, actual expenses, utilization, unused return, reimbursement payable, outstanding unsettled, and settlement history. Only approved actual expenses reduce accounting profit. Do not deduct both advance and actual expenses. Journal posting deferred to Phase 4. Historical workbook Silak deductions are not confirmed expenses — preserve workbook result, imported advance, verified expense, reconciled result, and unresolved difference; flag missing settlement evidence; never invent expenses to match workbook totals.
+- **Why:** Owner-approved classification; prevents double-counting advances as expenses.
+- **Status:** Classification accepted (Phase 3.1B). Settlement journals + historical evidence remain open (DR-A07-H).
+
+## ADR-033 — Narrow driver freight write with continued commercial read restrictions
+
+- **Decision:** Drivers may optionally **submit** `freight_amount` and `estimated_weight` on loads for trips assigned to them. API may echo those fields on own-load responses. Drivers still must not receive trip-level freight aggregates, profit/contribution previews, party/pump balances, partner capital, or distribution data. Missing freight (`freight_amount_is_set=false`) is distinct from explicit `0.00`.
+- **Why:** Client “Driver Login Details” requests optional freight entry; existing BR/FieldVisibility forbid broad commercial exposure.
+- **Status:** Accepted (Phase 3.1B).
+
+## ADR-034 — Parent round trip with multiple freight movements (confirmed client rule)
+
+- **Decision:** A client journey such as Amreli → Ankleshwar → Ahmedabad → Deesa → Amreli is **one parent `trips` row** with **N ordered `trip_loads`** (freight movements), not N parent trips. Any valid load count is allowed (not hardcoded to four). Completing one freight movement does **not** complete the parent; only the authorized round-trip complete action does. Shared diesel, driver expenses, advances, and compensation stay at parent trip scope and are counted **once**. Optional `trip_expenses.trip_load_id` is operational traceability only. Empty travel segments (`is_empty_travel`) earn no freight. Missing load freight marks profitability incomplete while exposing `known_freight_subtotal`. Excel/report contract is grouped: one row per freight movement; shared expenses once; monthly aggregation uses parent totals. Final Excel binary export remains the reporting phase.
+- **Why:** Explicit client clarification of round-trip vs independent trips; preserves ADR-022/028/029 and B-09.
+- **Status:** Accepted (Phase 3.1B delta).
+
+## ADR-032 — Separate ownership / capital / profit / remuneration configs (B-08 / DR-A03)
+
+- **Decision:** Vehicle ownership %, partner capital investment, partner profit-sharing %, and partner remuneration % are **independent** configurations. Do not derive profit-sharing from capital or ownership from profit-sharing. Support effective-dated history; individual / business / joint partner accounts; vehicle and vehicle-group distribution subjects. Validate ownership configurations independently (active ownership must total 100%). Validate direct profit distributions to 100%. Validate sequential distribution stages against their calculation bases; final lines must reconcile to the full approved distributable amount. Example percentages in docs are illustrative only — never hardcode.
+- **Why:** Workbooks and owner practice use different ownership vs profit splits (e.g. ownership 50/25/25 with profit 40/30/30 and remuneration 12% before residual).
+- **Status:** Accepted for B-08 ownership-vs-profit and DR-A03. Unrelated B-08 items (loss settlement, rented vehicles) remain open.
+
+## ADR-037 — Driver compensation rates, no day cap, travel fare & greasing labels
+
+- **Decision:**
+  - Seed defaults (configurable, never hardcoded in calc): salaried daily allowance **₹900**; daily-rate wages **₹1400** (₹2400 was incorrect).
+  - **No maximum seven-day compensation limit.** `Total = approved eligible days × applicable daily rate` (BCMath). Trips longer than 7 days are valid. Day-counting inclusivity resolved in **ADR-040**.
+  - `ticket_fare` (alias `driver_travel_fare`) = Driver Home-to-Truck Travel Fare (GU: ટિકિટ ભાડું) — actual fare home→truck; not toll; not freight.
+  - Greasing GU label corrected to **ગ્રીસ ફોડાય**; EN Greasing expense; actual amount; repeats allowed; once on parent trip (ADR-034).
+  - Keep monthly salary, daily allowance, daily wages, actual expenses, advances, settlements, reimbursements separate. Journals implemented in Phase **4E**.
+- **Why:** Explicit client answers to B-DRV-01 / B-DRV-02 and rate/label corrections (Nov 2026).
+- **Status:** Accepted. Posting implemented Phase 4E; day-counting inclusivity still open.
+
+## ADR-038 — Phase 4E loan / FASTag / driver posting boundaries
+
+- **Decision:**
+  - EMI without principal/interest evidence is stored but **not journalled** (`loan_breakdown_pending` / DR-A08).
+  - FASTag recharge is prepaid asset (1300); toll is expense (5030); never conflate.
+  - Daily compensation accrues once to 2110 (B-DRV-03); payments settle payable only.
+  - Driver advances (1200) never reduce P&L; utilization recognizes expense once; already-posted expenses reclass without second expense debit.
+  - Financial readiness never enables distribution journal posting.
+- **Why:** Workbook EMI/FASTag/salary patterns + approved Phase 4E scope without inventing missing classifications.
+- **Status:** Accepted (Phase 4E).
+
+## ADR-039 — Phase 4F reporting, closing, and export boundaries
+
+- **Decision:**
+  - Authoritative financial reports derive from posted journals (BCMath); operational contribution remains a separate measure (ADR-034).
+  - Company totals count each vehicle once plus unallocated lines; group reports do not double-count in consolidation.
+  - Monthly closing workflow supports prepare/validate/calculate/review; **final close returns `closing_policy_blocked`** until DR-A16 (and related) are approved.
+  - Vehicle/group review must not alone lock the company accounting period.
+  - XLSX/PDF exports use private storage, re-check tenant auth on download, sanitize formula injection, and never grant drivers `reports.export`.
+  - Distribution posting, capitalization, and unknown EMI safeguards remain unchanged.
+- **Why:** Phase 4F scope requires reporting and closing architecture without inventing unresolved close/distribution policies.
+- **Status:** Accepted (Phase 4F).
+
+## ADR-040 — Inclusive trip days, salaried allowance additive, Excel import staging
+
+- **Decision:**
+  - Trip compensation days are **inclusive calendar days** in the company timezone: departure and return both count; same-day = 1; Mon→Wed = 3. No seven-day maximum. Invalid ranges (return before departure) are rejected. Cross-month **accounting allocation** of those days remains a separate open policy (DR-A05/A06).
+  - Salaried drivers receive daily allowance (default ₹900/day) **in addition to** monthly salary. Example: salary 15,000 + 10×900 = 24,000 total compensation concept. Recognize monthly salary once per salary period; do not double-count allowance via trip expense / advance settlement.
+  - Daily-rate default remains ₹1400/day with inclusive days and historical/custom rates preserved.
+  - Phase 4G Excel import is **staging + dry-run only**: private upload, parse sheets/rows/cells, explicit identity mappings, validation issues, preview posting plan. `attempt-apply` returns `import_financial_posting_blocked`. Never create journals from unvalidated Excel rows. Never commit customer workbooks.
+- **Why:** Explicit client clarifications for day counting and salaried additive YES; Phase 4G import safety.
+- **Status:** Accepted (Phase 4G). Supersedes ADR-037 open note on day-counting inclusivity.
+
+## ADR-041 — Cash Credit, online toll, expense entry/post split, operational import
+
+- **Decision:**
+  - Cash Credit facilities are distinct from term loans/EMI. Record credit limit and verified opening utilized without inventing rates. Drawdown = Dr cash/bank / Cr 2510 (not revenue). Principal repayment = Dr 2510 / Cr cash (not expense). Actual approved interest posts once to 5310. Do not auto-classify historical EMI as CC interest. Shared multi-vehicle allocation remains open.
+  - Online toll (`direct_online` / `liability_settlement`) is separate from FASTag wallet recharge/deduction; exact UPI/bank mechanism is not invented. Duplicate vehicle+date+amount(+ref) blocked.
+  - Vehicle daily expenses: authorized staff may `expenses.enter` (draft); owner/`expenses.post` approves journals. Multiple same-date rows allowed; `payment_date` stored. Annual insurance/tax recognition policy remains pending.
+  - Import may `commit-operational` after approve (identity outcomes only). Financial apply remains `import_financial_posting_blocked`. Opening balance posting from Excel remains blocked.
+  - PDF exports use OFL Noto Sans Gujarati/Devanagari; if mPDF rejects Noto GPOS Lookup Type 5, embed fonts without full OTL and document the shaping limit.
+- **Why:** Phase 4G.1 truncated-prompt carry-over; preserve financial safeguards.
+- **Status:** Accepted (Phase 4G.1).
+
+## ADR-042 — Offline sync protocol 1.0 (server authoritative)
+
+- **Decision:**
+  - Versioned sync protocol with registered devices, bootstrap, incremental pull (`sync_change_log.id` cursors), batched push (max 50), client operation UUIDs + payload hashes, entity maps/versions, tombstones/`visibility_revoke`, conflicts table, retry-safe attachment uploads.
+  - Offline writes are an **explicit allowlist** of operational actions only. No generic model API. No journals, settlements, capital adjustments, monthly closing, or distribution posting through sync. Domain services remain the write path; financial posting rules are never bypassed.
+  - Idempotency: same UUID+payload replays; same UUID+different payload → explicit conflict. Dependent ops stay `blocked_dependency` until parent is `applied`, then retry same UUID.
+  - No silent last-write-wins for financial/critical ops. Drivers never receive freight/profit/balances via sync feeds.
+  - Invalid/expired cursors require rebootstrap while **preserving** client pending operations. Subscription billing hooks are placeholders only (Phase 6).
+- **Why:** Offline-first mobile needs durable, tenant-safe sync without inventing accounting policy or shipping RN/SQLite in this phase.
+- **Status:** Accepted (Phase 5).
+
+## ADR-043 — SaaS subscriptions with compatibility mode and blocked commercial policies
+
+- **Decision:**
+  - Introduce platform SaaS tables (`saas_*`) separate from tenant journals. Plans are versioned; subscriptions freeze price/limit/feature snapshots.
+  - Existing companies stay `subscription_enforcement=false` (compatibility open) until trial/checkout/platform onboarding — no silent lockout, no automatic unlimited grants.
+  - Entitlements enforce auth → membership → role → subscription → feature → quota. Planned features cannot be operational entitlements. Quotas use per-resource `lockForUpdate` rows.
+  - Paid activation only via verified provider events (test HMAC adapter). Live gateway, grace period, proration, repeat trials, and automatic renewal charges remain explicitly disabled until approved.
+  - Sync rejects unentitled pushes with machine-readable codes while preserving pending ops/attachments.
+- **Why:** Ship SaaS control plane without inventing commercial pricing/grace/gateway policy.
+- **Status:** Accepted (Phase 6). Supersedes ADR-015 “deferred” note for implementation status.
+
+## ADR-044 — GPS tracking with consent-first sessions and provider-independent ingest
+
+- **Decision:**
+  - Backend GPS uses additive tables (`gps_tracking_consents`, `gps_tracking_sessions`, `gps_location_points`, `gps_vehicle_latest_locations`, `gps_tracking_events`) and reuses sync devices, trips, and driver assignments.
+  - Tracking requires verified membership, registered device, assignment, approved work context, informed consent (policy version), and `gps.tracking` entitlement. No remote consent override by owners/partners/Super Admin.
+  - Location ingest is batched with client UUIDs + payload hashes; late points never overwrite newer latest locations; per-point ACKs support offline retry.
+  - `gps.tracking` catalog availability is **available** after backend verification; mobile E2E remains prompt 02. Planned features (e.g. `eta.provider`) stay non-operational even in compatibility mode.
+  - Private broadcast contracts exist; live WebSocket delivery is not claimed unless configured. Polling latest-location is the safe fallback.
+  - Retention purge is disabled until days + enable flag are approved; no indefinite retention as an approved production default.
+- **Why:** Deliver live-tracking backend/privacy controls without inventing map providers, ETA, retention policy, or shipping RN GPS collection.
+- **Status:** Accepted (Phase 6.1).
+
+## ADR-045 — Manual-first multi-bank FASTag with optional provider connections
+
+- **Decision:**
+  - Keep a single FASTag financial ledger (`fastag_accounts` / `fastag_transactions`). Add optional `fastag_providers`, `fastag_connections`, effective-dated `fastag_vehicle_mappings`, `fastag_sync_runs`, and reconciliation link stubs.
+  - Manual account creation and posting never require a bank connection or credentials. Unknown openings use `opening_balance_known=false` (not fabricated verified zero).
+  - Aggregates (`trip_aggregate` / `daily_aggregate`) record expense with explicit `funding_source`; wallet is deducted only when `funding_source=wallet`.
+  - Provider adapters are interface-based; only synthetic `TestFastagProvider` is enabled. Live banks remain planned/`fastag_live_api_disabled`. Retrieve never auto-journals in 6.2A.
+  - Feature `fastag.multi_provider` available; `fastag.auto_sync` / trip matching / balance alerts / GPS reconciliation stay planned. Unavailable auto-sync must not block manual FASTag.
+- **Why:** Support real multi-bank fleets and offline-capable manual books without inventing live bank integrations or double-posting future imports.
+- **Status:** Accepted (Phase 6.2A).
+
+## ADR-046 — FASTag statement staging, synthetic sync, and reconciliation without double expense
+
+- **Decision:**
+  - Statement import (XLSX/CSV) and test-provider sync **stage** into `fastag_staged_transactions`; journals are never created from upload/sync alone.
+  - Reconciliation links + allocations match staged rows to individual/aggregate/online tolls. Equal amount alone is insufficient. Aggregate many-to-one (e.g. ₹1360 ↔ 350+420+280+310) links evidence without posting another expense.
+  - Differences require review; original posted journals are not silently rewritten. Explicit `create_journal=true` may post once for previously unrecognized individual tolls under period locks.
+  - `fastag.statement_import`, synthetic `fastag.auto_sync`, and suggestion-only `fastag.trip_matching` are available; `fastag.balance_alerts` and `fastag.gps_reconciliation` remain planned. Live bank adapters stay disabled pending B-FASTAG-01.
+  - Manual FASTag remains fully independent of import/sync availability.
+- **Why:** Close the double-counting risk before any live bank feed while shipping operable import/recon tooling on synthetic data.
+- **Status:** Accepted (Phase 6.2B). Superseded in part by ADR-047 for `fastag.auto_sync` naming/availability.
+
+## ADR-047 — Parent-trip fuel mileage methods and FASTag sync entitlement clarity
+
+- **Decision:**
+  - Calculate KM/L once per parent round trip using odometer distance. Support `tank_balance`, `full_tank_to_full_tank`, and `purchased_fuel_estimate` without imposing an unapproved default method (client preference pending).
+  - Unknown tank readings remain unknown; estimated results are labeled and excluded from verified warnings; GPS distance stays observational.
+  - Mileage snapshots never create expense journals; purchased diesel accounting unchanged; consumed-fuel cost/KM withheld until valuation policy exists.
+  - Weighted reports use Σdistance/Σfuel. Cross-month allocation remains pending.
+  - Correct FASTag entitlements: `fastag.auto_sync` / `fastag.live_sync` = **planned** (live banks). Runtime test sync uses `fastag.sync.synthetic` (**available**, non-production). Manual FASTag + statement import remain independently available.
+- **Why:** Deliver client trip mileage without inventing fuel costing or advertising synthetic FASTag sync as a live bank product.
+- **Status:** Accepted (Phase 6.3).
+
+## ADR-048 — OpenAPI 0.19.0 is the frontend contract; catalog-planned features cannot be sold
+
+- **Decision:**
+  - Every supported `GET|POST|PUT|PATCH|DELETE` under `/api/v1` is an OpenAPI operation with a unique `operationId`. HEAD and OPTIONS are not operations. Non-API framework routes (CSRF cookie, `/up`, `/`, broadcasting auth, `/storage`) stay outside the mobile/Super Admin contract.
+  - Decimal money and quantities in newly documented bodies are strings (`DecimalString`), not JSON numbers. Null stays null.
+  - A feature whose catalog definition is `planned` cannot be upserted to `available`/`implemented` and cannot be placed on a plan version, even if its database row is edited. `fastag.sync.synthetic` remains catalog-available; live bank adapters stay unregistered.
+- **Why:** Frontend generation was blocked on 136 undocumented routes, and plan assignment previously trusted a mutable row that `seedDefaults()` only happened to reset.
+- **Status:** Accepted (Phase 7-PRE). No new business endpoints. Live banks and the live payment gateway stay disabled.
+
+## ADR-049 — Super Admin is a Vite SPA on the Sanctum cookie
+
+- **Decision:**
+  - `super-admin/` is the only Super Admin application. It is React 19, TypeScript 5.9 strict, Vite 8, Tailwind 4.
+  - Types come from `packages/api-contract/schema.ts`, generated by `openapi-typescript` 7.13.0. Decimal strings stay strings.
+  - Authentication is the Sanctum session cookie and CSRF cookie. The SPA does not store bearer tokens.
+  - Phase 7 screens are login, MFA, shell, dashboard, companies, and profile. Missing platform APIs render a blocked panel. Plan, subscription, and audit workflows wait for Phase 8.
+- **Why:** The backend contract was ready and the Super Admin directory was still a placeholder.
+- **Status:** Accepted (Phase 7). Live banks, the live payment gateway, and React Native stay out of this phase.
+
+## ADR-050 — Phase 8A uses the existing plan and catalog APIs
+
+- **Decision:**
+  - Plan list, create, edit, archive, activate, and new versions use the existing `/platform/saas/plans` routes. There is no new business endpoint.
+  - `GET /platform/saas/plans` returns `current_version` and `versions`. Prices stay decimal strings. A null resource limit means unlimited, not zero.
+  - The new-version form starts from the current version so a price edit does not drop entitlements. Saving a version still creates a new immutable row. Existing subscriptions keep their contracted version.
+  - Planned catalog features and `fastag.sync.synthetic` are not customer-plan checkboxes. The server still rejects planned codes.
+  - Company subscription, billing, and audit screens wait for Phase 8B.
+- **Why:** The SaaS plan service already freezes versions. The Super Admin needed those fields in the contract and on screen without inventing proration or a live gateway.
+- **Status:** Accepted (Phase 8A). Live banks, the live payment gateway, and React Native stay out.
+
+## ADR-051 — Phase 8B uses the existing subscription, billing, and audit APIs
+
+- **Decision:**
+  - The Super Admin subscription directory is the paginated company list. Each row loads `GET /platform/saas/companies/{company}/subscription`. There is no platform subscription index, so platform totals stay unavailable.
+  - Trial extension, suspend, reactivate, enforcement, and applying a stored plan-change request use the existing platform routes. Renewal stays unavailable because no platform renewal route exists.
+  - Billing is the per-company invoice and payment history. Amounts stay decimal strings. Provider `test` is synthetic. Provider payloads are not shown.
+  - The audit screen is `GET /platform/audit-events`. It is read-only. The UI redacts secret-like metadata and does not show IP addresses.
+  - OpenAPI 0.19.3 documents those existing responses. It adds no business route and no migration.
+- **Why:** The SaaS services already own the state changes. The Super Admin needed those screens without inventing proration, a live gateway, or a platform-wide total.
+- **Status:** Accepted (Phase 8B). Superseded for the directory and audit detail by ADR-052. Live banks, the live payment gateway, and React Native stay out.
+
+## ADR-052 — Phase 8C platform reads use stored subscription snapshots
+
+- **Decision:**
+  - The current subscription is the newest `saas_subscriptions` row for a company. Lifecycle counts are mutually exclusive on that row, plus `none` for a company with no row.
+  - Contracted monthly recurring revenue includes only a current `active` row with a non-null `price_snapshot` and a known interval. Monthly uses the snapshot. Yearly uses `Money::divide(snapshot, 12)`. Currencies stay separate. There is no exchange rate.
+  - Trials, expired, suspended, cancelled, past-due, and pending-payment rows are excluded from contracted MRR. An active row with a null price or interval is excluded and counted as incomplete. An empty set is an empty currency list, not a fabricated zero.
+  - Verified collected revenue is payment status `verified` whose provider is not `test`. Synthetic test-provider amounts are a separate total. Outstanding invoices are unpaid `issued` totals. Pending invoices add unpaid `draft` totals. No partial allocation is invented.
+  - Upcoming rows are period or trial end dates inside 30 days. `automatic_renewals.available` is false.
+  - Growth counts current subscriptions whose `started_at` falls in the requested Asia/Kolkata range. If every point is zero, the client does not draw a chart.
+  - Platform SaaS reads ignore the tenant global scope and filter by company id. Audit API metadata is redacted. Stored rows stay intact. Payment payloads are not returned.
+  - Profile locale and theme remain the supported platform preferences. Billing settings and provider secrets are not collected. `live_gateway_enabled` is reported and stays false.
+- **Why:** The dashboard and directory were summing or fetching one page. Platform totals have to come from the stored snapshots, and secrets have to be removed on the server.
+- **Status:** Accepted (Phase 8C). Live banks, live charges, proration, grace, repeat trials, downgrades, and React Native stay out.
+
+## ADR-053 — Phase 9 adds mobile read contracts and withholds FASTag reversal
+
+- **Decision:**
+  - `GET /accounting/vehicle-fixed-expenses` lists stored rows. The default status is `draft`, which is the status `VehicleFixedExpenseService::enter` writes. The read requires `expenses.post`. `expenses.enter` can create a draft and cannot list the approval queue. The response `posting` is `not_performed`.
+  - `GET /driver-compensation/rates` returns stored current and historical rates with effective dates. `suggested_seed_defaults` reports INR 900.00 salaried daily allowance and INR 1400.00 daily-rate wages. The read does not write or overwrite company rates. A driver receives only that driver's rows plus company defaults.
+  - `GET /fuel-tank-movements` lists transfers, drains, and other movements. Opening and closing litres are copied from the trip fuel reading only when that reading is known. Unknown readings are null.
+  - `GET /mileage-reports/fleet` requires `basis=actual` or `basis=estimated`. The two bases are never combined. No measurement method is selected when the query omits `basis`. Weighted distance is divided by eligible fuel. Vehicles without an eligible snapshot are counted. `cross_month_allocation_policy` stays `pending`.
+  - No FASTag reversal route is added. Refunds already exist. Reversing a toll that is linked to a trip expense would invent a void-expense policy while B-02 is open. Original journals stay unchanged.
+  - Mobile bearer tokens stay separate from the Super Admin session cookie. There is no refresh-token protocol. Future React Native storage must use platform secure storage. Ordinary AsyncStorage and unencrypted SQLite are not acceptable for tokens.
+  - Eleven signed-in Super Admin screenshot candidates remain unapproved. The three matching baselines stay in place. `updateSnapshots` stays `none`.
+- **Why:** The mobile kit needed those reads, and the existing services already defined the behavior. The missing reversal does not.
+- **Status:** Accepted (Phase 9). React Native, Expo scaffolding, live bank sync, and the live payment gateway stay out.
+
+## ADR-054 — Offline queue stays closed until SQLCipher is verified
+
+- **Decision:** The mobile client implements sync protocol 1.0 in memory and refuses to insert pending operations, entity cache, or attachment rows when `PRAGMA cipher_version` is empty. Expo Go uses ordinary `expo-sqlite` and therefore stays online-only. A failed encryption probe does not create a second plaintext database and does not delete existing quarantined rows. Financial posting stays on the online accounting routes. GPS collection stays out.
+- **Why:** The handoff requires SQLCipher before operational data is stored, and Expo Go cannot prove that cipher.
+- **Status:** Accepted (Mobile Phase 5). Production sync is not claimed.

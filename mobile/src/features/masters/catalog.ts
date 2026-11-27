@@ -1,0 +1,416 @@
+import type { KitIconName } from '@/components/KitIcon';
+
+import { asRecord } from '@/features/masters/contract';
+
+export type FieldWhen = 'always' | 'create' | 'edit';
+
+export type FieldDef = {
+  key: string;
+  labelKey: string;
+  required?: boolean;
+  when?: FieldWhen;
+  restricted?: boolean;
+  decimal?: boolean;
+  options?: { value: string; labelKey: string }[];
+  optionsFrom?: 'vehicle_types' | 'drivers' | 'locations' | 'partners';
+};
+
+export type MasterDefinition = {
+  kind: string;
+  icon: KitIconName;
+  titleKey: string;
+  subtitleKey: string;
+  addKey: string;
+  formTitleKey: string;
+  collection: string;
+  itemKey: string;
+  listPath: string;
+  resourcePath: string;
+  hasShow: boolean;
+  hasRestore: boolean;
+  statusField: string;
+  filterParam?: string;
+  filters: { value: string; labelKey: string }[];
+  fields: FieldDef[];
+  title: (row: Record<string, unknown>) => string;
+  subtitle: (row: Record<string, unknown>) => string;
+};
+
+const statusFilters = [
+  { value: '', labelKey: 'masters.all' },
+  { value: 'active', labelKey: 'masters.active' },
+  { value: 'inactive', labelKey: 'masters.inactive' },
+];
+
+const statusOptions = [
+  { value: 'active', labelKey: 'masters.active' },
+  { value: 'inactive', labelKey: 'masters.inactive' },
+];
+
+function text(row: Record<string, unknown>, key: string): string {
+  const value = row[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function nested(row: Record<string, unknown>, key: string, field: string): string {
+  const value = asRecord(row[key]);
+  const inner = value?.[field];
+  return typeof inner === 'string' ? inner : '';
+}
+
+export const vehicleMaster: MasterDefinition = {
+  kind: 'vehicles',
+  icon: 'vehicles',
+  titleKey: 'masters.vehiclesTitle',
+  subtitleKey: 'masters.vehiclesSubtitle',
+  addKey: 'masters.newVehicle',
+  formTitleKey: 'masters.addVehicle',
+  collection: 'vehicles',
+  itemKey: 'vehicle',
+  listPath: '/vehicles',
+  resourcePath: '/vehicles',
+  hasShow: true,
+  hasRestore: true,
+  statusField: 'status',
+  filterParam: 'status',
+  filters: statusFilters,
+  title: (row) => text(row, 'registration_number'),
+  subtitle: (row) => [nested(row, 'vehicle_type', 'name'), nested(row, 'assigned_driver', 'name')].filter(Boolean).join(' • '),
+  fields: [
+    { key: 'registration_number', labelKey: 'masters.registration', required: true },
+    { key: 'ownership_type', labelKey: 'masters.ownership', required: true, options: [
+      { value: 'owned', labelKey: 'masters.owned' },
+      { value: 'rented', labelKey: 'masters.rented' },
+    ] },
+    { key: 'vehicle_type_id', labelKey: 'masters.vehicleType', optionsFrom: 'vehicle_types' },
+    { key: 'model', labelKey: 'masters.model' },
+    { key: 'opening_odometer', labelKey: 'masters.odometerField', decimal: true, when: 'create' },
+    { key: 'assign_driver_id', labelKey: 'masters.assign', optionsFrom: 'drivers', when: 'create' },
+    { key: 'brand', labelKey: 'masters.brand', when: 'edit' },
+    { key: 'manufacturing_year', labelKey: 'masters.year', when: 'edit' },
+    { key: 'loading_capacity', labelKey: 'masters.capacity', decimal: true, when: 'edit' },
+    { key: 'capacity_unit', labelKey: 'masters.unit', when: 'edit' },
+    { key: 'fuel_type', labelKey: 'masters.fuelType', when: 'edit' },
+    { key: 'insurance_expires_on', labelKey: 'masters.insurance', when: 'edit' },
+    { key: 'fitness_expires_on', labelKey: 'masters.fitness', when: 'edit' },
+    { key: 'permit_expires_on', labelKey: 'masters.permit', when: 'edit' },
+    { key: 'puc_expires_on', labelKey: 'masters.puc', when: 'edit' },
+    { key: 'notes', labelKey: 'masters.notes', when: 'edit' },
+    { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+  ],
+};
+
+export const driverMaster: MasterDefinition = {
+  kind: 'drivers',
+  icon: 'driver',
+  titleKey: 'masters.driversTitle',
+  subtitleKey: 'masters.driversSubtitle',
+  addKey: 'masters.newDriver',
+  formTitleKey: 'masters.newDriver',
+  collection: 'drivers',
+  itemKey: 'driver',
+  listPath: '/drivers',
+  resourcePath: '/drivers',
+  hasShow: true,
+  hasRestore: false,
+  statusField: 'employment_status',
+  filterParam: 'employment_status',
+  filters: [
+    { value: '', labelKey: 'masters.all' },
+    { value: 'active', labelKey: 'masters.active' },
+    { value: 'on_leave', labelKey: 'masters.onLeave' },
+  ],
+  title: (row) => text(row, 'name'),
+  subtitle: (row) => [text(row, 'mobile'), nested(row, 'assigned_vehicle', 'registration_number')].filter(Boolean).join(' • '),
+  fields: [
+    { key: 'name', labelKey: 'masters.name', required: true },
+    { key: 'mobile', labelKey: 'masters.mobile', required: true },
+    { key: 'compensation_type', labelKey: 'masters.compensation', options: [
+      { value: 'salaried_driver', labelKey: 'masters.salaried' },
+      { value: 'daily_rate_driver', labelKey: 'masters.dailyRate' },
+    ] },
+    { key: 'salary_type', labelKey: 'masters.salaryType', restricted: true, options: [
+      { value: 'monthly', labelKey: 'masters.monthly' },
+      { value: 'trip', labelKey: 'masters.tripPay' },
+      { value: 'fixed', labelKey: 'masters.fixed' },
+      { value: 'none', labelKey: 'masters.nonePay' },
+    ] },
+    { key: 'salary_amount', labelKey: 'masters.salaryAmount', decimal: true, restricted: true },
+    { key: 'licence_number', labelKey: 'masters.licence' },
+    { key: 'licence_expires_on', labelKey: 'masters.licenceExpiry' },
+    { key: 'address', labelKey: 'masters.address' },
+    { key: 'employment_status', labelKey: 'masters.active', when: 'edit', options: [
+      { value: 'active', labelKey: 'masters.active' },
+      { value: 'inactive', labelKey: 'masters.inactive' },
+      { value: 'on_leave', labelKey: 'masters.onLeave' },
+      { value: 'terminated', labelKey: 'masters.ended' },
+    ] },
+    { key: 'notes', labelKey: 'masters.notes', when: 'edit' },
+  ],
+};
+
+export const partyMaster: MasterDefinition = {
+  kind: 'parties',
+  icon: 'party-ledger',
+  titleKey: 'masters.partiesTitle',
+  subtitleKey: 'masters.partiesSubtitle',
+  addKey: 'masters.newParty',
+  formTitleKey: 'masters.newParty',
+  collection: 'parties',
+  itemKey: 'party',
+  listPath: '/parties',
+  resourcePath: '/parties',
+  hasShow: true,
+  hasRestore: false,
+  statusField: 'status',
+  filterParam: 'status',
+  filters: statusFilters,
+  title: (row) => text(row, 'name'),
+  subtitle: (row) => text(row, 'city') || text(row, 'mobile'),
+  fields: [
+    { key: 'name', labelKey: 'masters.name', required: true },
+    { key: 'contact_person', labelKey: 'masters.contact' },
+    { key: 'mobile', labelKey: 'masters.mobile' },
+    { key: 'city', labelKey: 'masters.city' },
+    { key: 'gstin', labelKey: 'masters.gstin' },
+    { key: 'billing_address', labelKey: 'masters.address' },
+    { key: 'credit_limit', labelKey: 'masters.creditLimit', decimal: true, restricted: true },
+    { key: 'opening_balance', labelKey: 'masters.openingBalance', decimal: true, restricted: true },
+    { key: 'opening_balance_type', labelKey: 'masters.balanceType', restricted: true, options: [
+      { value: 'receivable', labelKey: 'masters.receivable' },
+      { value: 'payable', labelKey: 'masters.payableType' },
+    ] },
+    { key: 'opening_balance_date', labelKey: 'masters.balanceDate', restricted: true },
+    { key: 'payment_terms_days', labelKey: 'masters.paymentTerms' },
+    { key: 'notes', labelKey: 'masters.notes' },
+    { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+  ],
+};
+
+export const pumpMaster: MasterDefinition = {
+  kind: 'fuel-pumps',
+  icon: 'fuel-pump',
+  titleKey: 'masters.pumpsTitle',
+  subtitleKey: 'masters.pumpsSubtitle',
+  addKey: 'masters.newPump',
+  formTitleKey: 'masters.newPump',
+  collection: 'fuel_pumps',
+  itemKey: 'fuel_pump',
+  listPath: '/fuel-pumps',
+  resourcePath: '/fuel-pumps',
+  hasShow: true,
+  hasRestore: false,
+  statusField: 'status',
+  filterParam: 'status',
+  filters: statusFilters,
+  title: (row) => text(row, 'name'),
+  subtitle: (row) => text(row, 'city'),
+  fields: [
+    { key: 'name', labelKey: 'masters.name', required: true },
+    { key: 'contact_person', labelKey: 'masters.contact' },
+    { key: 'mobile', labelKey: 'masters.mobile' },
+    { key: 'city', labelKey: 'masters.city' },
+    { key: 'address', labelKey: 'masters.address' },
+    { key: 'location_id', labelKey: 'masters.locationsTitle', optionsFrom: 'locations' },
+    { key: 'current_diesel_rate', labelKey: 'masters.rate', decimal: true, when: 'create' },
+    { key: 'credit_limit', labelKey: 'masters.creditLimit', decimal: true, restricted: true },
+    { key: 'opening_payable_balance', labelKey: 'masters.payable', decimal: true, restricted: true },
+    { key: 'opening_balance_date', labelKey: 'masters.balanceDate', restricted: true },
+    { key: 'notes', labelKey: 'masters.notes' },
+    { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+  ],
+};
+
+export const partnerMaster: MasterDefinition = {
+  kind: 'partners',
+  icon: 'partner',
+  titleKey: 'masters.partnersTitle',
+  subtitleKey: 'masters.partnersSubtitle',
+  addKey: 'masters.newPartner',
+  formTitleKey: 'masters.newPartner',
+  collection: 'partners',
+  itemKey: 'partner',
+  listPath: '/partners',
+  resourcePath: '/partners',
+  hasShow: true,
+  hasRestore: false,
+  statusField: 'status',
+  filterParam: 'status',
+  filters: statusFilters,
+  title: (row) => text(row, 'name'),
+  subtitle: (row) => text(row, 'partner_type'),
+  fields: [
+    { key: 'name', labelKey: 'masters.name', required: true },
+    { key: 'partner_type', labelKey: 'masters.partnerType', options: [
+      { value: 'individual', labelKey: 'masters.individual' },
+      { value: 'organization', labelKey: 'masters.organization' },
+      { value: 'joint', labelKey: 'masters.joint' },
+    ] },
+    { key: 'mobile', labelKey: 'masters.mobile' },
+    { key: 'email', labelKey: 'masters.email' },
+    { key: 'address', labelKey: 'masters.address' },
+    { key: 'joined_on', labelKey: 'masters.joined' },
+    { key: 'notes', labelKey: 'masters.notes' },
+    { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+  ],
+};
+
+export const supportingMasters: Record<string, MasterDefinition> = {
+  'vehicle-types': {
+    kind: 'vehicle-types',
+    icon: 'vehicles',
+    titleKey: 'masters.typesTitle',
+    subtitleKey: 'masters.typesSubtitle',
+    addKey: 'masters.add',
+    formTitleKey: 'masters.typesTitle',
+    collection: 'vehicle_types',
+    itemKey: 'vehicle_type',
+    listPath: '/vehicle-types',
+    resourcePath: '/vehicle-types',
+    hasShow: false,
+    hasRestore: false,
+    statusField: 'status',
+    filterParam: 'status',
+    filters: statusFilters,
+    title: (row) => text(row, 'name'),
+    subtitle: (row) => text(row, 'code'),
+    fields: [
+      { key: 'name', labelKey: 'masters.name', required: true },
+      { key: 'code', labelKey: 'masters.code' },
+      { key: 'description', labelKey: 'masters.description' },
+      { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+    ],
+  },
+  'expense-categories': {
+    kind: 'expense-categories',
+    icon: 'expense',
+    titleKey: 'masters.categoriesTitle',
+    subtitleKey: 'masters.categoriesSubtitle',
+    addKey: 'masters.add',
+    formTitleKey: 'masters.categoriesTitle',
+    collection: 'expense_categories',
+    itemKey: 'expense_category',
+    listPath: '/expense-categories',
+    resourcePath: '/expense-categories',
+    hasShow: false,
+    hasRestore: false,
+    statusField: 'status',
+    filterParam: 'status',
+    filters: statusFilters,
+    title: (row) => text(row, 'name'),
+    subtitle: (row) => text(row, 'classification'),
+    fields: [
+      { key: 'name', labelKey: 'masters.name', required: true },
+      { key: 'code', labelKey: 'masters.code', required: true, when: 'create' },
+      { key: 'classification', labelKey: 'masters.classification', required: true, options: [
+        { value: 'trip', labelKey: 'masters.tripClass' },
+        { value: 'vehicle_fixed', labelKey: 'masters.vehicleFixed' },
+        { value: 'office', labelKey: 'masters.office' },
+        { value: 'other', labelKey: 'masters.other' },
+      ] },
+      { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+    ],
+  },
+  locations: {
+    kind: 'locations',
+    icon: 'map',
+    titleKey: 'masters.locationsTitle',
+    subtitleKey: 'masters.locationsSubtitle',
+    addKey: 'masters.add',
+    formTitleKey: 'masters.locationsTitle',
+    collection: 'locations',
+    itemKey: 'location',
+    listPath: '/locations',
+    resourcePath: '/locations',
+    hasShow: false,
+    hasRestore: false,
+    statusField: 'status',
+    filterParam: 'status',
+    filters: statusFilters,
+    title: (row) => text(row, 'name'),
+    subtitle: (row) => text(row, 'city'),
+    fields: [
+      { key: 'name', labelKey: 'masters.name', required: true },
+      { key: 'city', labelKey: 'masters.city' },
+      { key: 'state', labelKey: 'masters.state' },
+      { key: 'pin_code', labelKey: 'masters.pin' },
+      { key: 'latitude', labelKey: 'masters.latitude', decimal: true },
+      { key: 'longitude', labelKey: 'masters.longitude', decimal: true },
+      { key: 'notes', labelKey: 'masters.notes' },
+      { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+    ],
+  },
+  routes: {
+    kind: 'routes',
+    icon: 'route',
+    titleKey: 'masters.routesTitle',
+    subtitleKey: 'masters.routesSubtitle',
+    addKey: 'masters.add',
+    formTitleKey: 'masters.routesTitle',
+    collection: 'routes',
+    itemKey: 'route',
+    listPath: '/routes',
+    resourcePath: '/routes',
+    hasShow: false,
+    hasRestore: false,
+    statusField: 'status',
+    filterParam: 'status',
+    filters: statusFilters,
+    title: (row) => text(row, 'name'),
+    subtitle: (row) => [nested(row, 'origin', 'name'), nested(row, 'destination', 'name')].filter(Boolean).join(' → '),
+    fields: [
+      { key: 'name', labelKey: 'masters.name', required: true },
+      { key: 'origin_location_id', labelKey: 'masters.origin', required: true, optionsFrom: 'locations' },
+      { key: 'destination_location_id', labelKey: 'masters.destination', required: true, optionsFrom: 'locations' },
+      { key: 'estimated_distance_km', labelKey: 'masters.distance', decimal: true },
+      { key: 'notes', labelKey: 'masters.notes' },
+      { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+    ],
+  },
+  materials: {
+    kind: 'materials',
+    icon: 'expense',
+    titleKey: 'masters.materialsTitle',
+    subtitleKey: 'masters.materialsSubtitle',
+    addKey: 'masters.add',
+    formTitleKey: 'masters.materialsTitle',
+    collection: 'materials',
+    itemKey: 'material',
+    listPath: '/materials',
+    resourcePath: '/materials',
+    hasShow: false,
+    hasRestore: false,
+    statusField: 'status',
+    filterParam: 'status',
+    filters: statusFilters,
+    title: (row) => text(row, 'name'),
+    subtitle: (row) => text(row, 'unit'),
+    fields: [
+      { key: 'name', labelKey: 'masters.name', required: true },
+      { key: 'unit', labelKey: 'masters.unit', required: true },
+      { key: 'description', labelKey: 'masters.description' },
+      { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+    ],
+  },
+};
+
+export function masterByKind(kind: string): MasterDefinition | null {
+  if (kind === 'vehicles') return vehicleMaster;
+  if (kind === 'drivers') return driverMaster;
+  if (kind === 'parties') return partyMaster;
+  if (kind === 'fuel-pumps') return pumpMaster;
+  if (kind === 'partners') return partnerMaster;
+  return supportingMasters[kind] ?? null;
+}
+
+export function visibleFields(definition: MasterDefinition, mode: 'create' | 'edit', role: string): FieldDef[] {
+  return definition.fields.filter((field) => {
+    if (field.restricted && role === 'driver') {
+      return false;
+    }
+    if (field.when && field.when !== 'always' && field.when !== mode) {
+      return false;
+    }
+    return true;
+  });
+}

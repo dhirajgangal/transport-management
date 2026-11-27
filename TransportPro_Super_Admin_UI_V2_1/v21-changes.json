@@ -1,0 +1,19 @@
+{
+  "changed": [
+    "dashboard",
+    "entitlement-policy",
+    "feature-matrix",
+    "gps-access-expired",
+    "gps-health",
+    "gps-support-access",
+    "gps-support-map",
+    "plan-editor",
+    "plans",
+    "report-catalog",
+    "trial-detail",
+    "trial-extension",
+    "trial-policy",
+    "trials"
+  ],
+  "screen_count": 76
+}

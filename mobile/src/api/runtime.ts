@@ -1,0 +1,23 @@
+import { createApiClient } from '@/api/client';
+import { getActiveCompanyId } from '@/api/companyContext';
+import { apiBaseUrl } from '@/config/env';
+import { readToken } from '@/security/memoryStore';
+import { secureStore } from '@/security/secureStore';
+import { useConnectivityStore } from '@/stores/connectivityStore';
+
+export const api = createApiClient({
+  baseUrl: apiBaseUrl,
+  getToken: () => readToken(secureStore),
+  getCompanyId: () => getActiveCompanyId(),
+  deviceOnline: () => useConnectivityStore.getState().online,
+  onSuccess: () => useConnectivityStore.getState().markApiReachable(true),
+  onFailure: (error) => {
+    if (error.kind === 'offline') {
+      useConnectivityStore.getState().setOnline(false);
+      return;
+    }
+    if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'server') {
+      useConnectivityStore.getState().markApiReachable(false);
+    }
+  },
+});

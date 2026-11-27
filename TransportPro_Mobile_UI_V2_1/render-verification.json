@@ -1,0 +1,2575 @@
+{
+  "screenshots": 256,
+  "logical_size": [
+    390,
+    844
+  ],
+  "png_size": [
+    1170,
+    2532
+  ],
+  "horizontal_overflow_count": 0,
+  "scrollable_count": 0,
+  "checks": [
+    [
+      "shared",
+      "onboarding-operations",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "welcome",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "onboarding-operations",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "welcome",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "onboarding-offline",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "onboarding-offline",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "language",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "language",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "login",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "login",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "forgot-password",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "registration",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "forgot-password",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "registration",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "reset-password",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "reset-password",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "company-switch",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "company-switch",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "profile",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "settings",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "profile",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "notifications",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "settings",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "notifications",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "staff-dashboard",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicles",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "owner-dashboard",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "owner-dashboard",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "staff-dashboard",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-detail",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicles",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-detail",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "group-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-groups",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-groups",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "drivers",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "group-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "drivers",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-detail",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-detail",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "parties",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "party-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "parties",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pumps",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "party-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pumps",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partners",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partners",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "masters",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "masters",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "team",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "team",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "team-invite",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "documents",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "document-upload",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "team-invite",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "documents",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trips",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "document-upload",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "create-trip",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "create-trip",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trips",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-detail",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "load-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "load-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "freight-calc",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-detail",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "stop-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-stops",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-stops",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "stop-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "freight-calc",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "reports",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "advance-settle",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "compensation-approval",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "advance-settle",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "compensation-approval",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "reports",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "round-trip-report",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-profit",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "vehicle-profit",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "round-trip-report",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "monthly-closing",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "monthly-closing",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "mileage-report",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "annual-report",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "annual-report",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "mileage-report",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "report-export",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "import-preview",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "excel-import",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "excel-import",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "report-export",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "subscription",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "import-preview",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "subscription",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "dashboard",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "dashboard",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "assigned-trips",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "assigned-trips",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "start-trip",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "active-trip",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "start-trip",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "active-trip",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "optional-freight",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "add-load",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "optional-freight",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "add-load",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "route-stops",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "stop-update",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "fuel-entry",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "stop-update",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "route-stops",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "fuel-entry",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-more",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-categories",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-categories",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-more",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "garage-expense",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-repeat",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "expense-repeat",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "garage-expense",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "greasing",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "travel-fare",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "other-expense",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "other-expense",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "travel-fare",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "compensation",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "advance-summary",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "greasing",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "compensation",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "advance-summary",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "receipt-photo",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "receipt-photo",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "photo-preview",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "trip-completion",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "photo-preview",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "trip-completion",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "trip-history",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "trip-history",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "driver-profile",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "driver",
+      "driver-profile",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "offline-sync",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "sync-conflict",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "offline-sync",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "empty-state",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "sync-conflict",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "empty-state",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "error-state",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "error-state",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "success-state",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "access-denied",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "success-state",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "period-locked",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "loading-state",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "access-denied",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "period-locked",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "shared",
+      "loading-state",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-verify",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fuel-history",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fuel-entry",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fuel-entry",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "trip-verify",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "expenses",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fuel-history",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "expenses",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "expense-entry",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "expense-entry",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receivables",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "party-ledger",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "party-ledger",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "freight-recognition",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receivables",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "freight-recognition",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receipt-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receipt-allocation",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receipt-allocation",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "receipt-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-payment",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-allocation",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-ledger",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-payment",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-ledger",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "pump-allocation",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "payment-accounts",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "payment-accounts",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "bank-statement",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "bank-statement",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "unallocated-payments",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "account-transfer",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "account-transfer",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "opening-balance",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "opening-balance",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "ageing",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "unallocated-payments",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "ageing",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "payment-reversal",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "payment-reversal",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-ledger",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-contribution",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-withdrawal",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-contribution",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-ledger",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-withdrawal",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisitions",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-allocation",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisitions",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "capital-allocation",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-detail",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-cost",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-detail",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "acquisition-cost",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-paid",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-current",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-paid",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "partner-current",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "ownership",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-schemes",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-schemes",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "ownership",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-config",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loss-preview",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-preview",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-config",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "distribution-preview",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loss-preview",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loan-form",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loans",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loans",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "emi-payment",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "loan-form",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "emi-payment",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fastag",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fastag-entry",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fastag-entry",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "fastag",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "salary",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "salary",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "salary-entry",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "salary-entry",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-advance",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "advance-issue",
+      "light",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "driver-advance",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ],
+    [
+      "company",
+      "advance-issue",
+      "dark",
+      {
+        "scroll": false,
+        "width": 390,
+        "view": 390
+      }
+    ]
+  ]
+}

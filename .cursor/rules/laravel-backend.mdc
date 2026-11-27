@@ -1,0 +1,15 @@
+---
+description: "Laravel API architecture and PHP implementation"
+globs: "backend/**/*.php"
+alwaysApply: false
+---
+
+# Laravel Backend
+
+- Use supported Laravel/PHP, Laravel Pint, static analysis and typed code. Prefer conventional Laravel patterns over unnecessary abstractions.
+- Keep controllers thin; use Form Requests, API Resources, Policies, Services/Actions and enums where useful. Centralize business calculations in Laravel.
+- Version REST endpoints under /api/v1; maintain OpenAPI request/response schemas, pagination, error codes and authorization. Use stable machine-readable errors and localized messages.
+- Use Sanctum first-party cookie/CSRF authentication for web and revocable per-device bearer tokens for mobile. Never log credentials or tokens.
+- Avoid N+1 queries; eager load, paginate and index relevant queries. Queue expensive work with explicit tenant context.
+- Validate uploads and store privately; use authorized downloads. Use transactions for related writes and idempotency for retried operations.
+- Test positive and negative paths; update contract, migrations and documentation together.

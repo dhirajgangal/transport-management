@@ -1,0 +1,21 @@
+---
+description: "Trip operations, multi-load freight, diesel/expenses, odometer — apply when changing trips/fuel/ops APIs"
+globs: backend/app/Domain/Trips/**/*,backend/app/Domain/Fuel/**/*,backend/app/Http/Controllers/Api/V1/Operations/**/*
+alwaysApply: false
+---
+
+# Transport operations
+
+- Parent `trips` may have multiple `trip_loads` (ADR-022). Multi-load ≠ overlapping parent trips (ADR-028).
+- **Confirmed round trip (ADR-034):** chained movements (e.g. Amreli→…→Amreli) are **one** parent trip with ordered freight loads — never one parent per freight. Completing a load ≠ completing the parent. Empty travel earns no freight. Optional expense `trip_load_id` is traceability only.
+- **Active operational trip** = `in_progress` only. Hard-block a second start for the same vehicle (ADR-029); lock vehicle + trips; code `trip_overlap_conflict`. No silent cancel of conflicts.
+- Freight income authority is load-level; `trips.freight_amount` is compatibility sum only — never double-post both.
+- Shared diesel/trip expenses allocate at trip scope by default; do not duplicate amounts across loads; do not auto-split shared costs across freights.
+- **સિલક** = driver advance, not automatic expense (ADR-031). Only actual approved expenses reduce contribution/profit; never deduct advance and expenses together. Journals in Phase 4 only.
+- `GJ-14-Z-4680` and `GJ-14-AT-4680` are different vehicles (ADR-030); never merge by suffix.
+- Server calculates diesel amount and freight quotes; clients may suggest but must not override without audited reason fields.
+- Preserve Phase 3 lifecycle, snapshots, idempotency, and driver field stripping.
+- Drivers may optionally write/echo load `freight_amount` + `estimated_weight` on assigned trips only (ADR-033); never expose profit, party/pump balances, or freight aggregates.
+- Repeated trip expenses of the same category are allowed; uniqueness is via `client_uuid` / idempotency only.
+- Driver compensation types `salaried_driver` / `daily_rate_driver` use effective-dated rates; seed defaults ₹900 / ₹1400 only (never hardcode in calc). No seven-day max (ADR-037 / B-DRV-01); amount = eligible days × rate (BCMath). Do not invent day-counting inclusivity.
+- Cross-month and revenue-recognition rules are open (DR-A05/A06) — do not invent period assignment.

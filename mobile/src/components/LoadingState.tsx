@@ -1,0 +1,16 @@
+import { ActivityIndicator, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { AppText } from '@/components/AppText';
+import { useTheme } from '@/theme/ThemeProvider';
+
+export function LoadingState({ label }: { label?: string }) {
+  const { colors } = useTheme();
+  const { t } = useTranslation();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+      <ActivityIndicator color={colors.primary} size="large" />
+      <AppText>{label ?? t('common.loading')}</AppText>
+    </View>
+  );
+}
