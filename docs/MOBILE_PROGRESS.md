@@ -133,4 +133,22 @@ Phase 5 implements protocol 1.0 ordering, acknowledgements, cursor commit, confl
 | PHPStan | Passed, 0 errors |
 | OpenAPI | Unchanged at 0.19.5. Route coverage is inside the 258-test suite |
 
+## Mobile Recovery Audit A — at the human approval gate
+
+27 November 2026. Read-only. No application, backend or admin code changed. Nothing was installed, committed or rebuilt. Reports are in `docs/mobile-audit/`.
+
+| Command in `mobile/` | Result |
+|---|---|
+| `npx tsc --noEmit` | Exit 0 |
+| `npx eslint . --max-warnings 0` | Exit 0 |
+| `npx jest --ci` | 6 suites, 46 tests passed. All are logic or utility tests; no component, real-API or native tests exist |
+| `npx expo-doctor` | 20/20 passed |
+| Android | Java 1.8.0_351; `JAVA_HOME` and `ANDROID_HOME` unset; no AVD; `adb devices` empty; no dev client |
+
+Findings: 40 new issues (1 Critical, 11 High, 22 Medium, 6 Low) plus TEST-01 to TEST-05. The Critical issue is that the query cache is not cleared or partitioned across logout, user change or company switch.
+
+Status correction: the Phase 5 entry above describes protocol logic only. No sync request, device registration, cursor storage or pending-row insert is wired into the app, and the encryption gate does not apply a key. See A-OFF-01 and A-OFF-02.
+
+Next: human approval of correction batches and of the Android toolchain setup in `docs/mobile-audit/CORRECTION_ROADMAP.md`. Audit B was not started.
+
 
