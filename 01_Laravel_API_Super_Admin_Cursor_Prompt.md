@@ -1,6 +1,48 @@
 # TransportPro — Cursor master prompt 01: Laravel API + ReactJS Super Admin
 
-Act as a senior Laravel architect, security engineer, MySQL database designer and React/TypeScript UI engineer. Start a fresh commercial multi-tenant transport management SaaS. Implement working software, not just explanations or screenshots. The API is the first deliverable; the web UI follows only after API acceptance. The separate mobile prompt consumes this same API.
+Act as a senior Laravel architect, security engineer, MySQL database designer and React/TypeScript UI engineer. Continue the existing commercial multi-tenant TransportPro SaaS. Do not scaffold a fresh project. The API is the shared source of truth for the existing ReactJS Super Admin and separate React Native application. Implement only an explicitly approved next work item and verify actual software, not just explanations or screenshots.
+
+## Current execution checkpoint — 2026-11-27 (supersedes historical status notes)
+
+**Project-wide hold:** Mobile Recovery Audit A is the next authorized candidate under prompt 02. No audit completion report has been supplied. Do not assume it has passed. Do not start new backend or Super Admin features, GPS, production deployment or live providers automatically. A backend defect discovered by the audit must be recorded and separately approved before correction, except where the human specifically authorizes the correction. Preserve the current working tree and inspect actual repository status first.
+
+### Reported backend baseline (not independently reverified)
+
+- Phase 9 handoff: OpenAPI 0.19.5, 397 documented operations, ADR-053, generated `packages/api-contract/schema.ts` and Postman collection. Four reads added for vehicle fixed expenses, driver compensation rates, fuel tank movements and fleet mileage. No FASTag toll reversal endpoint.
+- Latest mobile Phase 4.1/5 report: **258 Laravel tests / 1857 assertions**, Pint PASS, PHPStan zero errors, OpenAPI unchanged. Phase 3 tightened assigned-driver authorization for expense show/update. No new migration reported. Tests used `transportpro_testing`; development database was not wiped. Recheck actual contract count and versions before making claims.
+- Backend core: auth/tenancy, masters, parent round trips and loads, diesel/expenses, advances, accounting foundation, ledgers/allocations, capital, distribution calculations, loans, manual FASTag and statement staging/reconciliation, reporting/closing preparation, sync protocol 1.0, SaaS test billing and existing GPS/mileage foundations. Verify each capability against actual services and tests; a route is not proof of completeness.
+- Mobile now has Phase 1–4.1 screens and Phase 5 sync client logic. Native approval is outstanding, real end-to-end offline sync is unverified, Expo Go refuses new pending rows without verified encryption (ADR-054). Prompt 02 governs mobile recovery; this prompt does not authorize mobile changes.
+
+### Reported Super Admin baseline
+
+| Workstream | Current reported state |
+|---|---|
+| Phase 7 | Foundation, authentication/MFA flow and company management implemented; inspect actual support and tests. |
+| Phase 8A / 8A.2 | Plans, feature/limit configuration, versioned pricing, design fidelity corrections; 14 desktop light 1440×900 baselines explicitly approved. |
+| Phase 8B | Subscription directory/detail, billing/invoice and audit screens; stored trial/suspend/reactivate/plan change flows; test billing, no live provider. |
+| Phase 8C | Aggregate dashboard, paginated subscription directory, company summaries, plan counts, direct audit detail, server redaction; approval gate remains open. |
+| Phase 9 | API handoff reported; not final release acceptance. Last reported Super Admin build/typecheck/lint, Vitest 15, mocked Playwright 13, live Playwright 5 passed. Three auth baselines pass; eleven signed-in screenshot candidates changed and remain unapproved. One live plan-create timeout passed on retry; investigate if reproduced. |
+
+### Open backend/business decisions — do not silently implement
+
+- Automatic freight recognition: DR-A05/DR-A06, B-12; preserve existing explicit authorized workflow.
+- Final monthly profit/closing: B-02, DR-A16; calculate/review supported results without bypassing `closing_policy_blocked`.
+- Partner distribution posting: B-03/B-08/B-16; preserve immutable calculations and posting-policy guard.
+- Vehicle capitalization B-14, unknown EMI split B-15, shared cash-credit interest B-19, annual insurance/tax recognition B-21.
+- FASTag live banks B-FASTAG-01 and toll reversal ADR-053/B-FASTAG-04; approved refunds are not toll reversals.
+- Mileage B-MILE-01/B-MILE-02; actual and estimated results separate, no default method. GPS consent, live mapping/ETA, retention/provider decisions remain subject to documented blockers. Live payment, renewal/grace/proration, support/provider settings and push alerts require actual contract and business approval.
+- Keep partner master data distinct from authenticated roles. Restricted partner portal is a possible separately approved requirement, not an existing owner login.
+- Reconcile all blockers against `docs/BLOCKERS.md`, `docs/ACCOUNTING_DECISION_REGISTER.md`, `docs/FRONTEND_API_GAP_BACKLOG.md` and actual ADRs. Do not assume all listed modules are missing or all existing endpoints are complete.
+
+### Next work after explicit approval (not authorized by opening this file)
+
+1. Support Mobile Recovery A–D with read-only contract/security evidence; record confirmed backend gaps, without new financial policy or silent API changes.
+2. Correct individually approved critical/high backend defects with regression, tenant isolation, source idempotency, contract/TypeScript/Postman updates when needed.
+3. Super Admin Final Completion audit: map all V2.1/V2.2 requirements to actual routes/actions, verify onboarding, plans, entitlements, subscriptions, billing, audit, admin roles, platform aggregates, reports, notifications, support and settings. Separate implemented, partial, unavailable, policy-blocked and provider-blocked items. Do not grant unrestricted tenant access.
+4. Complete approved API-backed Super Admin gaps in small batches; preserve the frozen design. Capture actual Playwright screenshots, review the eleven pending signed-in candidates, test three locales, light/dark and responsive widths. Do not update approved baselines without human approval.
+5. Provider integrations, unresolved accounting decisions and production release are separate gated workstreams. Require approved credentials/policies, sandbox evidence, financial reconciliation, security and backup/rollback checks. Do not publish or deploy without permission.
+
+**Invocation rules:** `Resume approved work from prompt 01` means read actual Git state, progress docs and audit checkpoint and resume only the already approved scope. If no scope is approved, report status and stop. Historical phase descriptions below preserve the original requirements and are not instructions to rerun completed phases. Never treat this checkpoint as source-code inspection.
 
 ## Workspace and execution rules
 
@@ -19,7 +61,7 @@ Historical design references (read-only):
 
 Read the kit README files. Inspect the actual reference images using available image-viewing capabilities; if unavailable, explicitly report that limitation and ask for the relevant image in Cursor chat before claiming fidelity. Screens are raster concept references, not production UI or editable components. Never render a screenshot as an interactive page. SVGs are scalable alternatives, not exact vectors; preserve licenses. Some Gujarati text, figures and permissions in mockups are incorrect; use approved business rules instead. Dark references are incomplete: extend the design system to every page.
 
-Run **one phase at a time**. On the first invocation execute Phase 0 only. For later invocations accept `Execute Phase N from prompt 01`. Read `docs/API_PROGRESS.md`, existing code and prior decisions first. Do not begin a later phase automatically. At each phase end update the progress file, record files changed, migrations, commands actually run, test/build results, unresolved issues and next phase. Never mark an unexecuted test as passed. Stop for approval at each gate; ask only when a genuine blocking decision is needed. Maintain root `AGENTS.md`, `.gitignore`, `.env.example`, and README. Never commit secrets or reset an existing database. Use small reviewable changes; avoid destructive operations and unrelated changes. Use Windows-friendly setup instructions and optional Docker, not mandatory Docker. Verify current framework compatibility against official docs before pinning supported versions; prefer stable supported Laravel/PHP, MySQL, Node LTS and React versions. Commit dependency lockfiles.
+Run **one phase at a time**. For this existing workspace, do not rerun Phase 0. Accept `Execute Phase N from prompt 01` only when the human explicitly approves that specific scope, or resume a previously authorized unfinished phase. Read `docs/API_PROGRESS.md`, existing code and prior decisions first. Do not begin a later phase automatically. At each phase end update the progress file, record files changed, migrations, commands actually run, test/build results, unresolved issues and next phase. Never mark an unexecuted test as passed. Stop for approval at each gate; ask only when a genuine blocking decision is needed. Maintain root `AGENTS.md`, `.gitignore`, `.env.example`, and README. Never commit secrets or reset an existing database. Use small reviewable changes; avoid destructive operations and unrelated changes. Use Windows-friendly setup instructions and optional Docker, not mandatory Docker. Verify current framework compatibility against official docs before pinning supported versions; prefer stable supported Laravel/PHP, MySQL, Node LTS and React versions. Commit dependency lockfiles.
 
 ## Non-negotiable architecture
 
@@ -73,7 +115,7 @@ Config-driven staged schemes (direct %, remun-then-residual, equal residual), si
 
 ## Phase 4E — Loans, FASTag and driver accounting
 
-Loan EMI logs without inventing P/I; FASTag wallet recharge vs toll; salary runs vs advances distinct from trip advances. Driver compensation **journals** (not capture — already 3.1B): post allowance/wages without double-counting expense categories (B-DRV-03); advance settlement journals per ADR-031; preserve ADR-037 rate/day rules (no 7-day cap; ₹900/₹1400 seeds). Do not invent day-counting inclusivity or statutory salary entitlement.
+Loan EMI logs without inventing P/I; FASTag wallet recharge vs toll; salary runs vs advances distinct from trip advances. Driver compensation **journals** (not capture — already 3.1B): post allowance/wages without double-counting expense categories (B-DRV-03); advance settlement journals per ADR-031; preserve ADR-037 rate/day rules (no 7-day cap; ₹900/₹1400 seeds). Use the subsequently confirmed inclusive calendar-day rule (same day = 1, Monday–Wednesday = 3), applicable company timezone, effective company rates; do not invent statutory salary entitlement.
 
 ## Phase 4F — Monthly closing and financial reports
 
@@ -89,17 +131,17 @@ Across Phase 4: Super Admin and Driver must not receive tenant financials by def
 
 Versioned bootstrap, assigned-trip/master subsets, incremental changes with cursor/tombstones, batch push/pull with stable UUIDs, per-item results, idempotent retries and conflict/version handling. Validate current membership, vehicle assignment and accounting lock at sync time; never silently discard or override financial conflicts. Allow safe out-of-order fuel validation via review. Separate attachment upload lifecycle and retry. Device registration, push preferences, notification feed/read status, scheduled expiry alerts 30 days ahead. Optional GPS feature flag, consent and retention rules. Test retries, mixed success, conflicts, revoked devices, offline entries after month lock, data minimization. Gate: mobile API integration contract and tested sync fixtures.
 
-**Status (2026-11-25):** Sync protocol 1.0 implemented (devices/bootstrap/pull/push/conflicts/attachments). See `docs/OFFLINE_SYNC_ARCHITECTURE.md`, `docs/SYNC_API_CONTRACT.md`, OpenAPI 0.13.0. Push notification feed/scheduled expiry alerts and GPS remain future work. Stop before Phase 6 without approval.
+**Status (2026-11-25):** Sync protocol 1.0 implemented (devices/bootstrap/pull/push/conflicts/attachments). See `docs/OFFLINE_SYNC_ARCHITECTURE.md`, `docs/SYNC_API_CONTRACT.md`, OpenAPI 0.13.0. Push notification feed/scheduled expiry alerts were future work at that checkpoint; later GPS/SaaS API foundations were reported. Verify current gaps rather than reimplementing Phase 5. No new phase without approval.
 
 ## Phase 6 — SaaS platform API
 
 Platform company onboarding, lifecycle (trial/active/suspended/expired), plans/features/limits, subscription lifecycle, billing invoices, payment records, renewal, platform KPIs, admin roles, support tickets, audit logs and system settings. Enforce plan limits server-side with concurrency protection; preserve customer data/export rights on suspension. Initially use manual/test billing; integrate payment gateway sandbox only with authorized credentials, signature verification, idempotent webhook handling and reconciliation. Never store card data. Platform vehicle/driver/trip analytics are aggregated by default; do not implement cross-company operational editing as suggested by mockups. Gate: platform API acceptance, no unauthorized tenant access.
 
-**Status (2026-11-25):** Backend SaaS plans/entitlements/quotas/test payments implemented (OpenAPI 0.14.0, ADR-043). Live gateway, grace, proration, GPS, and Super Admin UI remain out of scope until approved. See `docs/SUBSCRIPTION_ARCHITECTURE.md`.
+**Status (2026-11-25):** Backend SaaS plans/entitlements/quotas/test payments implemented (OpenAPI 0.14.0, ADR-043). At that historical checkpoint, live gateway, grace, proration, GPS, and Super Admin UI were out of scope. Later GPS foundation and Super Admin core were reported implemented; live providers and unresolved policies remain gated. See `docs/SUBSCRIPTION_ARCHITECTURE.md`.
 
 ## Phase 7 — ReactJS Super Admin foundation (only after API gates)
 
-**Phase 9 (2026-11-26) mobile API handoff is at its gate:** OpenAPI 0.19.5, ADR-053. Four read routes were added. FASTag reversal was not. React Native has not started. The eleven signed-in Super Admin screenshot candidates are still unapproved. Generate TypeScript with `npm run generate:api` in `super-admin/`. Read `docs/MOBILE_API_READINESS_REPORT.md` before prompt 02.
+**Phase 9 (2026-11-26) mobile API handoff is at its gate:** OpenAPI 0.19.5, ADR-053. Four read routes were added. FASTag reversal was not. React Native subsequently reached Mobile Phase 5 logic implementation; see the current execution checkpoint and prompt 02. The eleven signed-in Super Admin screenshot candidates remain unapproved. Generate TypeScript with `npm run generate:api` in `super-admin/`. Read `docs/MOBILE_API_READINESS_REPORT.md` before prompt 02.
 
 **V2.2 handoff (2026-11-25):** Before Phase 7 read `docs/UI_KIT_V2_2_REQUIREMENTS.md`, `docs/SUPER_ADMIN_SCREEN_INVENTORY_V2_2.md`, `docs/SCREEN_API_MAPPING_V2_2.md`, `docs/FRONTEND_FEATURE_AVAILABILITY.md`, `docs/UI_COMPONENT_INVENTORY_V2_2.md`, `docs/UI_LOCALIZATION_REQUIREMENTS_V2_2.md` and `docs/UI_V2_2_SCREEN_INVENTORY.json`. Prerequisite: OpenAPI completeness pass (136 implemented routes undocumented in 0.18.0, including platform SaaS features/plan versions) — see `docs/PHASE_7_IMPLEMENTATION_PLAN.md`. FASTag provider catalog, integration health, support-access grants, GPS retention config and payment-provider config have no platform API: implement only as blocked panels. Synthetic FASTag providers are never shown as live integrations; live gateway stays disabled. No V2.2 PNGs exist — use V2.1 nearest references.
 
@@ -112,3 +154,8 @@ Implement dashboard (company counts, active/trial/subscription revenue, renewal,
 ## Phase 9 — Mobile API readiness and backend handoff
 
 Phase 9 is at its approval gate (2026-11-26, ADR-053, OpenAPI 0.19.5). The handoff is `docs/MOBILE_API_READINESS_REPORT.md`, `docs/mobile-screen-readiness.json`, and `docs/MOBILE_PHASE_1_IMPLEMENTATION_PLAN.md`. Do not start React Native, Expo, or a live provider from this prompt. The eleven unapproved Super Admin screenshot candidates stay unapproved.
+
+
+## Final release acceptance (future; separate approval)
+
+Before declaring backend or Super Admin complete, verify every required screen/endpoint against actual implementation; reconcile permissions, data isolation, subscription enforcement, accounting and provider blockers. Run full Laravel suite on the isolated test database, Pint, PHPStan, OpenAPI structural and route coverage checks, regenerate shared API contracts as appropriate, and run Super Admin typecheck/lint/build/unit and real/mock Playwright separately. Capture and review actual UI evidence. Preserve production data, secret handling, migrations, backup/restore and rollback evidence. Report test counts and explicit unexecuted checks. Stop for human approval; no live deployment.
