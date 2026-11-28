@@ -1,3 +1,4 @@
+import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -18,7 +19,7 @@ import { asRecord, collectionOf } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { documentForm, pickPrivateDocument, sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
-import { canEnterDiesel, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, stripDriverTree, textOf } from '@/features/operations/contract';
+import { canEnterDiesel, mutationRefusedOffline, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadDiesel, readClassified } from '@/features/operations/operationsApi';
 import { useEntryRead } from '@/features/operations/useEntryRead';
 import { tenantKey } from '@/session/identityBoundary';
@@ -122,7 +123,7 @@ export function DieselForm({ tripId }: { tripId: string }) {
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<PickedDocument | null>(null);
   const [notice, setNotice] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const [submitOperation, startNewOperation] = useOperationRequest();
   const save = useMutation({
     mutationFn: async () => {
       let receipt: string | undefined;
@@ -135,7 +136,6 @@ export function DieselForm({ tripId }: { tripId: string }) {
         const attachment = asRecord(uploaded.data.attachment);
         receipt = attachment ? String(attachment.id) : undefined;
       }
-      const uuid = clientUuidOrOmit(idempotencyKey);
       const body: Record<string, string | boolean> = {
         vehicle_id: vehicleId,
         fuel_pump_id: pumpId,
@@ -144,7 +144,6 @@ export function DieselForm({ tripId }: { tripId: string }) {
         payment_mode: payment,
         is_full_tank: fullTank === '1',
       };
-      if (uuid) body.client_uuid = uuid;
       if (tripId) body.trip_id = tripId;
       if (filledOn) body.filled_on = filledOn;
       if (rate.trim() !== '') {
@@ -153,10 +152,10 @@ export function DieselForm({ tripId }: { tripId: string }) {
       }
       if (notes) body.notes = notes;
       if (receipt) body.receipt_attachment_id = receipt;
-      return api.request({ method: 'POST', path: role === 'driver' ? '/driver/diesel-entries' : '/diesel-entries', body, idempotencyKey });
+      return submitOperation({ method: 'POST', path: role === 'driver' ? '/driver/diesel-entries' : '/diesel-entries', body });
     },
     onSuccess: async () => {
-      setIdempotencyKey(newIdempotencyKey());
+      startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'diesel') });
       router.back();
     },

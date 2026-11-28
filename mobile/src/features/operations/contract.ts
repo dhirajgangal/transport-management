@@ -64,11 +64,6 @@ export function tripListPath(input: { page: number; perPage?: number; status?: s
   return `/trips?${params.toString()}`;
 }
 
-export function newIdempotencyKey(): string {
-  const uuid = globalThis.crypto?.randomUUID?.();
-  return uuid ?? `tp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
 export function clientUuidOrOmit(key: string): string | undefined {
   return uuidPattern.test(key) ? key : undefined;
 }

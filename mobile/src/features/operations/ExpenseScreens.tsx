@@ -1,3 +1,4 @@
+import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -18,7 +19,7 @@ import { documentForm, pickPrivateDocument, sharePrivateAttachment, type PickedD
 import { asRecord } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
-import { canEnterExpenses, clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, stripDriverTree, textOf } from '@/features/operations/contract';
+import { canEnterExpenses, mutationRefusedOffline, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadExpenses, readClassified } from '@/features/operations/operationsApi';
 import { useEntryRead } from '@/features/operations/useEntryRead';
 import { tenantKey } from '@/session/identityBoundary';
@@ -107,7 +108,7 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<PickedDocument | null>(null);
   const [notice, setNotice] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const [submitOperation, startNewOperation] = useOperationRequest();
   const save = useMutation({
     mutationFn: async () => {
       let receipt: string | undefined;
@@ -120,23 +121,21 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
         const attachment = asRecord(uploaded.data.attachment);
         receipt = attachment ? String(attachment.id) : undefined;
       }
-      const uuid = clientUuidOrOmit(idempotencyKey);
       const body: Record<string, string> = {
         trip_id: trip,
         expense_category_id: categoryId,
         amount: amount.trim(),
         expense_date: date.trim(),
       };
-      if (uuid) body.client_uuid = uuid;
       if (name.trim()) body.expense_name = name.trim();
       if (description.trim()) body.expense_description = description.trim();
       if (loadId.trim()) body.trip_load_id = loadId.trim();
       if (notes.trim()) body.notes = notes.trim();
       if (receipt) body.receipt_attachment_id = receipt;
-      return api.request({ method: 'POST', path: role === 'driver' ? '/driver/trip-expenses' : '/trip-expenses', body, idempotencyKey });
+      return submitOperation({ method: 'POST', path: role === 'driver' ? '/driver/trip-expenses' : '/trip-expenses', body });
     },
     onSuccess: async () => {
-      setIdempotencyKey(newIdempotencyKey());
+      startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'expenses') });
       router.back();
     },

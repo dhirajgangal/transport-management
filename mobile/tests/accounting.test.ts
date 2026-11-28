@@ -1,5 +1,5 @@
 import { tabsForRole } from '@/navigation/shell';
-import { newIdempotencyKey } from '@/features/operations/contract';
+import { newIdempotencyKey } from '@/session/operationIntent';
 import {
   allocationDecision,
   distributionPostingOffered,

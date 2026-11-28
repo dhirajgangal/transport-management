@@ -1,3 +1,4 @@
+import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -21,11 +22,9 @@ import {
   canManageTrips,
   canReadCommercial,
   canReadProfit,
-  clientUuidOrOmit,
   compensationQuoteBody,
   MILEAGE_METHODS,
   mutationRefusedOffline,
-  newIdempotencyKey,
   orderedLoads,
   textOf,
   tripActionsForRole,
@@ -136,7 +135,7 @@ export function TripDetail({ id }: { id: number }) {
   const [advanceAmount, setAdvanceAmount] = useState('');
   const [advanceDate, setAdvanceDate] = useState('');
   const [advanceKind, setAdvanceKind] = useState('initial');
-  const [advanceKey, setAdvanceKey] = useState(newIdempotencyKey);
+  const [submitOperation, startNewOperation] = useOperationRequest();
 
   const act = useMutation({
     mutationFn: async (action: string) => {
@@ -184,13 +183,10 @@ export function TripDetail({ id }: { id: number }) {
 
   const addAdvance = useMutation({
     mutationFn: async () => {
-      const uuid = clientUuidOrOmit(advanceKey);
-      return api.request({
+      return submitOperation({
         method: 'POST',
         path: `/trips/${id}/advances`,
-        idempotencyKey: advanceKey,
         body: {
-          ...(uuid ? { client_uuid: uuid } : {}),
           amount: advanceAmount.trim(),
           advance_date: advanceDate.trim(),
           advance_kind: advanceKind,
@@ -200,7 +196,7 @@ export function TripDetail({ id }: { id: number }) {
       });
     },
     onSuccess: async () => {
-      setAdvanceKey(newIdempotencyKey());
+      startNewOperation();
       setAdvanceAmount('');
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-advances', id) });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-settlement', id) });

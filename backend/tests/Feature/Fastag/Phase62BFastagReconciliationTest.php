@@ -61,6 +61,14 @@ class Phase62BFastagReconciliationTest extends TestCase
             'file' => UploadedFile::fake()->createWithContent('statement.csv', $csv),
         ])->assertCreated()->json('data.statement_import');
 
+        $this->asOwnerMultipart($ctx, 'POST', '/api/v1/accounting/fastag/statement-imports', [
+            'fastag_account_id' => $acct,
+            'idempotency_key' => 'stmt-csv-1',
+        ], [
+            'file' => UploadedFile::fake()->createWithContent('statement.csv', $csv),
+        ])->assertCreated()->assertJsonPath('data.statement_import.id', $import['id']);
+        $this->assertDatabaseCount('fastag_statement_imports', 1);
+
         $this->assertSame('inspected', $import['status']);
         $this->assertTrue($import['financial_posting_blocked']);
 

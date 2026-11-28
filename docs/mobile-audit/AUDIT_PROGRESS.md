@@ -1,5 +1,13 @@
 # Mobile Recovery Audit — progress checkpoint
 
+## 28 November 2026 · A2.3 at human approval
+
+Native double-confirm tests posted ₹31 received, ₹12 paid and ₹5 transferred, one document and balanced journal per transaction. Each of the two explicit allocations applied ₹7. Final synthetic bank/cash balances were ₹14/₹5. TypeScript and ESLint passed, Jest passed 95 tests, and focused Laravel passed 13 tests with 112 assertions. Transfer server replay and same-terms journal collisions remain open, alongside successful Android CSV upload and native compensation accrual. [Before/after ledger evidence and gate](../CODEX_HANDOFF.md)
+
+## 28 November 2026 · A2.2 at human approval
+
+A2.1 accepted. A2.2 passed TypeScript, ESLint, 89 Jest tests across 11 suites and 13 Laravel tests with 105 assertions on isolated transportpro_testing. Verified trip and statement replay, key rotation, lost acknowledgements, identity boundaries and the multipart encoder failure. Successful Android CSV upload and native compensation posting remain unverified. [Endpoint matrix](MUTATION_ENDPOINT_MATRIX.md) · [Checkpoint](../CODEX_HANDOFF.md)
+
 ## A2.1 Shared Mutation Guard · at approval gate · 28 November 2026
 
 Integrated FASTag suggestion and approval, compensation accrual, and FASTag statement import. Seven focused tests passed. Full Jest passed 81 tests across 10 suites. TypeScript and ESLint passed. On Android a matched synthetic FASTag record produced one approved link and zero journals after repeated taps. One picker opened for repeated import taps. The CSV upload showed a network error and zero rows matched its hash in `transportpro_testing`. Successful multipart upload and native compensation accrual remain unverified. [Handoff and integration gaps](../CODEX_HANDOFF.md) · [Approved link](evidence/a2-1/04-link-approved.png)

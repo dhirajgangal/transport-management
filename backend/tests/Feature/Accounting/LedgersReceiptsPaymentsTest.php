@@ -22,6 +22,7 @@ use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\TripLoad;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\OperationsTestHelpers;
 use Tests\Support\TenantTestHelpers;
@@ -435,6 +436,73 @@ class LedgersReceiptsPaymentsTest extends TestCase
             'client_uuid' => (string) Str::uuid(),
         ])->assertStatus(422)
             ->assertJsonPath('error.code', 'allocation_exceeds_outstanding');
+    }
+
+    public function test_settlement_source_keys_and_failed_allocations(): void
+    {
+        $ctx = $this->seedOperationalFleet('A23');
+        $cash = $this->createCashAccount($ctx);
+        $foreign = $this->seedOperationalFleet('A23X');
+        $otherCash = $this->createCashAccount($foreign);
+
+        foreach (['party-receipts', 'pump-payments'] as $endpoint) {
+            $receipt = $endpoint === 'party-receipts';
+            $table = $receipt ? 'party_receipts' : 'pump_payments';
+            $key = (string) Str::uuid();
+            $post = fn (array $body) => $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/'.$endpoint, $body, ['Idempotency-Key' => $key]);
+            $body = [
+                ($receipt ? 'party_id' : 'fuel_pump_id') => $ctx[$receipt ? 'party' : 'pump']->id,
+                ($receipt ? 'receipt_date' : 'payment_date') => now()->toDateString(),
+                'amount' => '12.00', 'client_uuid' => $key, 'payment_account_id' => $cash->id,
+            ];
+            $journals = DB::table('journal_entries')->count();
+            $post(array_replace($body, ['payment_account_id' => $otherCash->id]))->assertNotFound();
+            $post($body + ['allocations' => [[($receipt ? 'receivable_id' : 'payable_id') => 999999, 'amount' => '2.00']]])->assertNotFound();
+            $this->assertDatabaseCount($table, 0);
+            $this->assertDatabaseCount('payment_allocations', 0);
+            $this->assertDatabaseCount('journal_entries', $journals);
+
+            $post($body)->assertCreated();
+            $duplicate = $post($body);
+            $this->assertFalse($duplicate->isSuccessful());
+            $post(array_replace($body, ['amount' => '13.00']))->assertConflict()->assertJsonPath('error.code', 'source_posting_conflict');
+            $this->assertDatabaseCount($table, 1);
+            $this->assertDatabaseCount('journal_entries', $journals + 1);
+            $post(array_replace($body, ['client_uuid' => (string) Str::uuid()]))->assertCreated();
+            $this->assertDatabaseCount($table, 2);
+            $this->assertDatabaseCount('journal_entries', $journals + 2);
+        }
+    }
+
+    public function test_transfer_route_replay_limitations_and_tenant_scope(): void
+    {
+        $ctx = $this->seedOperationalFleet('A23T');
+        $cash = $this->createCashAccount($ctx);
+        $bank = $this->createCashAccount($ctx, 'Bank', 'bank');
+        $bank->update(['gl_account_id' => Account::query()->where('company_id', $ctx['company']->id)->where('code', '1010')->sole()->id]);
+        $other = $this->createCashAccount($this->seedOperationalFleet('A23Y'));
+        $key = (string) Str::uuid();
+        $body = [
+            'from_payment_account_id' => $cash->id, 'to_payment_account_id' => $bank->id,
+            'transfer_date' => now()->toDateString(), 'amount' => '5.00', 'client_uuid' => $key,
+        ];
+        $post = fn (array $data) => $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/payment-account-transfers', $data, ['Idempotency-Key' => $data['client_uuid']]);
+        $post(array_replace($body, ['to_payment_account_id' => $other->id]))->assertNotFound();
+        $post(array_replace($body, ['to_payment_account_id' => $cash->id]))->assertUnprocessable();
+        $this->assertDatabaseCount('payment_account_transfers', 0);
+        $first = $post($body)->assertCreated()->json('data.transfer');
+        // Characterizes the current blocker. Replace these expectations when HTTP replay is implemented.
+        $repeat = $post($body)->assertCreated()->json('data.transfer');
+        $this->assertNotSame($first['id'], $repeat['id']);
+        $this->assertSame($first['journal_entry_id'], $repeat['journal_entry_id']);
+        $new = $post(array_replace($body, ['client_uuid' => (string) Str::uuid()]))->assertCreated()->json('data.transfer');
+        $this->assertSame($first['journal_entry_id'], $new['journal_entry_id']);
+        $changed = $post(array_replace($body, ['amount' => '7.00']))->assertCreated()->json('data.transfer');
+        $this->assertNotSame($first['journal_entry_id'], $changed['journal_entry_id']);
+        $this->assertDatabaseCount('payment_account_transfers', 4);
+        $this->assertDatabaseCount('journal_entries', 2);
+        $this->assertDatabaseCount('payment_allocations', 0);
+        $this->assertSame('12.00', $this->accountDebitBalance($ctx['company']->id, '1010'));
     }
 
     private function createCashAccount(array $ctx, string $name = 'Main Cash', string $type = 'cash'): PaymentAccount

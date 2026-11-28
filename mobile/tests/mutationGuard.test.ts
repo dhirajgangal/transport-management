@@ -15,6 +15,7 @@ import { currentIdentity, pauseProtectedWork, resetIdentityBoundaryForTests, tra
 import { runGuardedMutation } from '@/session/mutationGuard';
 
 jest.mock('@/api/runtime', () => ({ api: { request: jest.fn() } }));
+jest.mock('expo-file-system', () => ({ File: class { async bytes() { return new Uint8Array([65]); } } }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 
 const request = jest.mocked(api.request);
@@ -130,4 +131,30 @@ it('releases the import lock after a picker error or cancellation', async () => 
   await runGuardedMutation({ ...state, action: importFastagStatement });
   expect(state.onSuccess).toHaveBeenCalledWith(false);
   expect(request).not.toHaveBeenCalled();
+});
+
+it('reproduces the URI encoder failure and encodes the production CSV and its stable key on manual retry', async () => {
+  // Exercise the encoder installed by the pinned Expo SDK global fetch.
+  const { convertFormDataAsync } = jest.requireActual('../node_modules/expo/src/winter/fetch/convertFormData');
+  const legacy = { entries: () => [['file', { uri: 'file:///statement.csv', name: 'statement.csv', type: 'text/csv' }]] };
+  await expect(convertFormDataAsync(legacy)).rejects.toThrow('Unsupported FormDataPart implementation');
+  const { installFormDataPatch } = jest.requireActual('../node_modules/expo/src/winter/FormData');
+  const previous = globalThis.FormData;
+  globalThis.FormData = installFormDataPatch(jest.requireActual('react-native/Libraries/Network/FormData').default);
+  try {
+    pick.mockResolvedValue(selected);
+    request.mockRejectedValueOnce({ status: null });
+    await expect(importFastagStatement(() => {})).rejects.toMatchObject({ status: null });
+    await importFastagStatement(() => {});
+    const encoded = await Promise.all(request.mock.calls.map(async ([{ formData }]) => {
+      const result = await convertFormDataAsync(formData, 'test-boundary');
+      return String.fromCharCode(...result.body);
+    }));
+    expect(encoded[0]).toContain('filename="statement.csv"');
+    expect(encoded[0]).toContain('\r\nA\r\n');
+    expect(encoded[0]).toContain('name="idempotency_key"');
+    expect(encoded[1]).toBe(encoded[0]);
+  } finally {
+    globalThis.FormData = previous;
+  }
 });

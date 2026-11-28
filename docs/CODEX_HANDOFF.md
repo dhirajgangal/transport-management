@@ -1,5 +1,31 @@
 # TransportPro · Codex checkpoint
 
+## 28 November 2026 · A2.3 human approval gate
+
+A2.2 accepted. Mobile receipt, pump payment and transfer confirmations now use the shared guard and stable operation request. Explicit allocations remain on the create request. An ambiguous result blocks that type across form remounts for the current identity generation. The three forms remount on a kind change after native verification exposed stale field values. The partially filled form was stopped before submission. General record-selection issues remain with A3.
+
+**Native evidence.** Expo Go, Medium_Phone emulator-5554, synthetic QA_LOGISTICS owner, API health confirmed transportpro_testing. Two confirmation taps per transaction. Starting ledger had two fixture opening journals, zero settlements and zero allocations. The before/after data below came from MySQL.
+
+| Posting | Bank / cash before → after (₹) | Allocation and outstanding (₹) | Documents / allocations / journals added | Journal debit = credit |
+|---|---|---|---|---|
+| Party receipt #1 | 0 / 0 → 31 / 0 | 7 applied, 24 unallocated. Receivable #1 100 → 93 | 1 / 1 / 1 | #3, 31 |
+| Pump payment #1 | 31 / 0 → 19 / 0 | 7 applied, 5 unallocated. Payable #1 100 → 93 | 1 / 1 / 1 | #4, 12 |
+| Transfer #1 | 19 / 0 → 14 / 5 | Both outstanding balances stayed at 93 | 1 / 0 / 1 | #5, 5 |
+
+The synthetic postings were retained in the testing database for review. TypeScript and ESLint passed. Full Jest passed 95 tests in 12 suites. Focused Laravel LedgersReceiptsPaymentsTest passed 13 tests and 112 assertions on a separate isolated transportpro_testing instance. Coverage includes repeated and changed keys, legitimate new submissions, cross-tenant targets and transactional rollback. No backend application code changed.
+
+**Open blocker.** The transfer endpoint can create multiple transfer rows linked to the same journal, including for distinct legitimate operations with identical terms. Receipt and pump payment routes reject duplicate document UUIDs without replaying success. [Exact endpoint findings](mobile-audit/MUTATION_ENDPOINT_MATRIX.md). Android CSV upload and native compensation accrual remain open. Next action is human review.
+
+## 28 November 2026 · A2.2 approval gate
+
+A2.1 accepted. A2.2 adds UUIDv4 submission intents to the existing mobile trip, advance, diesel, expense and keyed accounting forms. JSON replay uses stable wire bytes. An ambiguous response preserves the key. Manual replay is restricted to matching content on supported endpoints within the retry window. Statement upload uses its multipart key contract and compares the selected name and bytes. The previous header on FASTag approval had no server consumer and was removed. Application restart has no automatic replay or durable operation recovery. [Endpoint matrix and reconciliation procedure](mobile-audit/MUTATION_ENDPOINT_MATRIX.md)
+
+Changed mobile code includes operationIntent, operationRequest, useOperationRequest, the four operational forms, accounting EntryForm, guardedActions and the operations contract. Tests cover production submission functions, the SDK multipart encoder and Laravel multipart replay. No Laravel runtime change.
+
+Executed mobile typecheck, ESLint with zero warnings and Jest (89 tests, 11 suites). Focused Laravel IdempotencyTest and Phase62BFastagReconciliationTest passed 13 tests and 105 assertions on isolated transportpro_testing. Repeated trip creation and repeated keyed CSV upload each produced one corresponding database row.
+
+The prior CSV failure is reproducible in the installed Expo fetch encoder: its URI-only part raises Unsupported FormDataPart implementation before network delivery. The corrected part supplies the selected bytes. Encoder coverage passed. Successful Android CSV upload and native compensation accrual remain explicitly open. A2.3 requires human approval.
+
 ## 28 November 2026 · Correction A2.1 approval gate
 
 Driver Security Preflight is approved. A2.1 applies a shared mobile mutation guard to FASTag suggestion and approval, compensation accrual, and FASTag statement import. It acquires a synchronous lock per action scope and identity generation, reports submitting and error states, and releases the lock on cancellation or failure. The statement picker rechecks the identity before uploading. Stale completions cannot change the screen or invalidate the current company's queries. Each explicit submission makes at most one attempt.

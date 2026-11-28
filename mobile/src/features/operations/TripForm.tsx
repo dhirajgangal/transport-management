@@ -1,3 +1,4 @@
+import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,10 +18,8 @@ import { loadDropdowns } from '@/features/masters/masterApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import {
   canManageTrips,
-  clientUuidOrOmit,
   correctionReasonRequired,
   mutationRefusedOffline,
-  newIdempotencyKey,
   textOf,
   tripCreateAssignment,
   tripEditable,
@@ -67,7 +66,7 @@ export function TripForm({ id }: { id: number | null }) {
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const [submitOperation, startNewOperation] = useOperationRequest();
   const seeded = existing.data;
   const [seededId, setSeededId] = useState<number | null>(null);
   if (seeded && seededId !== id) {
@@ -91,10 +90,6 @@ export function TripForm({ id }: { id: number | null }) {
         throw new Error('both');
       }
       if (mode === 'create') {
-        const uuid = clientUuidOrOmit(idempotencyKey);
-        if (uuid) {
-          body.client_uuid = uuid;
-        }
         if (vehicleId && driverId) {
           body.vehicle_id = vehicleId;
           body.driver_id = driverId;
@@ -113,12 +108,12 @@ export function TripForm({ id }: { id: number | null }) {
         body.correction_reason = reason.trim();
       }
       if (mode === 'create') {
-        return api.request({ method: 'POST', path: '/trips', body, idempotencyKey });
+        return submitOperation({ method: 'POST', path: '/trips', body });
       }
       return api.request({ method: 'PATCH', path: `/trips/${id}`, body });
     },
     onSuccess: async () => {
-      setIdempotencyKey(newIdempotencyKey());
+      startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
       router.back();

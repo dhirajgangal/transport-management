@@ -1,5 +1,13 @@
 # Mobile master issue register
 
+## 28 November 2026 · A2.3
+
+A-FIN-03 / TEST-01 remain partial. Guarded mobile double confirmation produced one receipt, payment and transfer each with balanced journals. Laravel transfer replay remains unsafe: two distinct documents can share one journal even when two legitimate same-terms transfers carry different client keys. Receipt and payment create routes have document uniqueness without response replay. Ambiguous mobile submissions block further submissions of that type for the identity generation. Native CSV upload and compensation accrual remain open. [Contract and rollback evidence](MUTATION_ENDPOINT_MATRIX.md)
+
+## 28 November 2026 · A2.2
+
+A-FIN-03 and TEST-01 remain partial. Stable UUIDv4 keys, explicit replay, changed-payload handling, identity isolation and expiry checks now cover the mobile paths listed in the [endpoint matrix](MUTATION_ENDPOINT_MATRIX.md). A-SEC-05 is addressed for operation keys. Device identification is outside this correction. A-FUNC-04 CSV transport cause reproduced with Expo's encoder and corrected in the mobile action. Successful native CSV upload and compensation accrual remain open. A-FUNC-06 attachment reuse remains open.
+
 ## A2.1 Shared Mutation Guard · 28 November 2026
 
 **A-FIN-03 · PARTIAL · At approval gate.** FASTag suggestion and approval, compensation accrual, and statement import now share synchronous in-flight locking and identity checks. Android and MySQL verified one approved synthetic FASTag link and no journal. Focused tests verify one request per overlapping submission, lock release, and stale callback suppression. TEST-01 remains open for lost responses and server idempotency. A-FUNC-04 improved for the statement picker. Remaining financial forms and trip lifecycle paths, attachment reuse, and A-SEC-05 identifiers remain open. [Handoff and results](../CODEX_HANDOFF.md)

@@ -7,5 +7,5 @@ const kinds: EntryKind[] = ['receipt', 'payment', 'loan', 'cash-credit', 'capita
 export default function EntryRoute() {
   const params = useLocalSearchParams<{ kind?: string; account?: string }>();
   const kind = kinds.find((item) => item === params.kind) ?? 'receipt';
-  return <EntryForm kind={kind} accountId={params.account} />;
+  return <EntryForm key={kind === 'receipt' || kind === 'payment' || kind === 'transfer' ? kind : 'entry'} kind={kind} accountId={params.account} />;
 }

@@ -1,3 +1,4 @@
+import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -13,11 +14,12 @@ import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { allocationDecision, fixedExpensePostingOffered } from '@/features/accounting/contract';
+import { postSettlement } from '@/features/accounting/settlementRequest';
 import { accrueCompensation, compensationAccrualScope } from '@/features/accounting/guardedActions';
 import { useMutationGuard } from '@/session/useMutationGuard';
 import { loadRows } from '@/features/accounting/accountingApi';
 import { ChoiceChips } from '@/features/operations/ChoiceChips';
-import { clientUuidOrOmit, mutationRefusedOffline, newIdempotencyKey, textOf } from '@/features/operations/contract';
+import { mutationRefusedOffline, textOf } from '@/features/operations/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
@@ -68,8 +70,9 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   const [targetId, setTargetId] = useState(accountId ?? '');
   const [notice, setNotice] = useState('');
   const accrual = useMutationGuard(compensationAccrualScope, t('error.body'));
+  const settlement = useMutationGuard('settlement-' + kind, t('error.body'));
   const [confirming, setConfirming] = useState(false);
-  const [key, setKey] = useState(newIdempotencyKey);
+  const [submitOperation, startNewOperation] = useOperationRequest();
   const entries = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'compensation-entries', tripId),
     enabled: kind === 'compensation' && tripId.trim() !== '',
@@ -78,29 +81,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   });
   const save = useMutation({
     mutationFn: async () => {
-      const uuid = clientUuidOrOmit(key);
       const body: Record<string, string> = {};
-      if (uuid) body.client_uuid = uuid;
-      if (kind === 'receipt' || kind === 'payment') {
-        const decision = allocationDecision(allocationId, allocationAmount);
-        if (decision.status === 'incomplete') {
-          throw new Error('allocation_incomplete');
-        }
-        const payload: Record<string, unknown> = kind === 'receipt'
-          ? { party_id: Number(partyId), payment_account_id: Number(paymentAccountId), receipt_date: date.trim(), amount: amount.trim(), ...(uuid ? { client_uuid: uuid } : {}) }
-          : { fuel_pump_id: Number(pumpId), payment_account_id: Number(paymentAccountId), payment_date: date.trim(), amount: amount.trim(), ...(uuid ? { client_uuid: uuid } : {}) };
-        if (decision.status === 'include') {
-          payload.allocations = [kind === 'receipt'
-            ? { receivable_id: Number(decision.id), amount: decision.amount }
-            : { payable_id: Number(decision.id), amount: decision.amount }];
-        }
-        return api.request({
-          method: 'POST',
-          path: kind === 'receipt' ? '/accounting/party-receipts' : '/accounting/pump-payments',
-          body: payload,
-          idempotencyKey: key,
-        });
-      }
       if (kind === 'loan') {
         return api.request({ method: 'POST', path: '/accounting/vehicle-loans', body: { vehicle_id: Number(vehicleId), lender_name: lender.trim(), start_date: date.trim(), original_principal: amount.trim(), terms_complete: false } });
       }
@@ -110,85 +91,64 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       if (kind === 'capital') {
         Object.assign(body, { partner_id: partnerId, transaction_type: capitalType, transaction_date: date.trim(), amount: amount.trim() });
         if (paymentAccountId) body.payment_account_id = paymentAccountId;
-        return api.request({ method: 'POST', path: '/accounting/capital-transactions', body, idempotencyKey: key });
+        return submitOperation({ method: 'POST', path: '/accounting/capital-transactions', body });
       }
       if (kind === 'fixed') {
         Object.assign(body, { vehicle_id: vehicleId, expense_code: name.trim(), expense_date: date.trim(), amount: amount.trim() });
-        return api.request({ method: 'POST', path: '/accounting/vehicle-fixed-expenses/enter', body, idempotencyKey: key });
+        return submitOperation({ method: 'POST', path: '/accounting/vehicle-fixed-expenses/enter', body });
       }
       if (kind === 'fastag') {
         return api.request({ method: 'POST', path: '/accounting/fastag-accounts', body: { name: name.trim(), provider_name: 'Manual', ...(vehicleId ? { vehicle_id: Number(vehicleId) } : {}) } });
       }
       if (kind === 'recharge') {
         Object.assign(body, { amount: amount.trim(), transaction_date: date.trim(), payment_account_id: paymentAccountId });
-        return api.request({ method: 'POST', path: `/accounting/fastag-accounts/${accountId}/recharges`, body, idempotencyKey: key });
+        return submitOperation({ method: 'POST', path: `/accounting/fastag-accounts/${accountId}/recharges`, body });
       }
       if (kind === 'emi') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/vehicle-loans/${targetId.trim()}/payments`,
-          idempotencyKey: key,
-          body: { amount: amount.trim(), payment_date: date.trim(), ...(paymentAccountId ? { payment_account_id: Number(paymentAccountId) } : {}), ...(uuid ? { client_uuid: uuid } : {}) },
+          body: { amount: amount.trim(), payment_date: date.trim(), ...(paymentAccountId ? { payment_account_id: Number(paymentAccountId) } : {}) },
         });
       }
       if (kind === 'salary-pay') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/driver-compensation-entries/${targetId.trim()}/payments`,
-          idempotencyKey: key,
-          body: { payment_account_id: Number(paymentAccountId), payment_date: date.trim(), ...(amount.trim() ? { amount: amount.trim() } : {}), ...(uuid ? { client_uuid: uuid } : {}) },
+          body: { payment_account_id: Number(paymentAccountId), payment_date: date.trim(), ...(amount.trim() ? { amount: amount.trim() } : {}) },
         });
       }
       if (kind === 'drawdown' || kind === 'repay') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/cash-credit-facilities/${targetId.trim()}/${kind === 'drawdown' ? 'drawdowns' : 'principal-repayments'}`,
-          idempotencyKey: key,
-          body: { amount: amount.trim(), transaction_date: date.trim(), payment_account_id: Number(paymentAccountId), ...(uuid ? { client_uuid: uuid } : {}) },
+          body: { amount: amount.trim(), transaction_date: date.trim(), payment_account_id: Number(paymentAccountId) },
         });
       }
       if (kind === 'interest') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/cash-credit-facilities/${targetId.trim()}/interest-charges`,
-          idempotencyKey: key,
           body: {
             amount: amount.trim(),
             transaction_date: date.trim(),
             settlement_mode: paymentAccountId ? 'pay_cash' : 'charge_to_facility',
             ...(paymentAccountId ? { payment_account_id: Number(paymentAccountId) } : {}),
-            ...(uuid ? { client_uuid: uuid } : {}),
           },
         });
       }
       if (kind === 'aggregate') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/fastag-accounts/${targetId.trim()}/aggregate-tolls`,
-          idempotencyKey: key,
-          body: { granularity, funding_source: 'wallet', amount: amount.trim(), transaction_date: date.trim(), ...(tripId.trim() ? { trip_id: Number(tripId) } : {}), ...(uuid ? { client_uuid: uuid } : {}) },
+          body: { granularity, funding_source: 'wallet', amount: amount.trim(), transaction_date: date.trim(), ...(tripId.trim() ? { trip_id: Number(tripId) } : {}) },
         });
       }
       if (kind === 'refund') {
-        return api.request({
+        return submitOperation({
           method: 'POST',
           path: `/accounting/fastag-accounts/${targetId.trim()}/refunds`,
-          idempotencyKey: key,
-          body: { amount: amount.trim(), transaction_date: date.trim(), refund_of: refundOf, ...(uuid ? { client_uuid: uuid } : {}) },
-        });
-      }
-      if (kind === 'transfer') {
-        return api.request({
-          method: 'POST',
-          path: '/accounting/payment-account-transfers',
-          idempotencyKey: key,
-          body: {
-            from_payment_account_id: Number(paymentAccountId),
-            to_payment_account_id: Number(toAccountId),
-            transfer_date: date.trim(),
-            amount: amount.trim(),
-            ...(uuid ? { client_uuid: uuid } : {}),
-          },
+          body: { amount: amount.trim(), transaction_date: date.trim(), refund_of: refundOf },
         });
       }
       if (kind !== 'toll') {
@@ -196,10 +156,10 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       }
       Object.assign(body, { amount: amount.trim(), transaction_date: date.trim() });
       if (tripId.trim()) body.trip_id = tripId.trim();
-      return api.request({ method: 'POST', path: `/accounting/fastag-accounts/${targetId.trim()}/toll-transactions`, body, idempotencyKey: key });
+      return submitOperation({ method: 'POST', path: `/accounting/fastag-accounts/${targetId.trim()}/toll-transactions`, body });
     },
     onSuccess: async () => {
-      setKey(newIdempotencyKey());
+      startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
       router.back();
     },
@@ -219,7 +179,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       {kind === 'refund' ? <AppText muted>{t('accounts.refundNote')}</AppText> : null}
       {kind === 'capital' ? <AppText muted>{t('accounts.distributionBlocked')}</AppText> : null}
       {classified && !shouldEndSession(classified) ? <AppText style={{ color: colors.error }}>{classified.message}</AppText> : null}
-      {accrual.error || notice ? <AppText style={{ color: colors.error }}>{accrual.error ?? notice}</AppText> : null}
+      {settlement.error || accrual.error || notice ? <AppText style={{ color: colors.error }}>{settlement.error ?? accrual.error ?? notice}</AppText> : null}
       {kind === 'receipt' ? <ChoiceChips value={partyId} onChange={setPartyId} options={(options.data?.parties ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'payment' ? <ChoiceChips value={pumpId} onChange={setPumpId} options={(options.data?.fuel_pumps ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'capital' ? <ChoiceChips value={partnerId} onChange={setPartnerId} options={(options.data?.partners ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
@@ -260,7 +220,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
           ))}
         </View>
       ) : (
-        <AppButton label={t('ops.save')} disabled={save.isPending} onPress={() => {
+        <AppButton label={t('ops.save')} disabled={save.isPending || settlement.submitting} accessibilityState={{ busy: settlement.submitting || save.isPending }} onPress={() => {
           if (mutationRefusedOffline(online)) {
             setNotice(t('ops.offline'));
             return;
@@ -279,7 +239,17 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          save.mutate();
+          if (kind === 'receipt' || kind === 'payment' || kind === 'transfer') {
+            setNotice('');
+            void settlement.submit(() => postSettlement(submitOperation, {
+              kind, partyId, pumpId, paymentAccountId, toAccountId, allocationId, allocationAmount, amount, date,
+            }), () => {
+              void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
+              router.back();
+            });
+          } else {
+            save.mutate();
+          }
         }}
       />
     </ScrollView>
