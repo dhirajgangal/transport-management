@@ -3,7 +3,14 @@ import { Skeleton } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
 import { ApiRequestError } from '@/api/errors'
 
+import { useSessionLock } from '@/features/auth/sessionBoundary'
+
 export function RequirePlatform() {
+  const lock = useSessionLock((state) => state.lock)
+  return lock ? <Navigate to="/login" replace /> : <VerifiedPlatform />
+}
+
+function VerifiedPlatform() {
   const session = useSession()
   if (session.isLoading) return <div className="p-6"><Skeleton className="h-10 w-40" /></div>
   if (session.error instanceof ApiRequestError && session.error.code === 'forbidden') {

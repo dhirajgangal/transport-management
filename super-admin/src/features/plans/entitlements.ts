@@ -78,7 +78,19 @@ export const emptyVersionDraft = (): VersionDraft => ({
 
 const MONEY = /^\d+(\.\d{1,2})?$/
 
+const limitKeys = ['limit_vehicles', 'limit_drivers', 'limit_users', 'limit_storage_bytes'] as const
+
+function invalidInteger(text: string, minimum: number) {
+  return text !== '' && (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text)) || Number(text) < minimum)
+}
+
+export function invalidPlanNumbers(draft: VersionDraft) {
+  return limitKeys.some((key) => invalidInteger(draft[key], 0)) ||
+    (draft.trial_enabled && invalidInteger(draft.trial_days, 1))
+}
+
 export function versionPayload(draft: VersionDraft): SaasPlanVersionInput {
+  if (invalidPlanNumbers(draft)) throw new RangeError('Invalid plan limit or trial duration')
   const payload: SaasPlanVersionInput = {
     trial_enabled: draft.trial_enabled,
     feature_codes: draft.feature_codes,
@@ -89,15 +101,9 @@ export function versionPayload(draft: VersionDraft): SaasPlanVersionInput {
   const yearly = draft.price_yearly.trim()
   if (monthly) payload.price_monthly = monthly
   if (yearly) payload.price_yearly = yearly
-  if (draft.trial_enabled && draft.trial_days.trim()) payload.trial_days = Number.parseInt(draft.trial_days, 10)
-  const limits = {
-    limit_vehicles: draft.limit_vehicles,
-    limit_drivers: draft.limit_drivers,
-    limit_users: draft.limit_users,
-    limit_storage_bytes: draft.limit_storage_bytes,
-  } as const
-  for (const [key, value] of Object.entries(limits)) {
-    if (value.trim()) payload[key as keyof typeof limits] = Number.parseInt(value, 10)
+  if (draft.trial_enabled && draft.trial_days.trim()) payload.trial_days = Number(draft.trial_days)
+  for (const key of limitKeys) {
+    if (draft[key] !== '') payload[key] = Number(draft[key])
   }
   return payload
 }

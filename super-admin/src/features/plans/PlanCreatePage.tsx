@@ -1,3 +1,4 @@
+import { ReadOnlyNotice, useCanManagePlatform } from '@/features/auth/permissions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,7 +7,7 @@ import { ApiRequestError } from '@/api/errors'
 import { createPlan, listFeatures } from '@/api/saas'
 import { Button, Card, FieldError, TextField } from '@/components/ui'
 import { PlatformPageHeader } from '@/components/platform'
-import { emptyVersionDraft, moneyError, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
+import { emptyVersionDraft, invalidPlanNumbers, moneyError, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
 import { PlanEditor, type PlanTab } from '@/features/plans/PlanEditor'
 import { PlanPreview } from '@/features/plans/PlanPreview'
 import { VersionForm } from '@/features/plans/VersionForm'
@@ -14,6 +15,7 @@ import { VersionForm } from '@/features/plans/VersionForm'
 export function PlanCreatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canManage = useCanManagePlatform()
   const queryClient = useQueryClient()
   const features = useQuery({ queryKey: ['saas-features'], queryFn: ({ signal }) => listFeatures(signal) })
   const [name, setName] = useState('')
@@ -47,6 +49,12 @@ export function PlanCreatePage() {
       setTab('overview')
       return
     }
+    if (invalidPlanNumbers(draft)) {
+      setLocalError(t('plans.invalidLimit'))
+      setErrorTab('pricing')
+      setTab('pricing')
+      return
+    }
     if (moneyError(draft.price_monthly) || moneyError(draft.price_yearly) || (draft.currency.trim() && !/^[A-Za-z]{3}$/.test(draft.currency.trim()))) {
       setLocalError(t('plans.decimalInvalid'))
       setErrorTab('pricing')
@@ -54,6 +62,7 @@ export function PlanCreatePage() {
       return
     }
     setLocalError(null)
+    if (!canManage) return
     mutation.mutate()
   }
 
@@ -67,13 +76,14 @@ export function PlanCreatePage() {
   return (
     <form onSubmit={onSubmit}>
       <PlatformPageHeader eyebrow={t('plans.eyebrow')} title={t('plans.createTitle')} actions={<Button tone="ghost" asChild><Link to="/plans">{t('common.back')}</Link></Button>} />
+      <ReadOnlyNotice />
       <PlanEditor
         tab={tab}
         onTab={setTab}
         notices={notices}
         disabledTabs={['history']}
         actions={(
-          <Button type="submit" data-testid="save-plan" disabled={mutation.isPending}>
+          <Button type="submit" data-testid="save-plan" disabled={mutation.isPending || !canManage}>
             {mutation.isPending ? t('common.loading') : t('common.save')}
           </Button>
         )}

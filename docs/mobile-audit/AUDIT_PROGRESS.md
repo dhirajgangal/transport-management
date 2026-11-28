@@ -1,5 +1,21 @@
 # Mobile Recovery Audit — progress checkpoint
 
+## 28 November 2026 · Saved-transfer response handling at human review
+
+Final-review findings M1 and M3 corrected and covered by Jest. No emulator run for these changes. [Checkpoint](../CODEX_HANDOFF.md)
+
+## 28 November 2026 · Transfer cancellation at human review
+
+The discard race found in the final review is corrected (ADR-057) and verified on the emulator against a throwaway database. [Checkpoint](../CODEX_HANDOFF.md)
+
+## 28 November 2026 · Restart-safe transfers at human review
+
+ADR-056 implemented. Backend, Jest and Android emulator checks passed on throwaway databases. [Checkpoint](../CODEX_HANDOFF.md)
+
+## 28 November 2026 · Transfer replay correction at human review
+
+Server transfer replay and same-terms journal collisions are corrected and covered by feature, multi-process and mobile tests. No native run. [Checkpoint](../CODEX_HANDOFF.md)
+
 ## 28 November 2026 · A2.3 at human approval
 
 Native double-confirm tests posted ₹31 received, ₹12 paid and ₹5 transferred, one document and balanced journal per transaction. Each of the two explicit allocations applied ₹7. Final synthetic bank/cash balances were ₹14/₹5. TypeScript and ESLint passed, Jest passed 95 tests, and focused Laravel passed 13 tests with 112 assertions. Transfer server replay and same-terms journal collisions remain open, alongside successful Android CSV upload and native compensation accrual. [Before/after ledger evidence and gate](../CODEX_HANDOFF.md)

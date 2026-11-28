@@ -6,7 +6,6 @@ use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasPaymentAttempt;
 use App\Domain\SaaS\Models\SaasPlan;
-use App\Domain\SaaS\Models\SaasPlanChangeRequest;
 use App\Domain\SaaS\Models\SaasSubscription;
 use App\Domain\SaaS\Models\SaasSubscriptionEvent;
 use App\Domain\SaaS\Services\EntitlementService;
@@ -240,11 +239,24 @@ class SaasPlatformController extends Controller
         return ApiResponse::success(['subscription' => $sub]);
     }
 
-    public function applyPlanChange(Request $request, int $changeRequest): JsonResponse
+    /**
+     * Replaced by applyCompanyPlanChange (B1-S1). The global route took only a request ID, so an
+     * operator could apply another company's request. It now changes nothing.
+     */
+    public function applyPlanChange(int $changeRequest): JsonResponse
     {
-        $req = SaasPlanChangeRequest::query()->withoutGlobalScope('company')->whereKey($changeRequest)->firstOrFail();
+        return ApiResponse::error(
+            'route_replaced',
+            'Use POST /api/v1/platform/saas/companies/{company}/plan-change-requests/{changeRequest}/apply.',
+            410,
+        );
+    }
+
+    /** B1-S1: applies a plan-change request only when it belongs to the company in the path. */
+    public function applyCompanyPlanChange(Request $request, int $company, int $changeRequest): JsonResponse
+    {
         try {
-            $sub = $this->lifecycle->applyPlanChange($req, $request->user());
+            $sub = $this->lifecycle->applyPlanChangeForCompany($company, $changeRequest, $request->user());
         } catch (SaaSException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
         }
@@ -258,6 +270,8 @@ class SaasPlatformController extends Controller
             'invoices' => SaasInvoice::query()->withoutGlobalScope('company')->where('company_id', $company)->orderByDesc('id')->limit(100)->get(),
             'payments' => SaasPaymentAttempt::query()->withoutGlobalScope('company')->where('company_id', $company)->orderByDesc('id')->limit(100)->get()->map(fn (SaasPaymentAttempt $payment): array => [
                 'id' => $payment->id,
+                // B1-S2: the stored invoice link, so a client can match a payment to its invoice.
+                'saas_invoice_id' => $payment->saas_invoice_id === null ? null : (int) $payment->saas_invoice_id,
                 'provider' => $payment->provider,
                 'provider_reference' => $payment->provider_reference,
                 'currency' => $payment->currency,

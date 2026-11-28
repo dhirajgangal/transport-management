@@ -18,6 +18,12 @@ Unchanged from Phase 0. Money amounts serialize as decimal **strings**.
 
 Create POSTs (`/trips`, `/diesel-entries`, `/trip-expenses`, `/vehicle-expenses`, `/trips/{id}/advances`) accept optional header `Idempotency-Key`. Scoped to company + user. Replay returns stored response; payload mismatch → `409 idempotency_conflict`.
 
+`POST /accounting/payment-account-transfers` accepts the same header and also requires a `client_uuid`. The UUID is unique per company and does not expire: repeating it returns the original transfer, and changed details or another user get `409 idempotency_conflict`. A new UUID is a new transfer with its own journal. Failed requests are not stored. `transfer_date` is `YYYY-MM-DD`; `amount` is an unsigned decimal string with at most 12 integer and 2 decimal digits (ADR-055).
+
+`GET /accounting/payment-account-transfers/{client_uuid}` requires `accounting.manage`, reads within the active company, and posts nothing. It returns the transfer, or `404 transfer_not_found`. Treat only that code as "not posted"; an unknown route also answers 404. A request still in flight can post after a "not found" answer (ADR-056). A cancelled `client_uuid` answers `409 transfer_cancelled`.
+
+`POST /accounting/payment-account-transfers/{client_uuid}/cancel` requires `accounting.manage` and takes no body. It returns `state: cancelled` when no request with that key can ever post, or `state: posted` with the transfer when it already had; both carry `client_uuid`. It is safe to repeat and posts no journal. Afterwards the transfer POST answers `409 transfer_cancelled` (ADR-057).
+
 ### Auth schemes
 
 | Client | Mechanism |
@@ -122,7 +128,9 @@ Login / register / password endpoints use Laravel `throttle` (typically 5–10 /
 | GET/POST | `/accounting/periods`, `/ensure`, `/{id}/lock` | Period foundation |
 | GET/POST | `/accounting/payment-accounts` | Cash/bank config |
 | GET | `/accounting/payment-accounts/{id}/statement` | Cash/bank statement |
-| POST | `/accounting/payment-account-transfers` | Transfer; no income/expense |
+| POST | `/accounting/payment-account-transfers` | Transfer; no income/expense. `client_uuid` required |
+| GET | `/accounting/payment-account-transfers/{client_uuid}` | Whether it posted; read-only; `transfer_not_found` if not, `transfer_cancelled` if cancelled |
+| POST | `/accounting/payment-account-transfers/{client_uuid}/cancel` | Make sure it never posts, or report that it has |
 | GET | `/accounting/reconciliation` | Synthetic engine check |
 
 No unrestricted journal create. Money arithmetic is BCMath (`docs/ACCOUNTING_PRECISION.md`).

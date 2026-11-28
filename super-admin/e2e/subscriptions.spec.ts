@@ -314,7 +314,7 @@ test('subscription detail shows the stored snapshot, limits, and guarded actions
   await expect(page.getByRole('alert')).toContainText('Trial extension only allowed for trial states.')
   await expect(page.getByRole('heading', { level: 1, name: 'Subscription 12' })).toBeVisible()
 
-  await page.route('**/api/v1/platform/saas/plan-change-requests/4/apply', (route) => route.fulfill({ json: subscriptionBody('active') }))
+  await page.route('**/api/v1/platform/saas/companies/7/plan-change-requests/4/apply', (route) => route.fulfill({ json: subscriptionBody('active') }))
   await page.getByTestId('plan-change-id').fill('4')
   await page.getByTestId('apply-plan-change').click()
   await page.getByRole('button', { name: 'Confirm' }).click()

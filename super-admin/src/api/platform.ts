@@ -77,6 +77,7 @@ export type InvoiceRow = {
 }
 
 export type PaymentRow = {
+  saas_invoice_id?: number | null
   id: number
   provider: string
   provider_reference: string | null
@@ -228,6 +229,7 @@ export function showBilling(companyId: number, signal?: AbortSignal) {
       invoices: body.data.invoices,
       payments: body.data.payments.map((payment) => ({
         id: payment.id,
+        saas_invoice_id: payment.saas_invoice_id,
         provider: payment.provider,
         provider_reference: payment.provider_reference,
         currency: payment.currency,
@@ -238,6 +240,12 @@ export function showBilling(companyId: number, signal?: AbortSignal) {
       })),
     },
   }))
+}
+
+// Billing history is already scoped to one company. Unlinked attempts stay in that history.
+export function latestInvoicePayment(payments: PaymentRow[] | undefined, invoiceId: number | undefined) {
+  if (invoiceId === undefined || !Number.isSafeInteger(invoiceId) || invoiceId <= 0) return undefined
+  return payments?.find((attempt) => attempt.saas_invoice_id === invoiceId)
 }
 
 export function listAuditEvents(query: { page?: number; companyId?: string; action?: string }, signal?: AbortSignal) {
@@ -268,6 +276,20 @@ export function enableEnforcement(companyId: number) {
   return apiFetch<Envelope<{ company: { id: number; subscription_enforcement: boolean } }>>(`/api/v1/platform/saas/companies/${companyId}/enable-enforcement`, { method: 'POST' })
 }
 
-export function applyPlanChange(changeRequestId: number) {
-  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/plan-change-requests/${changeRequestId}/apply`, { method: 'POST' })
+export class UnverifiedPlanChange extends Error {}
+
+/**
+ * Applies a stored plan-change request for the company on screen (B1-S1). The server binds the request to
+ * that company and its current subscription and answers 404 for another company's request, so the client
+ * only refuses malformed input. Before C3.1 the client cross-checked creation audit events instead.
+ */
+export async function applyPlanChange(companyId: number, requestId: string, signal: AbortSignal) {
+  const changeRequestId = Number(requestId)
+  if (!Number.isSafeInteger(companyId) || companyId <= 0 || !/^[1-9]\d*$/.test(requestId) || !Number.isSafeInteger(changeRequestId)) {
+    throw new UnverifiedPlanChange('Plan change ownership is unverified')
+  }
+  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(
+    `/api/v1/platform/saas/companies/${companyId}/plan-change-requests/${changeRequestId}/apply`,
+    { method: 'POST', signal },
+  )
 }

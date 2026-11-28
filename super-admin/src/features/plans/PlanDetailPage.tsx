@@ -1,3 +1,4 @@
+import { ReadOnlyNotice, useCanManagePlatform } from '@/features/auth/permissions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +9,7 @@ import { DecimalValue } from '@/components/DecimalValue'
 import { PlatformPageHeader } from '@/components/platform'
 import { PlanPreview } from '@/features/plans/PlanPreview'
 import { Badge, Button, Card, ConfirmDialog, ErrorState, Skeleton, TextField } from '@/components/ui'
-import { draftFromVersion, emptyVersionDraft, moneyError, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
+import { draftFromVersion, emptyVersionDraft, invalidPlanNumbers, moneyError, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
 import { PlanEditor, type PlanTab } from '@/features/plans/PlanEditor'
 import { VersionForm } from '@/features/plans/VersionForm'
 import { formatKolkata } from '@/lib/datetime'
@@ -16,6 +17,7 @@ import { formatKolkata } from '@/lib/datetime'
 export function PlanDetailPage() {
   const { t, i18n } = useTranslation()
   const params = useParams()
+  const canManage = useCanManagePlatform()
   const planId = Number(params.planId)
   const queryClient = useQueryClient()
   const plans = useQuery({ queryKey: ['saas-plans'], queryFn: ({ signal }) => listPlans(signal) })
@@ -58,7 +60,9 @@ export function PlanDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['saas-plans'] })
     },
   })
+  const submittingVersion = useRef(false)
   const addVersion = useMutation({
+    onSettled: () => { submittingVersion.current = false },
     mutationFn: () => createPlanVersion(planId, versionPayload(draft)),
     onSuccess: async () => {
       setConfirm(null)
@@ -81,6 +85,11 @@ export function PlanDetailPage() {
   const apiError = [saveMeta.error, setStatus.error, addVersion.error].find((error) => error instanceof ApiRequestError)
 
   function requestVersion() {
+    if (invalidPlanNumbers(draft)) {
+      setLocalError(t('plans.invalidLimit'))
+      setTab('pricing')
+      return
+    }
     if (moneyError(draft.price_monthly) || moneyError(draft.price_yearly)) {
       setLocalError(t('plans.decimalInvalid'))
       setTab('pricing')
@@ -107,27 +116,28 @@ export function PlanDetailPage() {
               <Link to="/plans">{t('common.back')}</Link>
             </Button>
             {plan.status === 'active' ? (
-              <Button type="button" tone="danger" data-testid="archive-plan" onClick={() => setConfirm('archive')}>
+              <Button type="button" tone="danger" data-testid="archive-plan" disabled={!canManage} onClick={() => setConfirm('archive')}>
                 {t('plans.archive')}
               </Button>
             ) : (
-              <Button type="button" data-testid="activate-plan" onClick={() => setConfirm('activate')}>
+              <Button type="button" data-testid="activate-plan" disabled={!canManage} onClick={() => setConfirm('activate')}>
                 {t('plans.activate')}
               </Button>
             )}
           </>
         )}
       />
+      <ReadOnlyNotice />
       <PlanEditor
         tab={tab}
         onTab={setTab}
         notices={notices}
         actions={(
           <>
-            <Button type="button" disabled={saveMeta.isPending} onClick={() => saveMeta.mutate()}>
+            <Button type="button" disabled={saveMeta.isPending || !canManage} onClick={() => saveMeta.mutate()}>
               {t('plans.saveDetails')}
             </Button>
-            <Button type="button" data-testid="save-version" disabled={addVersion.isPending} onClick={requestVersion}>
+            <Button type="button" data-testid="save-version" disabled={addVersion.isPending || !canManage} onClick={requestVersion}>
               {t('plans.saveVersion')}
             </Button>
           </>
@@ -198,13 +208,19 @@ export function PlanDetailPage() {
       </PlanEditor>
       <ConfirmDialog
         open={confirm !== null}
+        pending={addVersion.isPending}
         title={confirm === 'version' ? t('plans.confirmVersionTitle') : t('plans.confirmStatusTitle')}
         body={confirm === 'version' ? t('plans.confirmVersionBody') : t('plans.confirmStatusBody')}
         confirmLabel={t('common.confirm')}
         cancelLabel={t('common.cancel')}
-        onClose={() => setConfirm(null)}
+        onClose={() => { if (!submittingVersion.current) setConfirm(null) }}
         onConfirm={() => {
-          if (confirm === 'version') addVersion.mutate()
+          if (!canManage) return
+          if (confirm === 'version') {
+            if (submittingVersion.current) return
+            submittingVersion.current = true
+            addVersion.mutate()
+          }
           if (confirm === 'archive') setStatus.mutate('archived')
           if (confirm === 'activate') setStatus.mutate('active')
         }}

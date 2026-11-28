@@ -14,7 +14,8 @@ import {
   TableRowActions,
   TableToolbar,
 } from '@/components/platform'
-import { Button, ErrorState, Skeleton, TextField } from '@/components/ui'
+import { Button, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
+import { AuditCompany } from '@/features/audit/AuditCompany'
 import { redactRecord } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
 
@@ -24,6 +25,8 @@ export function AuditLogPage() {
   const [companyId, setCompanyId] = useState('')
   const [action, setAction] = useState('')
   const [submitted, setSubmitted] = useState({ companyId: '', action: '' })
+  // The API casts company_id to an integer, so text such as "abc" would silently search company 0.
+  const companyInvalid = companyId.trim() !== '' && !/^[1-9]\d{0,18}$/.test(companyId.trim())
   const audit = useQuery({
     queryKey: ['platform-audit', page, submitted.companyId, submitted.action],
     queryFn: ({ signal }) => listAuditEvents({ page, companyId: submitted.companyId, action: submitted.action }, signal),
@@ -57,19 +60,21 @@ export function AuditLogPage() {
               className="flex flex-wrap items-center gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
+                if (companyInvalid) return
                 setPage(1)
                 setSubmitted({ companyId: companyId.trim(), action: action.trim() })
               }}
             >
               <label className="text-sm">
                 <span className="sr-only">{t('saas.companyId')}</span>
-                <TextField aria-label={t('saas.companyId')} placeholder={t('saas.companyId')} value={companyId} onChange={(event) => setCompanyId(event.target.value)} />
+                <TextField aria-label={t('saas.companyId')} placeholder={t('saas.companyId')} inputMode="numeric" aria-invalid={companyInvalid} aria-describedby="audit-company-error" value={companyId} onChange={(event) => setCompanyId(event.target.value)} />
               </label>
               <label className="text-sm">
                 <span className="sr-only">{t('saas.actionFilter')}</span>
                 <TextField aria-label={t('saas.actionFilter')} placeholder={t('saas.actionFilter')} value={action} onChange={(event) => setAction(event.target.value)} />
               </label>
-              <Button type="submit">{t('common.filters')}</Button>
+              <Button type="submit" disabled={companyInvalid}>{t('common.filters')}</Button>
+              <span id="audit-company-error" className="basis-full"><FieldError>{companyInvalid ? t('saas.companyIdInvalid') : undefined}</FieldError></span>
             </form>
             <SearchField label={t('common.search')} value="" onChange={() => undefined} disabled />
             <DateRangeFilter label={t('common.dateRange')} reason={t('saas.dateOff')} />
@@ -103,6 +108,7 @@ export function AuditLogPage() {
             <thead>
               <tr>
                 <th>{t('saas.columnAction')}</th>
+                <th>{t('saas.columnCompany')}</th>
                 <th>{t('saas.columnActor')}</th>
                 <th>{t('saas.columnResource')}</th>
                 <th>{t('saas.columnTime')}</th>
@@ -116,6 +122,7 @@ export function AuditLogPage() {
                 return (
                   <tr key={event.id}>
                     <td><Link className="font-semibold" to={`/audit/${event.id}`}>{event.action}</Link></td>
+                    <td data-testid={`audit-company-${event.id}`}><AuditCompany companyId={event.company_id} /></td>
                     <td>{event.actor_user_id ?? t('common.unavailable')}</td>
                     <td>{[event.subject_type, event.subject_id].filter((part) => part !== null && part !== undefined).join(' · ') || t('common.unavailable')}</td>
                     <td>{formatKolkata(event.created_at, i18n.language) ?? t('common.unavailable')}</td>

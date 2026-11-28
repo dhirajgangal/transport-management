@@ -350,6 +350,7 @@ class LedgersReceiptsPaymentsTest extends TestCase
         $expenseBefore = $this->accountDebitBalance($ctx['company']->id, '5000');
 
         $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/payment-account-transfers', [
+            'client_uuid' => (string) Str::uuid(),
             'from_payment_account_id' => $cash->id,
             'to_payment_account_id' => $bank->id,
             'transfer_date' => now()->toDateString(),
@@ -472,37 +473,6 @@ class LedgersReceiptsPaymentsTest extends TestCase
             $this->assertDatabaseCount($table, 2);
             $this->assertDatabaseCount('journal_entries', $journals + 2);
         }
-    }
-
-    public function test_transfer_route_replay_limitations_and_tenant_scope(): void
-    {
-        $ctx = $this->seedOperationalFleet('A23T');
-        $cash = $this->createCashAccount($ctx);
-        $bank = $this->createCashAccount($ctx, 'Bank', 'bank');
-        $bank->update(['gl_account_id' => Account::query()->where('company_id', $ctx['company']->id)->where('code', '1010')->sole()->id]);
-        $other = $this->createCashAccount($this->seedOperationalFleet('A23Y'));
-        $key = (string) Str::uuid();
-        $body = [
-            'from_payment_account_id' => $cash->id, 'to_payment_account_id' => $bank->id,
-            'transfer_date' => now()->toDateString(), 'amount' => '5.00', 'client_uuid' => $key,
-        ];
-        $post = fn (array $data) => $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/payment-account-transfers', $data, ['Idempotency-Key' => $data['client_uuid']]);
-        $post(array_replace($body, ['to_payment_account_id' => $other->id]))->assertNotFound();
-        $post(array_replace($body, ['to_payment_account_id' => $cash->id]))->assertUnprocessable();
-        $this->assertDatabaseCount('payment_account_transfers', 0);
-        $first = $post($body)->assertCreated()->json('data.transfer');
-        // Characterizes the current blocker. Replace these expectations when HTTP replay is implemented.
-        $repeat = $post($body)->assertCreated()->json('data.transfer');
-        $this->assertNotSame($first['id'], $repeat['id']);
-        $this->assertSame($first['journal_entry_id'], $repeat['journal_entry_id']);
-        $new = $post(array_replace($body, ['client_uuid' => (string) Str::uuid()]))->assertCreated()->json('data.transfer');
-        $this->assertSame($first['journal_entry_id'], $new['journal_entry_id']);
-        $changed = $post(array_replace($body, ['amount' => '7.00']))->assertCreated()->json('data.transfer');
-        $this->assertNotSame($first['journal_entry_id'], $changed['journal_entry_id']);
-        $this->assertDatabaseCount('payment_account_transfers', 4);
-        $this->assertDatabaseCount('journal_entries', 2);
-        $this->assertDatabaseCount('payment_allocations', 0);
-        $this->assertSame('12.00', $this->accountDebitBalance($ctx['company']->id, '1010'));
     }
 
     private function createCashAccount(array $ctx, string $name = 'Main Cash', string $type = 'cash'): PaymentAccount

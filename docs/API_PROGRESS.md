@@ -1,5 +1,21 @@
 # API Progress Tracker
 
+## Saved-transfer response handling · 28 November 2026 · Human review
+
+No API change. Added contract tests for the response shapes the mobile client relies on. On a throwaway MySQL 9.7.4 instance: full PHPUnit 307 passed, 1 skipped, 2,824 assertions; Pint passed; PHPStan zero errors; the concurrency and cancellation race tests (10) passed two further runs. Mobile Jest 366 passed; 386 after the final mobile-only verification. [Details](CODEX_HANDOFF.md)
+
+## Transfer cancellation · 28 November 2026 · Human review
+
+Added server-side cancellation (ADR-057). On a new throwaway MySQL 9.7.4 instance: full PHPUnit 304 passed, 1 skipped, 2,766 assertions; Pint passed; PHPStan zero errors. The concurrency and cancellation race tests (10) passed two further runs, and 6 cancellation tests failed with the posting guard removed. No migration. [Mobile and emulator results](CODEX_HANDOFF.md)
+
+## Restart-safe transfers · 28 November 2026 · Human review
+
+Added the read-only transfer status endpoint (ADR-056). On a new throwaway MySQL 9.7.4 instance: full PHPUnit 287 passed, 1 skipped, 2,595 assertions; Pint passed; PHPStan zero errors; the route coverage test passed once the operation was documented. No migration. [Mobile and emulator results](CODEX_HANDOFF.md)
+
+## Transfer replay correction · 28 November 2026 · Human review
+
+Each transfer now posts its own journal and repeated requests return the original (ADR-055). Run on a separate throwaway MySQL 9.7.4 instance containing only `transportpro_testing`: full PHPUnit 284 passed, 1 skipped, 2,581 assertions; Pint passed; PHPStan zero errors. The skip count matches the pre-change run (261 passed, 1 skipped). The concurrency tests send 8 simultaneous requests from separate processes; all 4 cases passed six consecutive runs, and the parallel cases failed with retries disabled. A lock wait timeout is attempted once; that test failed under the earlier retry rule. The new migration was rolled back and re-applied on the throwaway instance. It was later applied to the development database `transportpro` on 28 November at 16:30:32 IST. The `transportpro_testing` database on port 3306 is not migrated. [Incident record](CODEX_HANDOFF.md). B-23 is open.
+
 ## Driver Security Preflight · 28 November 2026
 
 The approved driver policy passed 28 focused tests with 241 assertions. The full suite passed 259 tests with 1 workbook test skipped and 1,927 assertions. Pint, PHPStan, and OpenAPI checks passed. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)

@@ -1,13 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
 import { confirmMfa, setupMfa, verifyMfa } from '@/api/session'
 import { AuthPanel } from '@/features/auth/AuthPanel'
 import { Button, FieldError, TextField } from '@/components/ui'
 
+import { useSessionLock } from '@/features/auth/sessionBoundary'
+
 export function MfaPage() {
+  const lock = useSessionLock((state) => state.lock)
+  return lock ? <Navigate to="/login" replace /> : <MfaForm />
+}
+
+function MfaForm() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()

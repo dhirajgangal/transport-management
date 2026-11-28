@@ -1,5 +1,19 @@
 # API Changelog
 
+## Transfer cancellation · 28 November 2026
+
+Added `POST /accounting/payment-account-transfers/{clientUuid}/cancel` (`cancelPaymentAccountTransfer`). A cancelled `client_uuid` can never post; the transfer POST and the status lookup answer `409 transfer_cancelled`. A posted transfer stays posted and is reported as `posted`. No migration (ADR-057).
+
+## Transfer status lookup · 28 November 2026
+
+Added `GET /accounting/payment-account-transfers/{clientUuid}` (`getPaymentAccountTransferByClientUuid`). Read-only. `404 transfer_not_found` means no transfer in the company has that `client_uuid` at the time of the read (ADR-056). No migration.
+
+## Transfer replay correction · 28 November 2026
+
+**Breaking:** `POST /accounting/payment-account-transfers` now requires `client_uuid`. `transfer_date` must be `YYYY-MM-DD`, and `amount` must be an unsigned decimal string with at most 12 integer and 2 decimal digits.
+
+Fixed: transfers with the same accounts, date and amount shared one journal, so only one movement reached the ledger. Each new `client_uuid` now posts its own journal. A repeated request returns the original transfer. Concurrent requests post once. Requires migration `2026_11_28_120000_a2_transfer_client_uuid` (ADR-055).
+
 ## Driver scope approval · 28 November 2026
 
 Driver expense reads require authorship and current trip assignment. Driver diesel reads include fills covered by a historical assignment. Diesel and expense writes require current authorization. A missing or inactive driver profile denies operational access. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)

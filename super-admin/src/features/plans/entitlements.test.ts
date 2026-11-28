@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SaasFeature, SaasPlan } from '@/api/types'
-import { canGrantOnPlan, draftFromVersion, featureKind, filterPlans, paginate, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
+import { emptyVersionDraft, canGrantOnPlan, draftFromVersion, featureKind, filterPlans, paginate, versionPayload, type VersionDraft } from '@/features/plans/entitlements'
 
 const feature = (code: string, availability: SaasFeature['availability'], operational = availability !== 'planned'): SaasFeature => ({
   code,
@@ -73,4 +73,15 @@ describe('plan entitlements', () => {
     expect(filterPlans(plans, '', 'archived').map((plan) => plan.code)).toEqual(['B'])
     expect(paginate(plans, 2, 1).rows).toEqual([plans[1]])
   })
+})
+
+it('rejects malformed and unsafe limits and trial durations before serialization', () => {
+  const draft = emptyVersionDraft()
+  for (const value of [' ', '-1', '5.9', '10oops', 'words', '1e3', '9007199254740992']) {
+    for (const field of ['limit_vehicles', 'limit_drivers', 'limit_users', 'limit_storage_bytes']) {
+      expect(() => versionPayload({ ...draft, [field]: value })).toThrow(RangeError)
+    }
+    expect(() => versionPayload({ ...draft, trial_enabled: true, trial_days: value })).toThrow(RangeError)
+  }
+  expect(() => versionPayload({ ...draft, trial_enabled: true, trial_days: '0' })).toThrow(RangeError)
 })

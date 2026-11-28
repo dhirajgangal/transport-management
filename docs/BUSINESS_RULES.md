@@ -23,6 +23,9 @@ Anything else is **Open** — do not invent implementations.
 10a. Partner **profit-sharing** percentages for a direct distribution configuration must total **100%** independently of ownership and capital.
 10b. Ownership %, capital investment, profit-sharing %, and remuneration % are **separate** configurations — never auto-derived from each other (ADR-032 / DR-A03).
 11. Opening balances are authorized ledger entries.
+11a. Each payment-account transfer is its own business event with its own balanced journal, identified by `client_uuid`. Matching accounts, date and amount do not make two transfers the same one. A repeated `client_uuid` posts nothing further (ADR-055).
+11b. An unconfirmed mobile transfer is resolved by its owner before another is entered: resend, status check, or discard (ADR-056).
+11c. A discarded transfer is cancelled on the server and can never post. A transfer that has already posted cannot be cancelled; correcting it needs a reversal (ADR-057).
 
 ### Fuel & odometer
 

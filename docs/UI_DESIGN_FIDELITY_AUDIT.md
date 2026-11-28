@@ -184,3 +184,11 @@ React Native foundation, Mobile Phase 2 masters, and Mobile Phase 3 trips are in
 ## A2.1 mutation feedback · 28 November 2026
 
 Reviewed the light and dark V2.1 company `fastag` and `compensation-approval` PNGs and their `screens.js` source. M22-FT-09, M22-FT-12 and M22-FT-14 use the V2.2 specs and existing list screens. The dark Android captures show the existing list and action placements with guarded controls and feedback. The V2.1 wallet card is a neighboring screen reference. M22-DC-03 retained its existing form layout. Native compensation and light theme were outside this verification. Visual comparison remains partial. [FASTag approval](mobile-audit/evidence/a2-1/04-link-approved.png) · [Statement error](mobile-audit/evidence/a2-1/02-upload-error.png)
+
+## Super Admin B1 · 28 November 2026
+
+Compared mocked Chrome captures at 1440×900 in light and dark against the V2.1 login, plan editor, feature matrix, subscription detail and invoice detail references. Login retains the split panel. Plan creation and detail retain the existing tabbed editor. Subscription and invoice retain four summary cards and paired detail panels. Invoice payment fields correctly show unavailable with an unlinked company payment. These are screen-structure checks. Human baseline approval remains pending. Captures were inspected from temporary storage.
+
+## Super Admin B2 · 28 November 2026
+
+Compared 1440×900 mocked Chrome captures in light and dark with the dashboard, companies and subscription-detail V2.1 references. The dashboard retains its date fields and KPI row during a range error. The directory retains its KPI and table layout when the count is unavailable. Unresolved entitlement labels fit in the existing panel. The shell displays a preference-save error and retry above the page content. Screenshots were inspected in temporary storage. No baseline was written.

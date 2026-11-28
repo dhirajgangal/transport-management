@@ -34,3 +34,13 @@ export function redactRecord(value: unknown): unknown {
 export function isSyntheticProvider(provider: string | null | undefined): boolean {
   return (provider ?? '').trim().toLowerCase() === 'test'
 }
+
+/** The extend-trial endpoint accepts a whole number of days from 1 to 365. Anything else is rejected before sending. */
+export const TRIAL_EXTENSION_MAX_DAYS = 365
+
+export function parseTrialExtension(value: string): number | null {
+  const trimmed = value.trim()
+  if (!/^\d{1,3}$/.test(trimmed)) return null
+  const days = Number(trimmed)
+  return days >= 1 && days <= TRIAL_EXTENSION_MAX_DAYS ? days : null
+}

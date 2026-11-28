@@ -4,8 +4,8 @@ import i18n from '@/i18n';
 import { allocationDecision } from './contract';
 
 type Settlement = {
-  kind: 'receipt' | 'payment' | 'transfer';
-  partyId: string; pumpId: string; paymentAccountId: string; toAccountId: string;
+  kind: 'receipt' | 'payment';
+  partyId: string; pumpId: string; paymentAccountId: string;
   allocationId: string; allocationAmount: string; amount: string; date: string;
 };
 
@@ -32,19 +32,7 @@ export async function postSettlement(submitOperation: ReturnType<typeof createOp
 }
 
 function sendSettlement(submitOperation: ReturnType<typeof createOperationRequest>, input: Settlement) {
-  const { kind, partyId, pumpId, paymentAccountId, toAccountId, allocationId, allocationAmount, amount, date } = input;
-  if (kind === 'transfer') {
-    return submitOperation({
-      method: 'POST',
-      path: '/accounting/payment-account-transfers',
-      body: {
-        from_payment_account_id: Number(paymentAccountId),
-        to_payment_account_id: Number(toAccountId),
-        transfer_date: date.trim(),
-        amount: amount.trim(),
-      },
-    });
-  }
+  const { kind, partyId, pumpId, paymentAccountId, allocationId, allocationAmount, amount, date } = input;
   const decision = allocationDecision(allocationId, allocationAmount);
   if (decision.status === 'incomplete') {
     throw new Error('allocation_incomplete');

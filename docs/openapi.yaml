@@ -2071,22 +2071,89 @@ paths:
     post:
       tags: [Accounting]
       operationId: transferPaymentAccounts
+      summary: Transfer between payment accounts
+      description: |
+        `client_uuid` identifies one transfer intent and is unique per company. Repeating a request returns
+        the original transfer and posts nothing further. A new `client_uuid` is a new transfer with its own
+        journal, even when accounts, date and amount match an earlier one. With `Idempotency-Key`, the stored
+        response is replayed for seven days (ADR-021). After that, or without the header, the same
+        `client_uuid` returns the stored transfer. Failed requests are not stored (ADR-055). A cancelled
+        `client_uuid` never posts and returns `409 transfer_cancelled` (ADR-057).
       security: [{ sanctumBearer: [] }]
-      parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [from_payment_account_id, to_payment_account_id, transfer_date, amount]
+              required: [client_uuid, from_payment_account_id, to_payment_account_id, transfer_date, amount]
               properties:
+                client_uuid: { type: string, format: uuid }
                 from_payment_account_id: { type: integer }
                 to_payment_account_id: { type: integer }
-                transfer_date: { type: string, format: date }
-                amount: { type: string }
+                transfer_date: { type: string, format: date, description: YYYY-MM-DD }
+                amount: { type: string, pattern: '^\d{1,12}(\.\d{1,2})?$' }
+                transaction_reference: { type: [string, "null"], maxLength: 128 }
+                notes: { type: [string, "null"], maxLength: 500 }
       responses:
-        '201': { description: Transfer posted (no income/expense) }
+        '201': { description: "Transfer posted, or the original transfer on replay (no income/expense)" }
+        '403': { description: Accounting manage required }
+        '404': { description: Payment account not found in this company }
+        '409': { description: "transfer_cancelled, or idempotency_conflict: the key or client_uuid was used for different details or by another user" }
+        '422': { description: "Validation error, same_payment_account, invalid_transfer_amount or period_locked" }
+  /accounting/payment-account-transfers/{clientUuid}:
+    get:
+      tags: [Accounting]
+      operationId: getPaymentAccountTransferByClientUuid
+      summary: Whether a transfer has posted
+      description: |
+        Read-only lookup of a transfer by its `client_uuid` within the active company. Posts nothing.
+        Treat only the error code `transfer_not_found` as "not posted": an unknown route also answers 404.
+        "Not posted" is true at the time of the read; a request still in flight can post afterwards (ADR-056).
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The posted transfer }
+        '403': { description: Accounting manage required }
+        '404': { description: "transfer_not_found: no transfer in this company has this client_uuid" }
+        '409': { description: "transfer_cancelled: this client_uuid was cancelled and cannot post" }
+  /accounting/payment-account-transfers/{clientUuid}/cancel:
+    post:
+      tags: [Accounting]
+      operationId: cancelPaymentAccountTransfer
+      summary: Cancel a transfer that has not posted
+      description: |
+        Closes a `client_uuid` so that no request, including one still travelling, can ever post it. A
+        transfer and a cancellation compete for the same unique source posting key, so exactly one of them
+        commits. Posts no journal. If the transfer has already posted it stays posted and is returned.
+        Safe to repeat. Treat only a success carrying the same `client_uuid` as confirmation (ADR-057).
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The outcome that holds for this client_uuid
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    required: [state, client_uuid]
+                    properties:
+                      state: { type: string, enum: [cancelled, posted] }
+                      client_uuid: { type: string, format: uuid }
+                      transfer: { type: object, description: Present when state is posted }
+        '403': { description: Accounting manage required }
   /accounting/reconciliation:
     get:
       tags: [Accounting]
@@ -6323,6 +6390,7 @@ paths:
     post:
       tags: [PlatformSaaS]
       operationId: postPlatformSaasPlanChangeRequestsByChangeRequestApply
+      deprecated: true
       summary: "Apply plan change"
       description: "Platform session (cookie + CSRF) and platform middleware. Apply an existing plan-change request. There is no list endpoint and no proration calculation."
       security: [{ sanctumCookie: [] }]
@@ -6338,6 +6406,29 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '410': { description: "route_replaced (B1-S1). Always returned; nothing is applied. Use the company-scoped apply path.", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/companies/{company}/plan-change-requests/{changeRequest}/apply:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompaniesByCompanyPlanChangeRequestsByChangeRequestApply
+      summary: "Apply a company's plan change"
+      description: "Platform session (cookie + CSRF), platform middleware and the super_admin platform role. Applies a pending or approved plan-change request only when it belongs to the company in the path and its subscription is still that company's current subscription. Works without tenant context. No proration is calculated."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+        - { name: changeRequest, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Subscription after the stored request is applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSubscriptionMutationResponse'
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden for the support role, or platform_role_missing", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "plan_change_not_found: no such request for this company, including another company's request", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "subscription_changed: the request's subscription is no longer the company's current one", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "subscription_plan_change_invalid: the request was already applied or is not applyable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /platform/saas/plans/{plan}:
     patch:
       tags: [PlatformSaaS]
@@ -8456,6 +8547,7 @@ components:
       properties:
         id: { type: integer }
         provider: { type: string, description: "The value test is the synthetic TestPaymentProvider, not a customer payment." }
+        saas_invoice_id: { type: [integer, "null"], description: "Invoice this payment attempt belongs to (B1-S2). Null when the attempt is not linked to an invoice." }
         provider_reference: { type: [string, "null"] }
         currency: { type: string }
         amount: { $ref: '#/components/schemas/DecimalString' }

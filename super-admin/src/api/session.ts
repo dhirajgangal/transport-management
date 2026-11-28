@@ -32,7 +32,9 @@ export async function login(loginName: string, password: string): Promise<Platfo
 }
 
 export async function logout(): Promise<void> {
-  await apiFetch<PlatformLogoutResponse>('/api/v1/auth/platform/logout', { method: 'POST' })
+  await ensureCsrf()
+  const result = await apiFetch<PlatformLogoutResponse>('/api/v1/auth/platform/logout', { method: 'POST' })
+  if (result?.success !== true || result.data?.logged_out !== true) throw new Error('Logout was not confirmed')
 }
 
 export async function verifyMfa(code: string): Promise<MfaSatisfiedResponse['data']> {

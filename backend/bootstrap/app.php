@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsurePlatformMfaSatisfied;
+use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsureSubscriptionAccess;
 use App\Http\Middleware\EnsureTenantContext;
 use Illuminate\Console\Scheduling\Schedule;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => EnsureTenantContext::class,
             'platform' => EnsurePlatformAdmin::class,
             'platform.mfa' => EnsurePlatformMfaSatisfied::class,
+            'platform.role' => EnsurePlatformRole::class,
             'account.active' => EnsureActiveAccount::class,
             'subscription' => EnsureSubscriptionAccess::class,
         ]);

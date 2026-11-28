@@ -1,5 +1,71 @@
 # Mobile master issue register
 
+## 28 November 2026 · Final transfer verification
+
+**Retry-After could be bypassed. Corrected and verified on `Medium_Phone`:** a one-hour cap and a clock-change shortcut allowed requests before the server permitted them.
+
+**Mandatory release blockers (next batch; not started):**
+
+| ID | Blocker |
+|---|---|
+| RB-1 | Party receipts and fuel pump payments are not restart-safe: a retry after an unconfirmed result can post again. |
+| RB-2 | Allocation defects: a second equal receipt allocation reduces the receivable without a journal; pump allocation has no replay protection; negative or mixed-sign allocation amounts are accepted (details under "Transfer replay correction" below). |
+
+RB-1 and RB-2 are found by code reading; reproduce them in tests first. Android's network layer was observed redelivering an identical POST with no user action, so each money mutation needs server-side replay protection.
+
+**Non-critical, for later combined QA:**
+
+| ID | Severity | Item |
+|---|---|---|
+| QA-T1 | Medium | The server's wait applies to the saved transfer only; other requests are not held back. |
+| QA-T2 | Low | After an app restart, a device clock set forward can end a wait early. The server limits the request again. |
+| QA-T3 | Low | The monotonic timer may not advance while the device sleeps, so a wait can last longer than asked until the app restarts. |
+| QA-T4 | Low | A very long `Retry-After` blocks that transfer, and new transfers for the same user and company, until it ends. There is no override. |
+| QA-T5 | Low | A wait is lost if it cannot be saved and the app then closes, or if the reply arrives after a company switch or sign-out. Obsolete HTTP date formats are ignored. |
+| QA-T6 | Low | Android redelivers requests (408, 503 with `Retry-After: 0`, redirect, lost reply on a reused connection). Transfers stay single; the app cannot switch this off in Expo Go. |
+| QA-T7 | Low | If the server held different terms under a saved UUID, the app could not clear the record. No way to produce this through the app is known. |
+
+## 28 November 2026 · Saved-transfer response handling and screen tests
+
+**Final-review M1 corrected:** a saved transfer is no longer dropped on 401, 409 or 429, and is removed only on a proven outcome (ADR-056). **M3 corrected:** screen tests cover the transfer form and saved-transfer card. Fields are now cleared after a successful resend. Verified on the emulator in the final round above.
+
+## 28 November 2026 · Transfer cancellation and final review
+
+**Discard could not stop a delayed transfer. Corrected (ADR-057); verified on `Medium_Phone`.**
+
+Open from the final review of the transfer work:
+
+- Android secure storage can delete an unreadable entry and report it as absent, and a failed disk write is not reported.
+- Builds from before `1225c50` may omit `client_uuid`; there is no minimum-version check.
+- The discard dialog's dismiss button reads "Cancel" (and its Hindi and Gujarati equivalents) while the dialog is about cancelling the transfer.
+- An open form shows active buttons during a first send; record removal does not compare keys; an unreadable record is removed after one confirmation.
+
+## 28 November 2026 · Emulator findings and restart-safe transfers
+
+**Transfer re-entry after restart posted twice. Corrected (ADR-056) and verified on `Medium_Phone` against a throwaway database.**
+
+Observed on the emulator and still open:
+
+- Transfer account rows have no From or To labels, and the confirmation shows only amount and date (A-UI-01, A-FIN-05).
+- Payment account statement shows only a title and Back; journal entries show only an id and status, with no detail (A-FUNC-10). The journal list subtitle is the idempotency-key confirmation text.
+- Logout confirmation says the device is offline when it is online.
+- Driver expense Save on an empty form shows its message off screen.
+- Status bar icons are white on light screens after sign-in from the dark login screen.
+- The API-unavailable banner is drawn under the status bar.
+- Empty company: the transfer form has no accounts and no explanation.
+- Wrong-password message stays in English on a Gujarati screen.
+- Developer wording on Trips, an unlabelled record count, and a truncated company name on the dashboard.
+- The saved-transfer card formats its send time with the runtime default locale.
+
+## 28 November 2026 · Transfer replay correction
+
+A-FIN-03 / TEST-01 remain partial. The A2.3 transfer defect is corrected in code and tests; native verification is pending and existing shared journals are B-23. Still open, found by code reading and not yet reproduced in tests:
+
+- Receipt and pump payment retries do not return the original success; without `client_uuid` every retry posts again.
+- Receipt `/allocate` keys its journal on receipt, receivable and amount, so a second equal allocation reduces the receivable without a journal.
+- Pump `/allocate` has no replay protection.
+- Pump payment create and allocate accept negative allocation amounts; receipt create appears to accept mixed positive and negative rows.
+
 ## 28 November 2026 · A2.3
 
 A-FIN-03 / TEST-01 remain partial. Guarded mobile double confirmation produced one receipt, payment and transfer each with balanced journals. Laravel transfer replay remains unsafe: two distinct documents can share one journal even when two legitimate same-terms transfers carry different client keys. Receipt and payment create routes have document uniqueness without response replay. Ambiguous mobile submissions block further submissions of that type for the identity generation. Native CSV upload and compensation accrual remain open. [Contract and rollback evidence](MUTATION_ENDPOINT_MATRIX.md)
@@ -342,7 +408,7 @@ Counts (Audit A baseline): **1 Critical, 11 High, 22 Medium, 6 Low** plus TEST-0
 | TEST-02 | High | Still open. `.maestro/login.yaml` is the only native flow (5 lines). Blocked by A-ENV-01. |
 | TEST-03 | High | Still open. Related to A-OFF-01 and A-OFF-02. |
 | TEST-04 | High | **VERIFIED** with A-SEC-01. Native FASTag figures and driver denial of the same route. |
-| TEST-06 | High | Open. Jest cannot mount React Native screens: `useSyncExternalStore` / maximum update depth with React 19.3.0, RN 0.88.1, Jest 30.5.2, jest-expo 58.0.16, Testing Library 14.1.0. No package change is proposed. |
+| TEST-06 | High | Open. Jest cannot mount React Native screens: `useSyncExternalStore` / maximum update depth with React 19.3.0, RN 0.88.1, Jest 30.5.2, jest-expo 58.0.16, Testing Library 14.1.0. No package change is proposed. 28 November: the transfer form and saved-transfer card now mount in Jest; application-wide component testing remains open. |
 | TEST-05 | High | Still open. Root cause identified as A-FUNC-01. |
 
 ## Items for Audit D (backend verification, not mobile defects)

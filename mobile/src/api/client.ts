@@ -1,7 +1,7 @@
 import type { components } from '../../../packages/api-contract/schema';
 
 import type { ClassifiedError } from '@/api/errors';
-import { classifyHttpError, shouldEndSession } from '@/api/errors';
+import { classifyHttpError, parseRetryAfter, shouldEndSession } from '@/api/errors';
 import {
   beginRequest,
   endRequest,
@@ -136,19 +136,28 @@ export function createApiClient(deps: {
         }
 
         const responseRequestId = response.headers.get('x-request-id') ?? requestId;
-        const parsed = await parseJson(response);
+        const mayAskToWait = response.status === 429 || response.status === 503;
+        const retryAfterSeconds = mayAskToWait
+          ? parseRetryAfter(response.headers.get('retry-after'), response.headers.get('date'))
+          : undefined;
+        // A cut-off 429 or 503 body must not lose the status or its wait.
+        const parsed = await parseJson(response).catch((error: unknown) => {
+          if (mayAskToWait) return null;
+          throw error;
+        });
 
         if (!isCurrentGeneration(generation)) {
           throw identityChangedError();
         }
 
         if (!response.ok) {
-          const classified = classifyHttpError({
+          const failure = classifyHttpError({
             status: response.status,
             body: parsed,
             requestId: responseRequestId,
             deviceOnline: deps.deviceOnline?.(),
           });
+          const classified = retryAfterSeconds === undefined ? failure : { ...failure, retryAfterSeconds };
           if (shouldEndSession(classified)) {
             reportSessionExpired(generation, classified);
           }

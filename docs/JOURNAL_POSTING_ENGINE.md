@@ -4,7 +4,7 @@
 
 `JournalPoster::post()` runs in a single DB transaction:
 
-1. Lock `financial_source_postings` unique key `(company_id, source_type, source_id, purpose)`
+1. Lock `financial_source_postings` unique key `(company_id, source_type, source_id, purpose)`; a `cancelled` row refuses the posting (ADR-057)
 2. Replay if identical payload hash; **409** if conflicting payload
 3. Assert accounting period writable for business date
 4. Normalize lines (XOR debit/credit, company-scoped accounts + dimensions)

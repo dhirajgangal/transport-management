@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FinancialSourcePosting extends CompanyScopedModel
 {
+    /** The source was closed before posting. It has no journal and holds its unique key for good. */
+    public const STATUS_CANCELLED = 'cancelled';
+
     protected $fillable = [
         'company_id',
         'source_type',

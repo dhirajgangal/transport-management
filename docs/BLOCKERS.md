@@ -24,6 +24,7 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 | B-20 | Medium (4G.1) | Exact online toll banking/UPI product mechanism | Client confirmation |
 | B-21 | Medium (4G.1) | Annual insurance / road-tax recognition timing | Policy pending |
 | B-22 | Low (4G.1) | mPDF Noto GPOS Lookup Type 5 unsupported — fonts embed without full OTL | Accept fallback or alternate shaping engine later |
+| B-23 | High (before production data) | Transfers posted before ADR-055 may share one journal: either a real second transfer is missing from the ledger, or a retry left an extra document | Run the query below on each database, then an accountant decides per row. No automatic repair |
 | B-DRV-02 | ~~Resolved~~ | ટિકિટ ભાડું = home-to-truck travel fare (`ticket_fare`) — ADR-037 | — |
 | B-DRV-03 | Reduced (verify in prod cutover) | Source-level accrue/pay to 2110 implemented + tests; keep monitoring expense-category dual entry | ADR-038 |
 | B-12 | High (4A) | Revenue recognition & cross-month trip month assignment | DR-A05, DR-A06 |
@@ -32,6 +33,16 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 | B-15 | Medium (4E) | Loan principal/interest/outstanding not present in sheets | Provide schedules or accept unclassified EMI (DR-A08) |
 | B-16 | Medium (4D/4F) | Group vs individual vehicle distribution exclusivity | DR-A18 |
 | B-17 | Medium (4F) | When is a monthly worksheet finalized vs incomplete | DR-A16 |
+
+### B-23 read-only check
+
+```sql
+SELECT company_id, journal_entry_id, COUNT(*) AS transfers, GROUP_CONCAT(id) AS ids
+FROM payment_account_transfers
+WHERE journal_entry_id IS NOT NULL
+GROUP BY company_id, journal_entry_id
+HAVING COUNT(*) > 1;
+```
 
 ## Technical
 

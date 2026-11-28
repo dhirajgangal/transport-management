@@ -378,6 +378,10 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/accounting/payment-accounts/{paymentAccount}/statement', [AccountingReportController::class, 'paymentAccountStatement'])
             ->whereNumber('paymentAccount');
         Route::post('/accounting/payment-account-transfers', [AccountingReportController::class, 'transfer']);
+        Route::get('/accounting/payment-account-transfers/{clientUuid}', [AccountingReportController::class, 'showTransfer'])
+            ->whereUuid('clientUuid');
+        Route::post('/accounting/payment-account-transfers/{clientUuid}/cancel', [AccountingReportController::class, 'cancelTransfer'])
+            ->whereUuid('clientUuid');
 
         Route::get('/accounting/reconciliation', [ReconciliationController::class, 'show']);
 
@@ -579,7 +583,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
     });
 
     Route::prefix('platform')
-        ->middleware(array_merge($platformSessionStack, ['auth:sanctum', 'account.active', 'platform', 'platform.mfa']))
+        ->middleware(array_merge($platformSessionStack, ['auth:sanctum', 'account.active', 'platform', 'platform.mfa', 'platform.role']))
         ->group(function (): void {
             Route::get('/companies', [PlatformCompanyController::class, 'index']);
             Route::post('/companies', [PlatformCompanyController::class, 'store']);
@@ -611,6 +615,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::post('/saas/subscriptions/{subscription}/suspend', [SaasPlatformController::class, 'suspend'])->whereNumber('subscription');
             Route::post('/saas/subscriptions/{subscription}/reactivate', [SaasPlatformController::class, 'reactivate'])->whereNumber('subscription');
             Route::post('/saas/plan-change-requests/{changeRequest}/apply', [SaasPlatformController::class, 'applyPlanChange'])->whereNumber('changeRequest');
+            Route::post('/saas/companies/{company}/plan-change-requests/{changeRequest}/apply', [SaasPlatformController::class, 'applyCompanyPlanChange'])->whereNumber(['company', 'changeRequest']);
         });
 
     // Test/provider payment webhook (signature required; no live charges)

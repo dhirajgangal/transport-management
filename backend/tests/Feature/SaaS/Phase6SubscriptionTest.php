@@ -15,6 +15,7 @@ use App\Domain\SaaS\Services\FeatureCatalogService;
 use App\Domain\SaaS\Services\PlanService;
 use App\Domain\SaaS\Services\SubscriptionLifecycleService;
 use App\Domain\Sync\Models\SyncOperation;
+use App\Domain\Tenancy\Services\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -368,13 +369,14 @@ class Phase6SubscriptionTest extends TestCase
             'change_type' => 'upgrade',
         ])->assertCreated()->json('data.plan_change_request.id');
 
-        $this->postJson('/api/v1/platform/saas/plan-change-requests/'.$reqId.'/apply')
+        app(TenantContext::class)->clear();
+        $this->postJson('/api/v1/platform/saas/companies/'.$ctx['company']->id.'/plan-change-requests/'.$reqId.'/apply')
             ->assertOk();
 
-        $sub = SaasSubscription::query()->where('company_id', $ctx['company']->id)->firstOrFail();
+        $sub = SaasSubscription::query()->withoutGlobalScope('company')->where('company_id', $ctx['company']->id)->firstOrFail();
         $this->assertNotSame($oldVersionId, $sub->saas_plan_version_id);
         $this->assertSame(50, $sub->limits_snapshot['vehicles']);
-        $this->assertSame($oldVersionId, SaasPlanChangeRequest::query()->find($reqId)->from_plan_version_id);
+        $this->assertSame($oldVersionId, SaasPlanChangeRequest::query()->withoutGlobalScope('company')->find($reqId)->from_plan_version_id);
         $this->assertNotNull($admin->id);
     }
 

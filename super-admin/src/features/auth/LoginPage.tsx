@@ -1,14 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { ApiRequestError } from '@/api/errors'
-import { login } from '@/api/session'
+import { login, logout } from '@/api/session'
 import { AuthPanel } from '@/features/auth/AuthPanel'
 import { Button, FieldError, TextField } from '@/components/ui'
 import { useUi, type LocaleChoice, type ThemeChoice } from '@/state/ui'
+
+import { endSession, startSession, useSessionLock } from '@/features/auth/sessionBoundary'
 
 const schema = z.object({
   login: z.string().min(1),
@@ -20,18 +22,29 @@ type FormValues = z.infer<typeof schema>
 export function LoginPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const lock = useSessionLock((state) => state.lock)
   const { theme, setTheme, setLocale } = useUi()
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { login: '', password: '' } })
   const mutation = useMutation({
     mutationFn: (values: FormValues) => login(values.login, values.password),
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ['platform-session'] })
+      startSession()
       await navigate(data.mfa_required ? '/mfa' : '/')
     },
   })
 
   const error = mutation.error instanceof ApiRequestError ? mutation.error : null
+
+  if (lock === 'signing-out' || lock === 'logout-failed') {
+    return (
+      <AuthPanel>
+        {lock === 'logout-failed' ? <>
+          <p role="alert">{t('auth.logoutFailed')}</p>
+          <Button type="button" onClick={() => void endSession(logout)}>{t('common.retry')}</Button>
+        </> : <p role="status">{t('common.loading')}</p>}
+      </AuthPanel>
+    )
+  }
 
   return (
     <AuthPanel>

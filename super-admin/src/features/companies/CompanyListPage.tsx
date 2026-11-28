@@ -1,3 +1,4 @@
+import { useCanManagePlatform } from '@/features/auth/permissions'
 import {
   Building2,
   CheckCircle2,
@@ -38,6 +39,7 @@ function toneFor(status: Company['status']): 'ok' | 'warn' | 'bad' {
 
 export function CompanyListPage() {
   const { t, i18n } = useTranslation()
+  const canManage = useCanManagePlatform()
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('all')
@@ -65,11 +67,11 @@ export function CompanyListPage() {
       return matchesText && matchesStatus
     })
   }, [filter, query.data, status])
-  const total = query.data?.meta.total ?? 0
+  const total = query.isSuccess ? query.data.meta.total : undefined
   const perPage = query.data?.meta.per_page ?? 20
-  const pages = Math.max(1, Math.ceil(total / perPage))
-  const from = total === 0 ? 0 : (page - 1) * perPage + 1
-  const to = Math.min(page * perPage, total)
+  const pages = Math.max(1, Math.ceil((total ?? 0) / perPage))
+  const from = !total ? 0 : (page - 1) * perPage + 1
+  const to = Math.min(page * perPage, total ?? 0)
 
   return (
     <div>
@@ -80,13 +82,15 @@ export function CompanyListPage() {
         description={t('companies.description')}
         actions={(
           <>
-            <Button asChild><Link to="/companies/new">{t('companies.create')}</Link></Button>
+            {canManage
+              ? <Button asChild><Link to="/companies/new">{t('companies.create')}</Link></Button>
+              : <Button type="button" disabled title={t('access.readOnly')}>{t('companies.create')}</Button>}
             <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('companies.exportOff')}>{t('common.export')}</Button>
           </>
         )}
       />
       <KpiGrid>
-        <CompactKpiCard label={t('companies.kpiTotal')} value={query.isLoading ? <Skeleton className="h-7 w-12" /> : total} hint={t('companies.kpiTotalHint')} icon={<Building2 size={16} />} />
+        <CompactKpiCard label={t('companies.kpiTotal')} value={query.isLoading ? <Skeleton className="h-7 w-12" /> : total ?? <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiTotalHint')} icon={<Building2 size={16} />} />
         <CompactKpiCard label={t('companies.kpiActive')} value={typeof counts.data?.data.companies.active === 'number' ? counts.data.data.companies.active : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<CheckCircle2 size={16} />} />
         <CompactKpiCard label={t('companies.kpiTrial')} value={typeof counts.data?.data.companies.trial === 'number' ? counts.data.data.companies.trial : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<Clock3 size={16} />} />
         <CompactKpiCard label={t('companies.kpiSuspended')} value={typeof counts.data?.data.companies.suspended === 'number' ? counts.data.data.companies.suspended : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<PauseCircle size={16} />} />
@@ -113,7 +117,7 @@ export function CompanyListPage() {
             <FilterButton label={t('common.filters')} reason={t('companies.filtersOff')} />
           </TableToolbar>
         )}
-        footer={(
+        footer={typeof total === 'number' && (
           <TablePagination
             page={page}
             pages={pages}

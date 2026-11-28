@@ -21,7 +21,31 @@ export type ClassifiedError = {
   message: string;
   fieldErrors: Record<string, string[]>;
   requestId: string | null;
+  /** From a Retry-After header on a 429 or 503. */
+  retryAfterSeconds?: number;
 };
+
+/** Longer than any real wait, and still exact when added to a timestamp. */
+const LARGEST_WAIT_SECONDS = 1e12;
+
+/** Retry-After is either a number of seconds or an HTTP date. Anything else is ignored. */
+export function parseRetryAfter(
+  value: string | null | undefined,
+  serverDate?: string | null,
+  now = Date.now(),
+): number | undefined {
+  const text = value?.trim() ?? '';
+  // A header sent twice arrives as "120, 60". The longest wait applies.
+  if (/^\d+(\s*,\s*\d+)*$/.test(text)) {
+    const longest = Math.min(Math.max(...text.split(',').map(Number)), LARGEST_WAIT_SECONDS);
+    return longest > 0 ? longest : undefined;
+  }
+  if (!/^[A-Za-z]{3}, /.test(text)) return undefined;
+  // A date is measured from the server's own Date header when there is one: the device clock may be ahead.
+  const sentAt = Date.parse(serverDate ?? '');
+  const seconds = Math.ceil((Date.parse(text) - (Number.isNaN(sentAt) ? now : sentAt)) / 1000);
+  return seconds > 0 ? seconds : undefined;
+}
 
 const SUBSCRIPTION_CODES = new Set([
   'subscription_feature_denied',

@@ -1106,8 +1106,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. An unlinked driver receives an empty page. */
         get: operations["listDieselEntries"];
         put?: never;
+        /** @description Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied. */
         post: operations["createDieselEntry"];
         delete?: never;
         options?: never;
@@ -1122,12 +1124,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. */
         get: operations["getDieselEntry"];
         put?: never;
         post?: never;
         delete: operations["archiveDieselEntry"];
         options?: never;
         head?: never;
+        /** @description Driver updates require the original fill to be covered by the vehicle assignment that is still current. */
         patch: operations["updateDieselEntry"];
         trace?: never;
     };
@@ -1154,8 +1158,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Drivers can read only expenses they created on trips currently assigned to them. An unlinked driver receives an empty page. */
         get: operations["listTripExpenses"];
         put?: never;
+        /** @description Driver creation requires current trip and vehicle assignment. */
         post: operations["createTripExpense"];
         delete?: never;
         options?: never;
@@ -1431,6 +1437,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Driver access requires a linked profile matching the trip assignment. An unlinked driver receives an empty page. */
         get: operations["driverListTrips"];
         put?: never;
         post?: never;
@@ -1447,11 +1454,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. An unlinked driver receives an empty page. */
         get: operations["driverListDieselEntries"];
         put?: never;
         /**
          * Store
-         * @description Authenticated. Store. Send client_uuid or idempotency_key to make retries safe.
+         * @description Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied.
          */
         post: operations["postDriverDieselEntries"];
         delete?: never;
@@ -1467,11 +1475,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Drivers can read only expenses they created on trips currently assigned to them. An unlinked driver receives an empty page. */
         get: operations["driverListTripExpenses"];
         put?: never;
         /**
          * Store
-         * @description Authenticated. Store. Send client_uuid or idempotency_key to make retries safe.
+         * @description Driver creation requires current trip and vehicle assignment.
          */
         post: operations["postDriverTripExpenses"];
         delete?: never;
@@ -1601,7 +1610,61 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Transfer between payment accounts
+         * @description `client_uuid` identifies one transfer intent and is unique per company. Repeating a request returns
+         *     the original transfer and posts nothing further. A new `client_uuid` is a new transfer with its own
+         *     journal, even when accounts, date and amount match an earlier one. With `Idempotency-Key`, the stored
+         *     response is replayed for seven days (ADR-021). After that, or without the header, the same
+         *     `client_uuid` returns the stored transfer. Failed requests are not stored (ADR-055). A cancelled
+         *     `client_uuid` never posts and returns `409 transfer_cancelled` (ADR-057).
+         */
         post: operations["transferPaymentAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/payment-account-transfers/{clientUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a transfer has posted
+         * @description Read-only lookup of a transfer by its `client_uuid` within the active company. Posts nothing.
+         *     Treat only the error code `transfer_not_found` as "not posted": an unknown route also answers 404.
+         *     "Not posted" is true at the time of the read; a request still in flight can post afterwards (ADR-056).
+         */
+        get: operations["getPaymentAccountTransferByClientUuid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/payment-account-transfers/{clientUuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a transfer that has not posted
+         * @description Closes a `client_uuid` so that no request, including one still travelling, can ever post it. A
+         *     transfer and a cancellation compete for the same unique source posting key, so exactly one of them
+         *     commits. Posts no journal. If the transfer has already posted it stays posted and is returned.
+         *     Safe to repeat. Treat only a success carrying the same `client_uuid` as confirmation (ADR-057).
+         */
+        post: operations["cancelPaymentAccountTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5103,9 +5166,30 @@ export interface paths {
         put?: never;
         /**
          * Apply plan change
+         * @deprecated
          * @description Platform session (cookie + CSRF) and platform middleware. Apply an existing plan-change request. There is no list endpoint and no proration calculation.
          */
         post: operations["postPlatformSaasPlanChangeRequestsByChangeRequestApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/plan-change-requests/{changeRequest}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a company's plan change
+         * @description Platform session (cookie + CSRF), platform middleware and the super_admin platform role. Applies a pending or approved plan-change request only when it belongs to the company in the path and its subscription is still that company's current subscription. Works without tenant context. No proration is calculated.
+         */
+        post: operations["postPlatformSaasCompaniesByCompanyPlanChangeRequestsByChangeRequestApply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5285,7 +5369,7 @@ export interface paths {
         };
         /**
          * Show
-         * @description Authenticated. Show.
+         * @description Drivers can read only expenses they created on trips currently assigned to them.
          */
         get: operations["getTripExpensesByTripExpense"];
         put?: never;
@@ -5299,7 +5383,7 @@ export interface paths {
         head?: never;
         /**
          * Update
-         * @description Authenticated. Update.
+         * @description Driver updates require authorship and current trip and vehicle assignment.
          */
         patch: operations["patchTripExpensesByTripExpense"];
         trace?: never;
@@ -6221,6 +6305,8 @@ export interface components {
             id?: number;
             /** @description The value test is the synthetic TestPaymentProvider, not a customer payment. */
             provider?: string;
+            /** @description Invoice this payment attempt belongs to (B1-S2). Null when the attempt is not linked to an invoice. */
+            saas_invoice_id?: number | null;
             provider_reference?: string | null;
             currency?: string;
             amount?: components["schemas"]["DecimalString"];
@@ -9303,6 +9389,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Current driver authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getDieselEntry: {
@@ -9324,6 +9417,20 @@ export interface operations {
         responses: {
             /** @description Diesel entry */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry outside driver scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry absent from active company */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9376,6 +9483,13 @@ export interface operations {
         responses: {
             /** @description Diesel entry updated */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Current driver authorization required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9452,6 +9566,13 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Current driver authorization required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10484,6 +10605,8 @@ export interface operations {
                  *     Prefer POST /memberships/select which stores company ability on the device token / session.
                  */
                 "X-Company-Id"?: components["parameters"]["XCompanyId"];
+                /** @description Optional create-POST retry key scoped to company + user (ADR-021). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -10491,17 +10614,144 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    client_uuid: string;
                     from_payment_account_id: number;
                     to_payment_account_id: number;
-                    /** Format: date */
+                    /**
+                     * Format: date
+                     * @description YYYY-MM-DD
+                     */
                     transfer_date: string;
                     amount: string;
+                    transaction_reference?: string | null;
+                    notes?: string | null;
                 };
             };
         };
         responses: {
-            /** @description Transfer posted (no income/expense) */
+            /** @description Transfer posted, or the original transfer on replay (no income/expense) */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Accounting manage required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment account not found in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description transfer_cancelled, or idempotency_conflict: the key or client_uuid was used for different details or by another user */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error, same_payment_account, invalid_transfer_amount or period_locked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPaymentAccountTransferByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The posted transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Accounting manage required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description transfer_not_found: no transfer in this company has this client_uuid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description transfer_cancelled: this client_uuid was cancelled and cannot post */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelPaymentAccountTransfer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The outcome that holds for this client_uuid */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success: boolean;
+                        data: {
+                            /** @enum {string} */
+                            state: "cancelled" | "posted";
+                            /** Format: uuid */
+                            client_uuid: string;
+                            /** @description Present when state is posted */
+                            transfer?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description Accounting manage required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19631,7 +19881,84 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description route_replaced (B1-S1). Always returned; nothing is applied. Use the company-scoped apply path. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Validation, conflict or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postPlatformSaasCompaniesByCompanyPlanChangeRequestsByChangeRequestApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+                changeRequest: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Subscription after the stored request is applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionMutationResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description platform_role_forbidden for the support role, or platform_role_missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description plan_change_not_found: no such request for this company, including another company's request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description subscription_changed: the request's subscription is no longer the company's current one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description subscription_plan_change_invalid: the request was already applied or is not applyable */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -20254,6 +20581,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+            /** @description Expense absent from active company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation, conflict or blocked business rule */
             422: {

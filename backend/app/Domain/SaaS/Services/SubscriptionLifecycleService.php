@@ -300,18 +300,56 @@ final class SubscriptionLifecycleService
 
     /**
      * Apply approved plan change without inventing proration — keeps new version snapshot only.
+     * Delegates to the company-bound path so the request's own company is always enforced.
      */
     public function applyPlanChange(SaasPlanChangeRequest $request, User $actor): SaasSubscription
     {
-        if ($request->status !== 'pending' && $request->status !== 'approved') {
-            throw new SaaSException('Plan change not applyable.', 'subscription_plan_change_invalid', 422);
-        }
-        if ($request->proration_blocked && config('saas.proration_enabled') !== true) {
-            // Still allow apply of entitlement/limits for upgrade/downgrade without money proration.
-        }
+        return $this->applyPlanChangeForCompany((int) $request->company_id, (int) $request->id, $actor);
+    }
 
-        return DB::transaction(function () use ($request, $actor) {
-            $sub = SaasSubscription::query()->whereKey($request->saas_subscription_id)->lockForUpdate()->firstOrFail();
+    /**
+     * B1-S1: apply a plan-change request only for the company the operator is acting on.
+     *
+     * Works without tenant context (a clean platform session): every lookup removes the tenant
+     * scope and filters by the expected company explicitly. The request and its subscription are
+     * locked in one transaction, and the request's status is checked under the lock, so a
+     * concurrent second apply sees `applied` and changes nothing. A request belonging to another
+     * company is reported as not found, without revealing that the ID exists.
+     */
+    public function applyPlanChangeForCompany(int $companyId, int $requestId, User $actor): SaasSubscription
+    {
+        return DB::transaction(function () use ($companyId, $requestId, $actor) {
+            $request = SaasPlanChangeRequest::query()
+                ->withoutGlobalScope('company')
+                ->where('company_id', $companyId)
+                ->whereKey($requestId)
+                ->lockForUpdate()
+                ->first();
+            if ($request === null) {
+                throw new SaaSException('Plan change request not found for this company.', 'plan_change_not_found', 404);
+            }
+            if ($request->status !== 'pending' && $request->status !== 'approved') {
+                throw new SaaSException('Plan change not applyable.', 'subscription_plan_change_invalid', 422);
+            }
+
+            $sub = SaasSubscription::query()
+                ->withoutGlobalScope('company')
+                ->where('company_id', $companyId)
+                ->whereKey($request->saas_subscription_id)
+                ->lockForUpdate()
+                ->first();
+            $currentId = SaasSubscription::query()
+                ->withoutGlobalScope('company')
+                ->where('company_id', $companyId)
+                ->max('id');
+            if ($sub === null || (int) $currentId !== (int) $sub->id) {
+                throw new SaaSException(
+                    'The plan change request is for a subscription that is no longer the company\'s current one.',
+                    'subscription_changed',
+                    409,
+                );
+            }
+
             $version = SaasPlanVersion::query()->whereKey($request->to_plan_version_id)->firstOrFail();
             $interval = $request->billing_interval
                 ? BillingInterval::from($request->billing_interval)

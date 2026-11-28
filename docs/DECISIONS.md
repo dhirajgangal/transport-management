@@ -411,3 +411,45 @@
 - **Decision:** The mobile client implements sync protocol 1.0 in memory and refuses to insert pending operations, entity cache, or attachment rows when `PRAGMA cipher_version` is empty. Expo Go uses ordinary `expo-sqlite` and therefore stays online-only. A failed encryption probe does not create a second plaintext database and does not delete existing quarantined rows. Financial posting stays on the online accounting routes. GPS collection stays out.
 - **Why:** The handoff requires SQLCipher before operational data is stored, and Expo Go cannot prove that cipher.
 - **Status:** Accepted (Mobile Phase 5). Production sync is not claimed.
+
+## ADR-055 — A transfer is identified by its client UUID
+
+- **Decision:**
+  - `payment_account_transfers.client_uuid` is required by the API and unique per company. It is the journal `source_id`, replacing the key built from accounts, date and amount.
+  - The endpoint uses ADR-021 response replay. Only successful responses are stored. `client_uuid` still returns the original transfer after the key expires or when no header is sent. Different details, or a different user, return `409 idempotency_conflict`.
+  - Deadlocks and unique-index collisions retry the whole transaction up to 10 times with a short random delay. Lock wait timeouts are not retried, because each attempt could block for the server's full timeout. `IdempotencyService` is unchanged for other endpoints.
+  - `client_uuid` is required, not optional: without it, a retried request would now post the money twice.
+  - Existing rows are not backfilled or repaired. No unique index is placed on `journal_entry_id` while old rows may share a journal (B-23).
+- **Why:** Two legitimate transfers with matching terms produced two documents and one money movement.
+- **Status:** Accepted. Receipt, pump payment and allocation replay are not covered.
+
+## ADR-056 — An unconfirmed transfer is saved on the device until resolved
+
+- **Decision:**
+  - Before sending a transfer, the mobile app saves the exact request in SecureStore, one per user, company and API server. If saving fails, nothing is sent.
+  - The record is removed only when an answer proves the outcome:
+    - Posted: a success response, or a status lookup, describing the same `client_uuid`, company, accounts, amount and date.
+    - Cancelled: the cancel response naming this `client_uuid`, or `409 transfer_cancelled` on a status lookup addressed to it. A `409 transfer_cancelled` answering the transfer POST is confirmed by that lookup first.
+    - Never postable: a first attempt rejected with `422 same_payment_account`, `422 invalid_transfer_amount`, or validation errors naming only request fields. The same bytes get the same answer on every delivery.
+  - `409 idempotency_conflict` and `409 source_posting_conflict` are reconciled by a status lookup. Any other 409 keeps the record without another request.
+  - 401 and `account_inactive` keep the record and pass to session handling. Every other answer, including 403, 404, 429, other 422 codes, server errors, lost connections and unrecognised bodies, keeps it. So does any content rejection of a resend.
+  - `Retry-After` on 429 or 503 is honoured in full, with no upper limit below the server's value. It is stored with the record and also timed on a monotonic clock while the app runs; both must have passed. A clock set back past the start of a wait restarts the full wait. An HTTP date is measured from the response's `Date` header. Until the wait ends, the app makes no request for that transfer, and it sends nothing by itself afterwards.
+  - The record survives restart, logout, session expiry and company switch, and is shown only to its owner. While it exists, no new transfer can be entered.
+  - The user may resend the same bytes under the same key (no age limit, because `client_uuid` is permanent on the server), check its status, or discard it. Discard asks the server to cancel the key (ADR-057). The earlier rule, a status check and a two-minute wait, was replaced before release because a delayed request could still post.
+  - The app itself sends nothing automatically or while offline. Android's network layer can redeliver an identical request after 408, 503 with `Retry-After: 0`, a redirect, or a lost reply on a reused connection (observed on the emulator). The server key makes that harmless for transfers, so every money mutation needs server-side replay protection.
+- **Relation to ADR-054:** this is not the offline queue. It holds at most one request per identity, in SecureStore rather than SQLite, and transfers remain online-only.
+- **Why:** On the Android emulator, re-entering an uncertain transfer after an app restart posted it twice.
+- **Limits:** Uninstalling, clearing app data or changing device loses the record. Another user or device can still enter the same transfer. Receipts and pump payments are not covered.
+- **Status:** Accepted (owner approval, 28 November 2026).
+
+## ADR-057 — Discarding a transfer cancels its key on the server
+
+- **Decision:**
+  - `POST /accounting/payment-account-transfers/{clientUuid}/cancel` closes a `client_uuid` so it can never post. It requires `accounting.manage`, is company-scoped, posts no journal, and is safe to repeat.
+  - A cancellation is a `financial_source_postings` row with status `cancelled` and no journal, under the same unique key a transfer inserts. Exactly one of the two can commit, at either REPEATABLE READ or READ COMMITTED. No migration.
+  - If the transfer has already posted, cancellation reports `posted` with the transfer and changes nothing.
+  - `JournalPoster` refuses a cancelled source. The transfer POST and the status lookup answer `409 transfer_cancelled`. Cancellations are audited as `payment_account.transfer_cancelled`.
+  - The mobile app removes a saved transfer on Discard only when the answer carries the same `client_uuid`.
+- **Why:** A request delayed on its way could post after the user had been told it was not posted, so a re-entered transfer moved the money twice. No waiting period bounds that delay.
+- **Limits:** A cancellation cannot be undone; a new transfer needs a new `client_uuid`. A saved record that cannot be read has no usable key and still needs a manual check. Cancellation does not reverse a posted transfer.
+- **Status:** Accepted (owner approval, 28 November 2026).

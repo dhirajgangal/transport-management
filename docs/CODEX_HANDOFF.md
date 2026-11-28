@@ -1,5 +1,60 @@
 # TransportPro · Codex checkpoint
 
+## 28 November 2026 · Transfer replay correction · human review
+
+Fixes the A2.3 transfer blocker (ADR-055), the double posting after an app restart (ADR-056), and the discard race found in the final review (ADR-057). The journal key is the transfer's `client_uuid`. The mobile app saves each transfer before sending it and keeps an unconfirmed one until its owner resends it, finds it posted, or discards it. Discard cancels the key on the server, so a delayed request can never post. Receipts and pump payments are unchanged.
+
+**Deploy order.** Migration `2026_11_28_120000_a2_transfer_client_uuid` and the backend first, then mobile. Do not ship the app against an older backend: every transfer would stay unconfirmed, each Send again would add a transfer row, and the app could neither check nor discard it. Do not roll the backend back once the app is out. App builds from before `1225c50` may omit `client_uuid` and be rejected.
+
+**Executed.** Backend: full PHPUnit 307 passed, 1 skipped, 2,824 assertions on a throwaway `transportpro_testing` instance; Pint and PHPStan passed; the concurrency and cancellation race tests passed two further runs. Mobile: TypeScript, ESLint with zero warnings, Jest 386 tests in 14 suites, including rendered screen tests with replaced network and storage. Super Admin TypeScript passed. The final verification changed mobile only, so the backend runs were not repeated.
+
+**Response handling.** The saved transfer is removed only when an answer proves it posted, was cancelled, or can never post. 401, 429, unconfirmed 409s and all other answers keep it, and `Retry-After` is honoured in full (ADR-056).
+
+**Android emulator, cancellation round.** Expo Go on `Medium_Phone`, a new throwaway database, a local proxy that cut, held or delayed requests.
+
+| Case | Result |
+|---|---|
+| Request held, Check status, Discard, then the request delivered | Delivery answered `409 transfer_cancelled`; nothing posted; a new transfer then posted once |
+| Request held and delivered before Discard | Reported as already posted; one posting |
+| Cancel reply lost, app restarted, Check status | Reported cancelled; nothing posted |
+| Cancel reply lost, Send again | Refused as cancelled; nothing posted |
+| Response lost, restart, Send again | One posting |
+| Hindi and Gujarati not-found text, discard dialog and result | Displayed |
+
+Final data: 3 transfers, 3 journals, 4 cancellations; no journal unbalanced or mismatched. No crash or JavaScript error lines in the device log.
+
+**Android emulator, earlier rounds (before cancellation).** Restart and resend, force-stop while sending, company switch, logout and sign-in, revoked session, form checks, two identical transfers, and a normal party receipt passed; these were not repeated except restart and resend. An uncertain receipt was not exercised on the device. Owner, Staff and Driver screens were exercised earlier still and defects recorded in the [issue register](mobile-audit/MASTER_ISSUE_REGISTER.md).
+
+**Final emulator verification.** `Medium_Phone`, Expo Go, a new throwaway MySQL on port 33995, test API on 8022, fault proxy on 8021. Ports 3306 and 8001 were not used. It found that a one-hour cap and a clock-change shortcut let requests go earlier than `Retry-After` allowed; both are removed.
+
+| Case | Result |
+|---|---|
+| Success; lost reply or lost request, then restart, then Send again or Check status | One posting each; nothing sent on restart |
+| 401 (revoked token) on first send, Send again, Check status, Discard | Session ended; record kept and restored after sign-in; same key posted once |
+| 409: cancelled, key conflict with a posted transfer, unknown, unconfirmed | Cleared only on a proven outcome |
+| `Retry-After`: seconds, HTTP date with a skewed server date, repeated header, cut-off body, across a restart | Every action refused until the wait ended |
+| `Retry-After: 7200`, tried 62 minutes later (3,723 to 3,749 s) | Send again, Check status and Discard refused with the remaining time; one request ever sent |
+| 500 after posting, HTML 200, empty 201, wrong amount, cut-off 201, 403, 404, real locked period | Record kept; later Send again posted once |
+| 408, 503 with `Retry-After: 0`, 307, lost reply on a reused connection | Android redelivered the same POST (2 or 3 times) with one tap; one posting each |
+
+Database: 17 transfers in the first company, 17 journals, 34 lines, none unbalanced or mismatched. 429, 503, 408, 307 and the bad replies were produced by the proxy; 401, 409 cancellation, key conflict and the locked period came from the API.
+
+**Release blockers.** Receipt and pump-payment restart duplication and allocation defects (RB-1, RB-2 in the mobile issue register). Not started. TEST-06 stays open.
+
+**Not verified.** No iOS or physical device, no development or release build, no 20-second timeout on the device, no second device, no upgrade from an older build, no device clock change on the emulator. The Hindi and Gujarati strings need human review. The development database was later migrated and queried (below). The retained `transportpro_testing` database on port 3306 was not migrated.
+
+**Incident: development database migrated.** The instruction and the approved plan kept this migration off `transportpro`. The completion report then directed the owner to run `php artisan migrate` against it, and the owner ran it at 16:30:32 IST on 28 November (11:00:32 UTC).
+
+- Changes: `payment_account_transfers` gained nullable `client_uuid` and unique key `payment_account_transfers_client_uuid_unique (company_id, client_uuid)`. `migrations` gained id 31, batch 2.
+- Data: no business data was modified or deleted. Read-only counts show no companies, users, trips, payment accounts, journals or transfers. The binary log from the 14:49:11 server start through the review shows only those two `ALTER` statements and the one migration row.
+- The empty shared-journal check on this database reflects an empty table. It says nothing about B-23 elsewhere.
+- Owner decision, 28 November 2026: keep the column on `transportpro`. No rollback.
+- `backend/.env.a1` points to the unmigrated port 3306 `transportpro_testing`, where transfers fail with this code. PHPUnit's default settings target the same database and would erase its retained records. Run tests against a separate instance.
+
+**Retry rule.** Only deadlocks and unique-index collisions are retried. A lock wait timeout fails after one attempt.
+
+**Open.** B-23 existing shared journals. Receipts and pump payments still lose their hold on restart, and their routes cannot replay. Remaining final-review findings are in the [issue register](mobile-audit/MASTER_ISSUE_REGISTER.md); ADR-056 and ADR-057 list the transfer limits. [Endpoint matrix](mobile-audit/MUTATION_ENDPOINT_MATRIX.md)
+
 ## 28 November 2026 · A2.3 human approval gate
 
 A2.2 accepted. Mobile receipt, pump payment and transfer confirmations now use the shared guard and stable operation request. Explicit allocations remain on the create request. An ambiguous result blocks that type across form remounts for the current identity generation. The three forms remount on a kind change after native verification exposed stale field values. The partially filled form was stopped before submission. General record-selection issues remain with A3.

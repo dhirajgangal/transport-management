@@ -78,6 +78,13 @@ final class JournalPoster
                 ->first();
 
             if ($existing !== null) {
+                if ($existing->status === FinancialSourcePosting::STATUS_CANCELLED) {
+                    throw new AccountingException(
+                        'This financial source was cancelled and cannot post.',
+                        'source_posting_cancelled',
+                        409,
+                    );
+                }
                 if ($existing->payload_hash !== null && $existing->payload_hash !== $payloadHash) {
                     throw new AccountingException(
                         'Financial source already posted with a different payload.',

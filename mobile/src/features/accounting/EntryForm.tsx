@@ -15,6 +15,9 @@ import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { allocationDecision, fixedExpensePostingOffered } from '@/features/accounting/contract';
 import { postSettlement } from '@/features/accounting/settlementRequest';
+import { sendNewTransfer, transferInputProblem } from '@/features/accounting/pendingTransfer';
+import { SavedTransferPanel } from '@/features/accounting/SavedTransferPanel';
+import { useSavedTransfer } from '@/features/accounting/useSavedTransfer';
 import { accrueCompensation, compensationAccrualScope } from '@/features/accounting/guardedActions';
 import { useMutationGuard } from '@/session/useMutationGuard';
 import { loadRows } from '@/features/accounting/accountingApi';
@@ -72,6 +75,10 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   const accrual = useMutationGuard(compensationAccrualScope, t('error.body'));
   const settlement = useMutationGuard('settlement-' + kind, t('error.body'));
   const [confirming, setConfirming] = useState(false);
+  const recovery = useSavedTransfer(kind === 'transfer' && allowed);
+  // While a first send is in flight the form stays; afterwards an unconfirmed record replaces it.
+  const [sendingNew, setSendingNew] = useState(false);
+  const [info, setInfo] = useState('');
   const [submitOperation, startNewOperation] = useOperationRequest();
   const entries = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'compensation-entries', tripId),
@@ -169,6 +176,50 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   }
   const classified = readClassified(save.error);
   const paymentChoices = (payments.data ?? []).map((row) => ({ id: String(row.id), label: textOf(row, 'name') }));
+  const refreshAccounting = () => {
+    void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
+  };
+  const posted = () => {
+    refreshAccounting();
+    router.back();
+  };
+  // A resolved transfer starts the form empty, so it cannot be saved again with one tap.
+  const clearTransfer = () => {
+    setPaymentAccountId('');
+    setToAccountId('');
+    setAmount('');
+    setDate('');
+  };
+  const transferPosted = () => {
+    clearTransfer();
+    posted();
+  };
+  if (kind === 'transfer' && !sendingNew && recovery.saved.state !== 'none') {
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}>
+        <AppText weight="bold" style={{ fontSize: 28 }}>{t('accounts.form.transfer')}</AppText>
+        {settlement.error || notice ? <AppText style={{ color: colors.error }}>{settlement.error ?? notice}</AppText> : null}
+        {info ? <AppText>{info}</AppText> : null}
+        <SavedTransferPanel
+          saved={recovery.saved}
+          guard={settlement}
+          accountName={(id) => paymentChoices.find((choice) => choice.id === String(id))?.label ?? `#${id}`}
+          refusedOffline={() => {
+            const refused = mutationRefusedOffline(online);
+            setNotice(refused ? t('ops.offline') : '');
+            return refused;
+          }}
+          onRetry={recovery.retry}
+          onInfo={setInfo}
+          onSent={transferPosted}
+          onResolved={() => {
+            clearTransfer();
+            refreshAccounting();
+          }}
+        />
+      </ScrollView>
+    );
+  }
   return (
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}>
       <AppText weight="bold" style={{ fontSize: 28 }}>{t(`accounts.form.${kind}`)}</AppText>
@@ -180,6 +231,7 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       {kind === 'capital' ? <AppText muted>{t('accounts.distributionBlocked')}</AppText> : null}
       {classified && !shouldEndSession(classified) ? <AppText style={{ color: colors.error }}>{classified.message}</AppText> : null}
       {settlement.error || accrual.error || notice ? <AppText style={{ color: colors.error }}>{settlement.error ?? accrual.error ?? notice}</AppText> : null}
+      {info ? <AppText>{info}</AppText> : null}
       {kind === 'receipt' ? <ChoiceChips value={partyId} onChange={setPartyId} options={(options.data?.parties ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'payment' ? <ChoiceChips value={pumpId} onChange={setPumpId} options={(options.data?.fuel_pumps ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {kind === 'capital' ? <ChoiceChips value={partnerId} onChange={setPartnerId} options={(options.data?.partners ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
@@ -229,6 +281,12 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
             setNotice(t('accounts.allocationIncomplete'));
             return;
           }
+          if (kind === 'transfer') {
+            const problem = transferInputProblem({ fromAccountId: paymentAccountId, toAccountId, amount, date });
+            setNotice(problem ? t(problem) : '');
+            setInfo('');
+            if (problem) return;
+          }
           setConfirming(true);
         }} />
       )}
@@ -239,14 +297,23 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          if (kind === 'receipt' || kind === 'payment' || kind === 'transfer') {
+          if (kind === 'transfer') {
+            setNotice('');
+            setSendingNew(true);
+            void settlement.submit(() => sendNewTransfer({ fromAccountId: paymentAccountId, toAccountId, amount, date }), (outcome) => {
+              if (outcome === 'posted') {
+                transferPosted();
+                return;
+              }
+              clearTransfer();
+              refreshAccounting();
+              setInfo(t('accounts.transferCancelled'));
+            }).then(() => setSendingNew(false));
+          } else if (kind === 'receipt' || kind === 'payment') {
             setNotice('');
             void settlement.submit(() => postSettlement(submitOperation, {
-              kind, partyId, pumpId, paymentAccountId, toAccountId, allocationId, allocationAmount, amount, date,
-            }), () => {
-              void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
-              router.back();
-            });
+              kind, partyId, pumpId, paymentAccountId, allocationId, allocationAmount, amount, date,
+            }), posted);
           } else {
             save.mutate();
           }

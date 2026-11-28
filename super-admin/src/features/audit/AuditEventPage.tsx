@@ -5,6 +5,7 @@ import { ApiRequestError } from '@/api/errors'
 import { showAuditEvent } from '@/api/platform'
 import { PlatformPageHeader, UnavailableState } from '@/components/platform'
 import { Card, ErrorState, Skeleton } from '@/components/ui'
+import { AuditCompany } from '@/features/audit/AuditCompany'
 import { redactRecord } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
 
@@ -41,6 +42,7 @@ export function AuditEventPage() {
       {event && details ? (
         <Card title={event.action}>
           <dl className="divide-y divide-[var(--line)] text-sm">
+            <div className="flex justify-between gap-3 py-2"><dt className="text-[var(--muted)]">{t('saas.columnCompany')}</dt><dd data-testid="audit-detail-company"><AuditCompany companyId={event.company_id} /></dd></div>
             <div className="flex justify-between gap-3 py-2"><dt className="text-[var(--muted)]">{t('saas.columnActor')}</dt><dd>{event.actor_user_id ?? <UnavailableState label={t('common.unavailable')} />}</dd></div>
             <div className="flex justify-between gap-3 py-2"><dt className="text-[var(--muted)]">{t('saas.columnResource')}</dt><dd>{event.subject_type ?? t('common.unavailable')} {event.subject_id ?? ''}</dd></div>
             <div className="flex justify-between gap-3 py-2"><dt className="text-[var(--muted)]">{t('saas.columnTime')}</dt><dd>{formatKolkata(event.created_at, i18n.language) ?? t('common.unavailable')}</dd></div>

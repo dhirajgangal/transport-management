@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class PaymentAccountTransfer extends CompanyScopedModel
 {
     protected $fillable = [
-        'company_id', 'uuid', 'from_payment_account_id', 'to_payment_account_id',
+        'company_id', 'uuid', 'client_uuid', 'from_payment_account_id', 'to_payment_account_id',
         'transfer_date', 'amount', 'status', 'journal_entry_id',
         'transaction_reference', 'notes', 'created_by',
     ];

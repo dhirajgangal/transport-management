@@ -150,7 +150,7 @@ erDiagram
 | `journal_entries` / `journal_entry_lines` | Double-entry; restrict delete |
 | `accounting_periods` | Monthly open/soft_closed/locked |
 | `payment_accounts` | Cash/bank linked to GL |
-| `financial_source_postings` | Source idempotency unique key |
+| `financial_source_postings` | Source idempotency unique key. A `cancelled` row has no journal and keeps its key from ever posting (ADR-057) |
 
 ### Phase 4B (implemented)
 
@@ -161,7 +161,7 @@ erDiagram
 | `party_receipts` | Receipts + advances (2300 unallocated) |
 | `pump_payments` | Payments; never second diesel expense |
 | `payment_allocations` | Receipt↔receivable / payment↔payable lines |
-| `payment_account_transfers` | Cash↔bank balanced journals |
+| `payment_account_transfers` | Cash↔bank balanced journals, one per transfer. Unique `(company_id, client_uuid)`; rows from before ADR-055 keep NULL |
 
 ### Phase 4C (implemented)
 

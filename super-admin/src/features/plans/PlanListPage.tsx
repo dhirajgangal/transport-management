@@ -1,3 +1,4 @@
+import { useCanManagePlatform } from '@/features/auth/permissions'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +24,7 @@ import { PAGE_SIZE, filterPlans, paginate } from '@/features/plans/entitlements'
 
 export function PlanListPage() {
   const { t } = useTranslation()
+  const canManage = useCanManagePlatform()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'all' | 'active' | 'archived'>('all')
   const [page, setPage] = useState(1)
@@ -42,7 +44,9 @@ export function PlanListPage() {
         description={t('plans.filterHint')}
         actions={(
           <>
-            <Button asChild><Link to="/plans/new" data-testid="create-plan">{t('plans.create')}</Link></Button>
+            {canManage
+              ? <Button asChild><Link to="/plans/new" data-testid="create-plan">{t('plans.create')}</Link></Button>
+              : <Button type="button" data-testid="create-plan" disabled title={t('access.readOnly')}>{t('plans.create')}</Button>}
             <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('plans.exportOff')}>{t('common.export')}</Button>
           </>
         )}

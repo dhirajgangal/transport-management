@@ -1,3 +1,4 @@
+import { ReadOnlyNotice, useCanManagePlatform } from '@/features/auth/permissions'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -35,6 +36,7 @@ function LockedField({ label }: { label: string }) {
 export function CompanyCreatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canManage = useCanManagePlatform()
   const queryClient = useQueryClient()
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -50,7 +52,7 @@ export function CompanyCreatePage() {
   const error = mutation.error instanceof ApiRequestError ? mutation.error : null
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => mutation.mutate(values))} noValidate>
+    <form className="space-y-4" onSubmit={form.handleSubmit((values) => { if (canManage) mutation.mutate(values) })} noValidate>
       <PlatformPageHeader
         eyebrow={t('companies.eyebrow')}
         title={t('companies.createTitle')}
@@ -106,9 +108,10 @@ export function CompanyCreatePage() {
         </FormSection>
       </div>
       {error && Object.keys(error.fieldErrors).length === 0 ? <FieldError>{error.message}</FieldError> : null}
+      <ReadOnlyNotice />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button tone="ghost" asChild><Link to="/companies">{t('common.cancel')}</Link></Button>
-        <Button type="submit" disabled={mutation.isPending}>{t('common.save')}</Button>
+        <Button type="submit" disabled={mutation.isPending || !canManage}>{t('common.save')}</Button>
       </div>
     </form>
   )

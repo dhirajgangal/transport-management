@@ -15,6 +15,8 @@ Protocol 1.0 from ADR-042. Laravel and MySQL remain authoritative. The client co
 
 `enqueuePending` returns `refused` unless encryption is verified and the operation is on the server allowlist. Receipts, payments, transfers, salary payment, EMI, cash credit, journals, capital, reversals, distribution, closing, and subscription payment are online-only.
 
+One unconfirmed transfer per identity is saved in SecureStore so it can be recovered. It is not queued and is never sent without a connection and a user action (ADR-056).
+
 Logout and company switch still quarantine existing rows with `UPDATE`. They do not delete them.
 
 ## Not claimed

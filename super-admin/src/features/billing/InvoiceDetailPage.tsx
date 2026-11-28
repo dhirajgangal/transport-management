@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
-import { showBilling } from '@/api/platform'
+import { latestInvoicePayment, showBilling } from '@/api/platform'
 import { DecimalValue } from '@/components/DecimalValue'
 import { CompactKpiCard, KpiGrid, PlatformPageHeader, StatusPill, UnavailableState } from '@/components/platform'
 import { Button, Card, ErrorState, Skeleton } from '@/components/ui'
@@ -20,7 +20,7 @@ export function InvoiceDetailPage() {
     enabled: companyId > 0,
   })
   const invoice = billing.data?.data.invoices.find((row) => row.id === invoiceId)
-  const payment = billing.data?.data.payments[0]
+  const payment = latestInvoicePayment(billing.data?.data.payments, invoice?.id)
   const snapshot = redactRecord(invoice?.price_snapshot)
 
   return (
@@ -47,7 +47,7 @@ export function InvoiceDetailPage() {
             <CompactKpiCard label={t('saas.total')} value={<DecimalValue value={invoice.total} currency={invoice.currency} />} hint={t('saas.priceHint')} testId="invoice-total" />
             <CompactKpiCard label={t('saas.received')} value={<UnavailableState label={t('common.unavailable')} />} hint={t('saas.receivedHint')} />
             <CompactKpiCard label={t('saas.balance')} value={<UnavailableState label={t('common.unavailable')} />} hint={t('saas.balanceHint')} />
-            <CompactKpiCard label={t('saas.status')} value={<StatusPill>{invoice.status}</StatusPill>} hint={invoice.currency} />
+            <CompactKpiCard label={t('saas.status')} value={<StatusPill>{t(`saas.billingStatus.${invoice.status}`, { defaultValue: invoice.status })}</StatusPill>} hint={invoice.currency} />
           </KpiGrid>
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title={t('saas.invoice')}>

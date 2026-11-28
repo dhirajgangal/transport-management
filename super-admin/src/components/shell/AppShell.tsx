@@ -1,4 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { endSession } from '@/features/auth/sessionBoundary'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -26,10 +27,10 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import type { LucideIcon } from 'lucide-react'
 import { logout, updatePreferences } from '@/api/session'
-import { Button } from '@/components/ui'
+import { Button, ErrorState } from '@/components/ui'
 import { NotificationBell, PageFooter } from '@/components/platform'
 import { useUi, type LocaleChoice, type ThemeChoice } from '@/state/ui'
 import { useSession } from '@/features/auth/session'
@@ -196,32 +197,23 @@ function initials(name: string | undefined): string {
 
 export function AppShell() {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const location = useLocation()
-  const queryClient = useQueryClient()
   const session = useSession()
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen, theme, setTheme, setLocale } = useUi()
   const crumbKey = Object.keys(crumbs).find((path) => (path === '/' ? location.pathname === '/' : location.pathname.startsWith(path)))
 
-  async function onLogout() {
-    await logout()
-    queryClient.clear()
-    await navigate('/login')
-  }
+  const localeSave = useMutation({ mutationFn: (locale: LocaleChoice) => updatePreferences({ locale }) })
+  const themeSave = useMutation({ mutationFn: (preferred_theme: ThemeChoice) => updatePreferences({ preferred_theme }) })
 
-  async function onLocale(locale: LocaleChoice) {
+  function onLocale(locale: LocaleChoice) {
     setLocale(locale)
-    await i18n.changeLanguage(locale)
-    if (session.data) {
-      await updatePreferences({ locale }).catch(() => undefined)
-    }
+    void i18n.changeLanguage(locale)
+    localeSave.mutate(locale)
   }
 
-  async function onTheme(next: ThemeChoice) {
+  function onTheme(next: ThemeChoice) {
     setTheme(next)
-    if (session.data) {
-      await updatePreferences({ preferred_theme: next }).catch(() => undefined)
-    }
+    themeSave.mutate(next)
   }
 
   const nav = (
@@ -322,6 +314,7 @@ export function AppShell() {
               data-testid="theme-switch"
               aria-label={t('common.theme')}
               className="h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
+              disabled={themeSave.isPending}
               value={theme}
               onChange={(event) => void onTheme(event.target.value as ThemeChoice)}
             >
@@ -333,6 +326,7 @@ export function AppShell() {
               data-testid="language-switch"
               aria-label={t('common.language')}
               className="h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
+              disabled={localeSave.isPending}
               value={i18n.language}
               onChange={(event) => void onLocale(event.target.value as LocaleChoice)}
             >
@@ -347,13 +341,15 @@ export function AppShell() {
               <span className="block font-semibold">{session.data?.user.name}</span>
               <span className="block text-xs text-[var(--muted)]">{t('common.superAdmin')}</span>
             </span>
-            <Button tone="ghost" type="button" className="text-[var(--ink)]" onClick={() => void onLogout()}>
+            <Button tone="ghost" type="button" className="text-[var(--ink)]" onClick={() => void endSession(logout)}>
               <LogOut size={16} />
               {t('common.logout')}
             </Button>
           </div>
         </header>
         <main className="min-w-0 max-w-full overflow-x-auto px-4 py-5 md:px-8 md:py-6">
+          {themeSave.isError && <ErrorState message={t('common.themeUnsaved')} retryLabel={t('common.retry')} onRetry={() => themeSave.mutate(themeSave.variables)} />}
+          {localeSave.isError && <ErrorState message={t('common.localeUnsaved')} retryLabel={t('common.retry')} onRetry={() => localeSave.mutate(localeSave.variables)} />}
           <Outlet />
           <PageFooter mark={t('common.footerMark')} />
         </main>
