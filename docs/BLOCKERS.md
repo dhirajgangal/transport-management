@@ -95,3 +95,14 @@ HAVING COUNT(*) > 1;
 - **B-DRV-SCOPE-02 resolved.** Drivers may read their own diesel fills from a verified historical vehicle assignment. Edits require the assignment that covered the fill to remain current.
 
 [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
+
+## Open database incident · 28 November 2026
+
+**Business-data integrity remains unverified.** From 22:33:44 to 22:34:11 IST a C3.1 `artisan serve` was connected to `transportpro` on 3306, with possible session and cache writes. A separate migration of that database is also recorded. Do not access or clean the development database until the owner decides how to verify it. [Record](admin-audit/DATABASE_INCIDENT.md)
+
+## Platform access · open after C3.2
+
+| ID | Item | Needed |
+|----|------|--------|
+| C32-B1 | ~~No MFA reset or recovery~~ Addressed in C3.3 (awaiting approval). A sole super admin without authenticator and codes still needs database work. | Keep two enrolled super admins; have each generate recovery codes after release |
+| C32-B2 | Real invitation email is not tested. The local `.env` names the `smtp` mailer since 28 November 23:50 IST. | Mail provider, sender domain, public `SUPER_ADMIN_URL` and a delivery test |

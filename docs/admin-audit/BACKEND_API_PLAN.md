@@ -1,5 +1,7 @@
 # Super Admin backend API plan · C3 preparation
 
+**Status after C3.1 (accepted 28 November 2026):** items 1 (B1-S1), 2 (B1-S2) and 3 (platform roles) are implemented and verified. D1 is answered: support is read-only (ADR-058). The old apply route answers `410 route_replaced`. C3.2 (awaiting approval) implements item 4 with invitations, answering D2 with single-use 72-hour links and mandatory MFA; C3.3 (awaiting approval) adds platform role change and MFA recovery and reset, completing item 4. Items 5–10 and D3–D8 are open. The text below is the plan as written before implementation; its line references and "current" behaviour describe that revision.
+
 28 November 2026 · Plan only. No backend code was changed. Paths start at `backend/` unless stated. Line references are from the current working tree.
 
 These APIs would unblock the Super Admin features still missing after C1 and C2. Each item lists endpoints, permission, validation, reusable code and acceptance tests. Items marked **decision** need the product owner before implementation. All new routes sit in the existing platform group (`routes/api.php:586`: `auth:sanctum`, `account.active`, `platform`, `platform.mfa`), write an audit event, and return amounts as decimal strings.

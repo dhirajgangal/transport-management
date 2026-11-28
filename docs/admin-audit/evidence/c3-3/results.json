@@ -1,0 +1,313 @@
+{
+  "ran_at": "2026-11-28T18:22:11.406Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 61,
+  "failed": 0,
+  "results": [
+    {
+      "name": "roles table shows support denied platform access",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "roles table has exactly the two fixed roles",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: roles en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: roles en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "own role and own MFA reset disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "own role change refused by the server",
+      "ok": true,
+      "detail": "cannot_change_own_role"
+    },
+    {
+      "name": "role change accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "demotion applies on the next request",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "demoted operator keeps read-only access",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "promotion accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "promoted operator regains management",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "11-character password blocked in the form",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "11-character password refused by the server",
+      "ok": true,
+      "detail": "422"
+    },
+    {
+      "name": "ten distinct recovery codes shown after setup",
+      "ok": true,
+      "detail": "10"
+    },
+    {
+      "name": "no horizontal overflow: recovery-codes en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "codes cannot be seen again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "codes not kept in browser storage",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: mfa-recovery en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "recovery code signs in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "used recovery code refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "password alone still has no platform access",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: profile-security en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: profile-security en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "regeneration refuses a wrong password",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: step-up-error en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "regeneration accepted with password and code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new codes replace the old",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "old unused code refused after regeneration",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replacement accepts password and a recovery code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replacement issues new codes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "other sessions lose MFA after replacement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "old authenticator no longer verifies",
+      "ok": true,
+      "detail": "422"
+    },
+    {
+      "name": "password change ends other sessions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the changing session stays signed in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MFA reset refuses a wrong password",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "target unaffected after the refusal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: reset-mfa-dialog en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "MFA reset accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset ends the target sessions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset account must set up MFA again",
+      "ok": true,
+      "detail": "mfa_setup_required"
+    },
+    {
+      "name": "recovery codes die with the reset",
+      "ok": true,
+      "detail": "mfa_not_enabled"
+    },
+    {
+      "name": "audited: platform.user.role_changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: platform.user.mfa_reset",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: auth.platform.reauthentication_failed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: auth.platform.mfa_recovery_used",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: auth.platform.mfa_recovery_failed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: auth.platform.mfa_recovery_codes_generated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audited: auth.password.changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit log holds no recovery code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "roles screen translated (hi)",
+      "ok": true,
+      "detail": "भूमिकाएँ और अनुमतियाँ"
+    },
+    {
+      "name": "no horizontal overflow: roles hi light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: profile-security hi light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "roles screen translated (gu)",
+      "ok": true,
+      "detail": "ભૂમિકા અને પરવાનગી"
+    },
+    {
+      "name": "no horizontal overflow: roles gu light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: profile-security gu light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: roles en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: profile-security en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: users en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no request URL carried a recovery code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "only the known Google Fonts link was attempted off-origin, and blocked",
+      "ok": true,
+      "detail": "20 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

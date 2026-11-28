@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Platform\Support\PlatformPasswordPolicy;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Http\Controllers\Controller;
@@ -85,6 +86,10 @@ class PasswordResetController extends Controller
             throw ValidationException::withMessages([
                 'login' => ['Account not found.'],
             ]);
+        }
+
+        if ($user->isPlatformAdmin()) {
+            $request->validate(['password' => [PlatformPasswordPolicy::rule()]]);
         }
 
         $user->forceFill([

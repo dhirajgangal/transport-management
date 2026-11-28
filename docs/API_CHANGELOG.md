@@ -1,5 +1,43 @@
 # API Changelog
 
+## 0.22.0 — 2026-11-28 (Super Admin C3.3: roles, MFA recovery, platform passwords) · awaiting approval
+
+**Breaking:** `POST /auth/platform/mfa/setup` creates a pending secret; the current authenticator stays active until confirm. For an enrolled account it needs a verified session plus `password` and `code` (authenticator or recovery code). `confirm` returns ten `recovery_codes`, once.
+
+**Breaking (platform accounts only):** passwords need at least 12 characters on invitation acceptance, change and reset. `POST /me/password` needs a cookie session that passed MFA (`403 mfa_required`) and ends the account's other sessions. Tenant rules are unchanged.
+
+Added: `POST /auth/platform/mfa/recovery`, `GET|POST /auth/platform/mfa/recovery-codes`, `GET /platform/roles`, `PATCH /platform/users/{user}/role`, `POST /platform/users/{user}/mfa/reset`.
+
+A pending migration answers `503 database_not_migrated`. MFA `confirm` and `verify` require exactly six digits. Setup discards an earlier unconfirmed secret.
+
+Requires migration `2026_11_28_200000_c33_platform_mfa_recovery`. Release the backend and the Super Admin together.
+
+## 0.21.0 — 2026-11-28 (Super Admin C3.2: platform users, invitations, sessions) · accepted for progression, not released
+
+**Breaking:** MFA is mandatory for every platform account. Platform routes answer `403 mfa_setup_required` until an authenticator is set up, and `403 mfa_required` until it is verified **in the same browser session** (12 hours). Platform sign-in now always returns `mfa_required: true`, with `mfa_setup_required`. The session response adds `mfa_setup_required`. A bearer token cannot pass platform MFA.
+
+**Breaking:** `POST /auth/platform/mfa/setup` answers `409 mfa_verification_required` when an authenticator is enrolled and this session has not verified it. The three MFA routes are rate limited.
+
+Added (super admin only, reads included): `GET /platform/users`, `POST /platform/users/{user}/deactivate` and `/activate`, `GET /platform/sessions`, `POST /platform/users/{user}/sessions/revoke` and `/sessions/{sessionKey}/revoke`, `GET|POST /platform/invitations`, `POST /platform/invitations/{invitation}/resend` and `/revoke`.
+
+Added (public, rate limited): `POST /auth/platform/invitations/inspect` and `/accept`.
+
+Requires migration `2026_11_28_180000_c32_platform_invitations` and `SUPER_ADMIN_URL`. Release the backend and the Super Admin together.
+
+## 0.20.0 — 2026-11-28 (Super Admin C3.1: platform roles, plan-change binding, invoice link) · approved
+
+Release the backend and the Super Admin together.
+
+This is the first contract version to include the unversioned 27–28 November entries below.
+
+**Breaking:** `POST /platform/saas/plan-change-requests/{changeRequest}/apply` now answers `410 route_replaced` and applies nothing. Use `POST /platform/saas/companies/{company}/plan-change-requests/{changeRequest}/apply`. It applies a pending or approved request only for its own company (`404 plan_change_not_found` otherwise) and its current subscription (`409 subscription_changed`), and needs no tenant context (B1-S1).
+
+**Breaking:** every `/platform` route now checks the platform role. `super_admin` may read and write. `support` may only read; writes answer `403 platform_role_forbidden`. A platform account without a role answers `403 platform_role_missing` (ADR-058).
+
+Added: `saas_invoice_id` (nullable integer) on each payment in the platform company billing history (B1-S2).
+
+No migration.
+
 ## Transfer cancellation · 28 November 2026
 
 Added `POST /accounting/payment-account-transfers/{clientUuid}/cancel` (`cancelPaymentAccountTransfer`). A cancelled `client_uuid` can never post; the transfer POST and the status lookup answer `409 transfer_cancelled`. A posted transfer stays posted and is reported as `posted`. No migration (ADR-057).

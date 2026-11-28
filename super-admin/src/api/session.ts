@@ -1,7 +1,6 @@
 import { apiFetch, ensureCsrf } from '@/api/client'
 import { ApiRequestError } from '@/api/errors'
 import type {
-  MfaEnabledResponse,
   MfaSatisfiedResponse,
   MfaSetupResponse,
   PlatformLoginResponse,
@@ -10,6 +9,8 @@ import type {
   PreferencesResponse,
   User,
 } from '@/api/types'
+
+export type StepUp = { password: string; code: string }
 
 export async function fetchSession(signal?: AbortSignal): Promise<PlatformSessionResponse['data'] | null> {
   await ensureCsrf()
@@ -45,17 +46,37 @@ export async function verifyMfa(code: string): Promise<MfaSatisfiedResponse['dat
   return body.data
 }
 
-export async function setupMfa(): Promise<MfaSetupResponse['data']> {
-  const body = await apiFetch<MfaSetupResponse>('/api/v1/auth/platform/mfa/setup', { method: 'POST' })
+/** Replacing an enrolled authenticator also needs the password and a current or recovery code. */
+export async function setupMfa(stepUp?: StepUp): Promise<MfaSetupResponse['data']> {
+  const body = await apiFetch<MfaSetupResponse>('/api/v1/auth/platform/mfa/setup', { method: 'POST', json: stepUp })
   return body.data
 }
 
-export async function confirmMfa(code: string): Promise<MfaEnabledResponse['data']> {
-  const body = await apiFetch<MfaEnabledResponse>('/api/v1/auth/platform/mfa/confirm', {
+/** Returns the new recovery codes. They are never available again. */
+export async function confirmMfa(code: string): Promise<{ mfa_enabled: boolean; recovery_codes: string[] }> {
+  const body = await apiFetch<{ data: { mfa_enabled: boolean; recovery_codes: string[] } }>('/api/v1/auth/platform/mfa/confirm', {
     method: 'POST',
     json: { code },
   })
   return body.data
+}
+
+export async function recoverMfa(recoveryCode: string): Promise<void> {
+  await apiFetch('/api/v1/auth/platform/mfa/recovery', { method: 'POST', json: { recovery_code: recoveryCode } })
+}
+
+export async function recoveryStatus(signal?: AbortSignal): Promise<{ remaining: number; total: number; generated_at: string | null }> {
+  const body = await apiFetch<{ data: { remaining: number; total: number; generated_at: string | null } }>('/api/v1/auth/platform/mfa/recovery-codes', { signal })
+  return body.data
+}
+
+export async function regenerateRecoveryCodes(stepUp: StepUp): Promise<string[]> {
+  const body = await apiFetch<{ data: { recovery_codes: string[] } }>('/api/v1/auth/platform/mfa/recovery-codes', { method: 'POST', json: stepUp })
+  return body.data.recovery_codes
+}
+
+export async function changePassword(input: { current_password: string; password: string; password_confirmation: string }): Promise<void> {
+  await apiFetch('/api/v1/me/password', { method: 'POST', json: input })
 }
 
 export async function updatePreferences(input: {

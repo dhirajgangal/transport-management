@@ -9,7 +9,7 @@ import { endSession, queryClient, startSession, useSessionLock } from './session
 
 beforeEach(() => {
   startSession()
-  queryClient.setQueryData(['platform-session'], { user: { is_platform_admin: true } })
+  queryClient.setQueryData(['platform-session'], { mfa_satisfied: true, user: { is_platform_admin: true } })
   queryClient.setQueryData(['platform-billing', 7], { private: true })
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); startSession() })

@@ -75,6 +75,7 @@ trait SaasTestHelpers
             'login' => $admin->email,
             'password' => 'Password1!',
         ])->assertOk();
+        $this->passPlatformMfa($admin);
 
         return $admin;
     }

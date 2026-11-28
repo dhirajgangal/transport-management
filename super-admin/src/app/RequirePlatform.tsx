@@ -17,7 +17,8 @@ function VerifiedPlatform() {
     return <Navigate to="/access-denied" replace />
   }
   if (!session.data) return <Navigate to="/login" replace />
-  if (session.data.user.mfa_enabled && !session.data.mfa_satisfied) return <Navigate to="/mfa" replace />
   if (!session.data.user.is_platform_admin) return <Navigate to="/access-denied" replace />
+  // MFA is mandatory: the server reports unsatisfied until it is set up and verified in this session.
+  if (!session.data.mfa_satisfied) return <Navigate to="/mfa" replace />
   return <Outlet />
 }

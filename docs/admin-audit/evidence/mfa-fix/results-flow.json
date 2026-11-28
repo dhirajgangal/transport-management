@@ -1,0 +1,188 @@
+{
+  "ran_at": "2026-11-28T18:40:13.193Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 36,
+  "failed": 0,
+  "results": [
+    {
+      "name": "signed out: /mfa goes to sign in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "first setup asks for no code before a key exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "QR code and manual key shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "copy button copies the exact key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: setup 1440",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "only digits accepted, fewer than six cannot submit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "never more than six digits",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong code: 422 and a clear message",
+      "ok": true,
+      "detail": "422"
+    },
+    {
+      "name": "no access before verification",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a new key replaces the earlier one",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a code from the earlier key is refused",
+      "ok": true,
+      "detail": "422"
+    },
+    {
+      "name": "setup completes with ten recovery codes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "key and QR removed after confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: recovery-codes 1440",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "dashboard reached with MFA passed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "already verified: /mfa returns to the dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "existing MFA login: code only, no setup button or QR",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: login-verify 1440",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "existing login: wrong code refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "existing login: correct code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "existing login: recovery code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rotation: new key issued after password and code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: rotate 1440",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "rotation: new authenticator activated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rotation: the earlier key no longer signs in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rotation: the new key signs in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no key kept in browser storage or request URLs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate limit has a clear message",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "back to sign in ends the session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: setup-dark 390",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "setup screen translated (hi)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: setup-hi 390",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "setup screen translated (gu)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: setup-gu 390",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "only the known Google Fonts link was attempted off-origin, and blocked",
+      "ok": true,
+      "detail": "11 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

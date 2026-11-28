@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Auth\MobileAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\PlatformAuthController;
+use App\Http\Controllers\Api\V1\Auth\PlatformInvitationAcceptController;
 use App\Http\Controllers\Api\V1\Auth\RegisterCompanyController;
 use App\Http\Controllers\Api\V1\CompanyBranchController;
 use App\Http\Controllers\Api\V1\CompanyController;
@@ -57,6 +58,8 @@ use App\Http\Controllers\Api\V1\Operations\VehicleExpenseController;
 use App\Http\Controllers\Api\V1\Platform\AuditEventController;
 use App\Http\Controllers\Api\V1\Platform\CompanyController as PlatformCompanyController;
 use App\Http\Controllers\Api\V1\Platform\PlatformAnalyticsController;
+use App\Http\Controllers\Api\V1\Platform\PlatformInvitationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformUserController;
 use App\Http\Controllers\Api\V1\Platform\SaasPlatformController;
 use App\Http\Controllers\Api\V1\SaaS\CompanySubscriptionController;
 use App\Http\Controllers\Api\V1\SaaS\PaymentWebhookController;
@@ -84,13 +87,28 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::post('/login', [PlatformAuthController::class, 'login'])
                 ->middleware('throttle:10,1');
 
+            // Public: possession of the emailed token is the credential.
+            Route::middleware('throttle:10,1,platform-invitation')->group(function (): void {
+                Route::post('/invitations/inspect', [PlatformInvitationAcceptController::class, 'inspect']);
+                Route::post('/invitations/accept', [PlatformInvitationAcceptController::class, 'accept']);
+            });
+
             Route::middleware(['auth:sanctum', 'account.active', 'platform'])->group(function (): void {
                 Route::post('/logout', [PlatformAuthController::class, 'logout']);
                 Route::get('/session', [PlatformAuthController::class, 'session']);
 
-                Route::post('/mfa/setup', [MfaController::class, 'setup']);
-                Route::post('/mfa/confirm', [MfaController::class, 'confirm']);
-                Route::post('/mfa/verify', [MfaController::class, 'verify']);
+                Route::middleware('throttle:10,1,platform-mfa')->group(function (): void {
+                    Route::post('/mfa/setup', [MfaController::class, 'setup']);
+                    Route::post('/mfa/confirm', [MfaController::class, 'confirm']);
+                    Route::post('/mfa/verify', [MfaController::class, 'verify']);
+                    Route::post('/mfa/recovery', [MfaController::class, 'recover']);
+                });
+
+                Route::middleware('platform.mfa')->group(function (): void {
+                    Route::get('/mfa/recovery-codes', [MfaController::class, 'recoveryStatus']);
+                    Route::post('/mfa/recovery-codes', [MfaController::class, 'regenerateRecoveryCodes'])
+                        ->middleware('throttle:5,1,platform-stepup');
+                });
             });
         });
 
@@ -616,6 +634,26 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::post('/saas/subscriptions/{subscription}/reactivate', [SaasPlatformController::class, 'reactivate'])->whereNumber('subscription');
             Route::post('/saas/plan-change-requests/{changeRequest}/apply', [SaasPlatformController::class, 'applyPlanChange'])->whereNumber('changeRequest');
             Route::post('/saas/companies/{company}/plan-change-requests/{changeRequest}/apply', [SaasPlatformController::class, 'applyCompanyPlanChange'])->whereNumber(['company', 'changeRequest']);
+
+            Route::middleware('platform.super')->group(function (): void {
+                Route::get('/users', [PlatformUserController::class, 'index']);
+                Route::post('/users/{user}/deactivate', [PlatformUserController::class, 'deactivate'])->whereNumber('user');
+                Route::post('/users/{user}/activate', [PlatformUserController::class, 'activate'])->whereNumber('user');
+                Route::post('/users/{user}/sessions/revoke', [PlatformUserController::class, 'revokeSessions'])->whereNumber('user');
+                Route::post('/users/{user}/sessions/{sessionKey}/revoke', [PlatformUserController::class, 'revokeSession'])
+                    ->whereNumber('user')->where('sessionKey', '[a-f0-9]{64}');
+                Route::get('/sessions', [PlatformUserController::class, 'sessions']);
+                Route::get('/roles', [PlatformUserController::class, 'roles']);
+                Route::patch('/users/{user}/role', [PlatformUserController::class, 'changeRole'])->whereNumber('user');
+                Route::post('/users/{user}/mfa/reset', [PlatformUserController::class, 'resetMfa'])
+                    ->whereNumber('user')->middleware('throttle:5,1,platform-stepup');
+
+                Route::get('/invitations', [PlatformInvitationController::class, 'index']);
+                Route::post('/invitations', [PlatformInvitationController::class, 'store'])->middleware('throttle:20,1,platform-invite-send');
+                Route::post('/invitations/{invitation}/resend', [PlatformInvitationController::class, 'resend'])
+                    ->whereNumber('invitation')->middleware('throttle:20,1,platform-invite-send');
+                Route::post('/invitations/{invitation}/revoke', [PlatformInvitationController::class, 'revoke'])->whereNumber('invitation');
+            });
         });
 
     // Test/provider payment webhook (signature required; no live charges)

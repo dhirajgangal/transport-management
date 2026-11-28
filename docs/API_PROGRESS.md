@@ -1,5 +1,17 @@
 # API Progress Tracker
 
+## Super Admin C3.3 · 28 November 2026 · Human review
+
+Platform role change, MFA recovery codes, step-up, MFA reset and a 12-character platform password minimum (ADR-061 to ADR-063); contract 0.22.0; one migration. Disposable MySQL 9.7.4 on port 33417: 14 backend test files, 79 tests, 898 assertions passed; PHPStan zero errors; Pint passed. Two-process checks, 40 pairs, passed. Client TypeScript and ESLint passed, 50 tests in 14 files; mobile TypeScript passed. Live browser checks 61 of 61. The full backend suite was not run. [Handoff](ADMIN_HANDOFF.md)
+
+## Super Admin C3.2 · 28 November 2026 · Human review
+
+Platform users, invitations, sessions and mandatory session-bound MFA (ADR-059, ADR-060); contract 0.21.0; one migration. Disposable MySQL 9.7.4 on port 33417: 11 backend test files, 65 tests, 717 assertions passed; PHPStan zero errors; Pint passed. Two-process race check, 20 rounds, passed. Client TypeScript and ESLint passed, 46 tests in 13 files; mobile TypeScript passed against the new contract. Live browser checks 64 of 64. The full backend suite was not run. [Handoff](ADMIN_HANDOFF.md)
+
+## Super Admin C3.1 final verification · 28 November 2026 · Accepted
+
+Platform roles (ADR-058), company-bound plan-change apply and the billing invoice link; contract 0.20.0; no migration. Targeted runs only, through `scripts/c3-1-isolation/run.sh test` on a disposable MySQL 9.7.4 server on port 33417: `PlatformRoleAndBindingTest` 8 passed (89 assertions), `Phase6SubscriptionTest` 14 passed (84), `OpenApiRouteCoverageTest` 2 passed (11). Live browser checks 119 of 119. The full suite, Pint and PHPStan were not run in this verification. [Handoff](ADMIN_HANDOFF.md) · Contract 0.20.0 approved; not released. C3.2 has not started. [Database incident, open](admin-audit/DATABASE_INCIDENT.md)
+
 ## Saved-transfer response handling · 28 November 2026 · Human review
 
 No API change. Added contract tests for the response shapes the mobile client relies on. On a throwaway MySQL 9.7.4 instance: full PHPUnit 307 passed, 1 skipped, 2,824 assertions; Pint passed; PHPStan zero errors; the concurrency and cancellation race tests (10) passed two further runs. Mobile Jest 366 passed; 386 after the final mobile-only verification. [Details](CODEX_HANDOFF.md)

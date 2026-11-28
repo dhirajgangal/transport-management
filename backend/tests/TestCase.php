@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Domain\Shared\Support\Totp;
+use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Uri;
@@ -15,6 +17,14 @@ abstract class TestCase extends BaseTestCase
 
         // Feature tests drive JSON APIs directly; CSRF is enforced for real SPA cookie flows.
         $this->withoutMiddleware(ValidateCsrfToken::class);
+    }
+
+    /** Verifies the signed-in platform account's authenticator for this session. */
+    protected function passPlatformMfa(User $user): void
+    {
+        $this->postJson('/api/v1/auth/platform/mfa/verify', [
+            'code' => Totp::at((string) $user->fresh()?->mfa_secret, (int) floor(time() / 30)),
+        ])->assertOk();
     }
 
     /**

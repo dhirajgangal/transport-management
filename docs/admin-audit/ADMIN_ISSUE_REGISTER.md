@@ -2,6 +2,56 @@
 
 2026-11-28 · Original A1 evidence (line numbers refer to the audited revision) · Paths below start at `super-admin/src/`. Severity reflects operator impact. The evidence establishes client behavior. Server acceptance and production incidents were outside A1.
 
+## MFA setup fix · 29 November 2026
+
+| ID | Priority | Finding | State |
+|---|---|---|---|
+| MFA-01 | High | Setup failed with "Request failed" because a migration was pending; the cause was hidden. | Code fixed; the development database still needs the owner's migration decision |
+| MFA-02 | Medium | Failed query logs included the statement and bound values, here an encrypted MFA secret. | Fixed for schema errors and sign-in routes; earlier log lines are unchanged |
+
+## C3.3 disposition
+
+28 November 2026, awaiting approval. [Evidence](evidence/c3-3/). C32-01 (no MFA reset or recovery) is addressed. Role change, recovery codes, step-up, reset and the platform password minimum are implemented; this closes the length part of C32-04 for platform accounts.
+
+| ID | Priority | Finding | State |
+|---|---|---|---|
+| C33-01 | Medium | After an MFA reset, whoever holds the password enrols the next authenticator. | Open, owner decision |
+| C33-02 | Medium | Accounts enrolled before C3.3 have no recovery codes until they generate them; nothing prompts them. | Open |
+| C33-03 | Low | Profile shows the last sign-in as a raw timestamp and labels the user's own email and mobile as "Owner". Predates C3.3. | Open |
+
+## C3.2 disposition
+
+28 November 2026, awaiting approval. [Evidence](evidence/c3-2/). C31-01 is fixed: the header shows the signed-in role (verified live for both roles). Platform users, invitations and sessions are implemented.
+
+| ID | Priority | Finding | State |
+|---|---|---|---|
+| C32-S1 | High | One verified device satisfied MFA for any other session of the account. | Fixed (ADR-060) |
+| C32-S2 | High | A password-only session could replace an enrolled authenticator. | Fixed (ADR-060) |
+| C32-01 | High | No MFA reset or recovery (C32-B1). | Open, owner decision |
+| C32-02 | Medium | A TOTP code can be reused within its time window. Predates C3.2. | Open |
+| C32-03 | Low | MFA setup shows the secret as text; there is no QR code. | Open |
+| C32-04 | Low | Passwords set by invitation need only the framework default of 8 characters; no stronger rule is defined. | Open, owner decision |
+
+## C3.1 disposition
+
+28 November 2026. B1-S1 and B1-S2 are closed and platform roles are enforced, verified live on a disposable database ([evidence](evidence/c3-1/)). Accepted by the owner on 28 November. Findings C31-01 to C31-05 and screenshot approvals remain open. Earlier sections below record the state at their own batch.
+
+| ID | State | Evidence |
+|---|---|---|
+| B1-S1 | Closed | Company-bound apply route; lock on request and current subscription. Live: foreign and missing ID 404 with the same body, superseded 409, old route 410, own request applied once then 422; other companies unchanged. |
+| B1-S2 | Closed | `saas_invoice_id` in billing history. Live: linked payment shows its invoice, unlinked says so, another company's payment and invoice never appear. |
+| Platform roles (plan item 3) | Closed | ADR-058. Live: support disabled in the UI and 403 on all 14 write routes with no data change. A platform account without a role is covered by the backend test, not live. |
+
+New findings from live verification. All are open; none was fixed in this pass.
+
+| ID | Priority | Finding | Acceptance check |
+|---|---|---|---|
+| C31-01 | Medium | The header shows "Super Admin" under every user's name, including a support user whose screen says the role is read-only (`components/shell/AppShell.tsx:342`). The text predates C3.1. | The label follows `platform_role` in en, hi and gu. |
+| C31-02 | Low | `super-admin/index.html` loads a Google Fonts stylesheet (since the first commit). Only weights 400 and 600 are bundled, so 500 and 700 need a third-party request. | The console makes no third-party font request and renders all used weights. |
+| C31-03 | Low | Company detail shows "Not on the company record" under real member and vehicle counts (`features/companies/CompanyDetailPage.tsx`, members and vehicles cards). | The hint matches whether a count is present. |
+| C31-04 | Low | For support, create and plan-basics fields stay editable although saving is disabled. Company and plan lists explain the disabled button only in a tooltip. | Owner chooses: read-only fields and a visible notice, or accept as is. |
+| C31-05 | Low | Subscription history shows stored codes such as `trial.activated` and `trial_active` in every language. | Known codes are translated; unknown codes show as sent. |
+
 ## C1 disposition
 
 28 November 2026. C1 completed the company, subscription and billing workflows that existing APIs support. Paths start at `super-admin/src/`. All six findings are client defects, corrected with regressions in `test/companyBillingWorkflows.test.tsx`.

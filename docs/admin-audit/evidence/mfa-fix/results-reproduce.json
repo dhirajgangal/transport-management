@@ -1,0 +1,48 @@
+{
+  "ran_at": "2026-11-28T18:38:56.210Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "name": "session: signed in, MFA not set up, not satisfied",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reproduced: POST /api/v1/auth/platform/mfa/setup fails on the missing column",
+      "ok": true,
+      "detail": "POST /api/v1/auth/platform/mfa/setup 503 database_not_migrated"
+    },
+    {
+      "name": "response carries no SQL",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screen names the cause and status instead of \"Request failed\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no QR code or key shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: setup-error-pending-migration 1440",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "only the known Google Fonts link was attempted off-origin, and blocked",
+      "ok": true,
+      "detail": "1 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

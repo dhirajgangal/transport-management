@@ -35,6 +35,8 @@ export function parseApiError(status: number, body: unknown): ApiRequestError {
     return new ApiRequestError(status, 'validation_failed', message, fieldErrors)
   }
 
+  if (status === 429) return new ApiRequestError(status, 'too_many_requests', 'Too many attempts. Wait a minute and try again.')
+  if (status >= 500) return new ApiRequestError(status, 'server_error', 'The server could not complete the request.')
   if (status === 419) return new ApiRequestError(status, 'csrf_mismatch', 'The session token expired. Refresh and try again.')
   if (status === 401) return new ApiRequestError(status, 'unauthenticated', 'Authentication required.')
   if (status === 403) return new ApiRequestError(status, 'forbidden', 'Platform administrator access required.')

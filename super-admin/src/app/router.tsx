@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
+import { AcceptInvitationPage } from '@/features/auth/AcceptInvitationPage'
 import { createBrowserRouter } from 'react-router'
 import { RequirePlatform } from '@/app/RequirePlatform'
 import { AppShell } from '@/components/shell/AppShell'
@@ -8,6 +9,10 @@ import { MfaPage } from '@/features/auth/MfaPage'
 import { AccessDeniedPage, BlockedPage, DeferredPage, NotFoundPage } from '@/features/system/SystemPages'
 
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+const PlatformUsersPage = lazy(() => import('@/features/users/PlatformUsersPage').then((module) => ({ default: module.PlatformUsersPage })))
+const RolesPage = lazy(() => import('@/features/users/RolesPage').then((module) => ({ default: module.RolesPage })))
+const InviteUserPage = lazy(() => import('@/features/users/InviteUserPage').then((module) => ({ default: module.InviteUserPage })))
+const SessionsPage = lazy(() => import('@/features/users/SessionsPage').then((module) => ({ default: module.SessionsPage })))
 const CompanyListPage = lazy(() => import('@/features/companies/CompanyListPage').then((module) => ({ default: module.CompanyListPage })))
 const CompanyCreatePage = lazy(() => import('@/features/companies/CompanyCreatePage').then((module) => ({ default: module.CompanyCreatePage })))
 const CompanyDetailPage = lazy(() => import('@/features/companies/CompanyDetailPage').then((module) => ({ default: module.CompanyDetailPage })))
@@ -31,6 +36,7 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/mfa', element: <MfaPage /> },
   { path: '/access-denied', element: <AccessDeniedPage /> },
+  { path: '/accept-invitation', element: <AcceptInvitationPage /> },
   {
     path: '/',
     element: <RequirePlatform />,
@@ -51,6 +57,10 @@ export const router = createBrowserRouter([
           { path: 'subscriptions/:companyId', element: <Page><SubscriptionDetailPage /></Page> },
           { path: 'subscriptions/:companyId/billing', element: <Page><BillingPage /></Page> },
           { path: 'subscriptions/:companyId/invoices/:invoiceId', element: <Page><InvoiceDetailPage /></Page> },
+          { path: 'users', element: <Page><PlatformUsersPage /></Page> },
+          { path: 'users/roles', element: <Page><RolesPage /></Page> },
+          { path: 'users/invite', element: <Page><InviteUserPage /></Page> },
+          { path: 'users/sessions', element: <Page><SessionsPage /></Page> },
           { path: 'audit', element: <Page><AuditLogPage /></Page> },
           { path: 'audit/:eventId', element: <Page><AuditEventPage /></Page> },
           { path: 'profile', element: <Page><ProfilePage /></Page> },

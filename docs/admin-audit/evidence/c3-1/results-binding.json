@@ -1,0 +1,254 @@
+{
+  "phase": "binding",
+  "ran_at": "2026-11-28T17:21:56.152Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 49,
+  "failed": 0,
+  "results": [
+    {
+      "name": "OS rule refuses a port other than the web port",
+      "ok": true,
+      "detail": "EPERM"
+    },
+    {
+      "name": "preference theme-switch=light saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "super admin: no read-only notice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "super admin: suspend enabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-company-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2: billing response carries the invoice link",
+      "ok": true,
+      "detail": "{\"C31-REF-UNLINKED\":null,\"C31-REF-LINKED\":1}"
+    },
+    {
+      "name": "B1-S2 light: linked payment shows its invoice",
+      "ok": true,
+      "detail": "C31-A-0001"
+    },
+    {
+      "name": "B1-S2 light: unlinked payment says so",
+      "ok": true,
+      "detail": "Not linked to an invoice"
+    },
+    {
+      "name": "B1-S2 light: other company's payment absent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-billing en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 light: paid invoice shows only its payment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-invoice-paid en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 light: invoice without a payment shows none",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-invoice-open en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 light: latest-invoice card borrows no payment",
+      "ok": true,
+      "detail": "Invoice C31-A-0002 Amount INR 2499.00 Payment Unavailable Enforcement On"
+    },
+    {
+      "name": "no horizontal overflow: admin-subscription-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference theme-switch=dark saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "B1-S2 dark: linked payment shows its invoice",
+      "ok": true,
+      "detail": "C31-A-0001"
+    },
+    {
+      "name": "B1-S2 dark: unlinked payment says so",
+      "ok": true,
+      "detail": "Not linked to an invoice"
+    },
+    {
+      "name": "B1-S2 dark: other company's payment absent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-billing en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 dark: paid invoice shows only its payment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-invoice-paid en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 dark: invoice without a payment shows none",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: admin-invoice-open en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2 dark: latest-invoice card borrows no payment",
+      "ok": true,
+      "detail": "Invoice C31-A-0002 Amount INR 2499.00 Payment Unavailable Enforcement On"
+    },
+    {
+      "name": "no horizontal overflow: admin-subscription-detail en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S2: another company's invoice ID shows nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "preference theme-switch=light saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "B1-S1: dialog names the company and request",
+      "ok": true,
+      "detail": "Apply this plan change?  The server applies the stored request. This screen does not calculate proration. Company id 1 · Plan change request id 2  Cancel Confirm"
+    },
+    {
+      "name": "B1-S1: request sent to the company-bound path",
+      "ok": true,
+      "detail": "/api/v1/platform/saas/companies/1/plan-change-requests/2/apply"
+    },
+    {
+      "name": "B1-S1: B's request from A's page is not found",
+      "ok": true,
+      "detail": "404 plan_change_not_found"
+    },
+    {
+      "name": "B1-S1: refusal shown to the operator",
+      "ok": true,
+      "detail": "Plan change request not found for this company."
+    },
+    {
+      "name": "no horizontal overflow: admin-apply-other-company en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S1: a missing ID answers the same as a foreign one",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1-S1: superseded subscription refused",
+      "ok": true,
+      "detail": "409 subscription_changed"
+    },
+    {
+      "name": "no horizontal overflow: admin-apply-superseded en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference theme-switch=dark saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "B1-S1: superseded refusal repeats",
+      "ok": true,
+      "detail": "409"
+    },
+    {
+      "name": "no horizontal overflow: admin-apply-superseded en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S1: malformed ID is not sent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1-S1: replaced global route answers 410",
+      "ok": true,
+      "detail": "410 route_replaced"
+    },
+    {
+      "name": "preference theme-switch=light saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "B1-S1: A's own request applies",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "no horizontal overflow: admin-apply-success en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "B1-S1: second apply refused",
+      "ok": true,
+      "detail": "422 subscription_plan_change_invalid"
+    },
+    {
+      "name": "browser guard blocks a request to another port",
+      "ok": true,
+      "detail": "blocked"
+    },
+    {
+      "name": "only the known Google Fonts link and the canary were attempted off-origin, all blocked",
+      "ok": true,
+      "detail": "17 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Http\Controllers\Controller;
@@ -18,7 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 class PlatformAuthController extends Controller
 {
-    public function __construct(private readonly AuditLogger $auditLogger) {}
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+        private readonly PlatformMfaSession $mfa,
+    ) {}
 
     public function login(LoginRequest $request): JsonResponse
     {
@@ -42,6 +46,7 @@ class PlatformAuthController extends Controller
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $this->mfa->forget($request);
 
         $user->forceFill(['last_login_at' => now()])->save();
 
@@ -49,15 +54,12 @@ class PlatformAuthController extends Controller
 
         if ($user->hasMfaEnabled()) {
             $user->forceFill(['mfa_passed_at' => null])->save();
-
-            return ApiResponse::success([
-                'mfa_required' => true,
-                'user' => (new UserResource($user))->resolve(),
-            ]);
         }
 
+        // Every platform sign-in needs a second step: verification, or first-time setup.
         return ApiResponse::success([
-            'mfa_required' => false,
+            'mfa_required' => true,
+            'mfa_setup_required' => ! $user->hasMfaEnabled(),
             'user' => (new UserResource($user))->resolve(),
         ]);
     }
@@ -82,7 +84,8 @@ class PlatformAuthController extends Controller
     {
         return ApiResponse::success([
             'user' => (new UserResource($request->user()))->resolve(),
-            'mfa_satisfied' => $request->user()->mfaIsSatisfied(),
+            'mfa_satisfied' => $this->mfa->satisfied($request, $request->user()),
+            'mfa_setup_required' => ! $request->user()->hasMfaEnabled(),
         ]);
     }
 

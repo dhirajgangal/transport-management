@@ -453,3 +453,42 @@
 - **Why:** A request delayed on its way could post after the user had been told it was not posted, so a re-entered transfer moved the money twice. No waiting period bounds that delay.
 - **Limits:** A cancellation cannot be undone; a new transfer needs a new `client_uuid`. A saved record that cannot be read has no usable key and still needs a manual check. Cancellation does not reverse a posted transfer.
 - **Status:** Accepted (owner approval, 28 November 2026).
+
+## ADR-058 — Platform support is read-only
+
+- **Decision (owner decision D1, 28 November 2026):** `platform.role` runs on the whole `/platform` route group after authentication and MFA. `super_admin` may use every method. `support` may use only GET, HEAD and OPTIONS (`403 platform_role_forbidden`). A platform account without a recognised role is refused (`403 platform_role_missing`).
+- **Why:** The `platform` middleware checked only `is_platform_admin`, so support could suspend companies, change plans and enable enforcement. A group-level rule covers future routes by default.
+- **Related:** Plan changes apply only through a company-bound route (B1-S1), and billing history returns each payment's `saas_invoice_id` (B1-S2). Contract 0.20.0.
+- **Limits:** No per-action permissions, and no API to manage platform users or roles. Any support write needs a new decision.
+- **Status:** Accepted (owner approval, 28 November 2026). Backend and Super Admin roll out together; not yet released.
+
+## ADR-059 — Platform operators join by single-use invitation
+
+- **Decision (owner decision D2, 28 November 2026):** A super admin invites by name, email and platform role. The link holds a random 64-character token in the URL fragment; only its SHA-256 is stored. It works once and expires after 72 hours. Resending replaces the token. There is no temporary-password path. Only one invitation per email can be open, and an email used by any account cannot be invited.
+- **Mail:** Sent synchronously so the token is never queued; a send failure rolls the change back. `log` and `array` mailers are accepted only in local and testing environments. Elsewhere invitations are refused unless a delivering transport and a non-local `SUPER_ADMIN_URL` are configured.
+- **Access:** Platform users, invitations and sessions are super admin only, reads included. A super admin cannot deactivate their own account or the last active super admin; super admin rows are locked while this is checked. Deactivation ends all web sessions and tokens of the account. Session IDs leave the server only as SHA-256; payloads never.
+- **Limits:** Role change and MFA reset were added later (ADR-061, ADR-062).
+- **Status:** Accepted for progression (28 November 2026); not released.
+
+## ADR-060 — Platform MFA is mandatory and bound to the session
+
+- **Decision (owner, 28 November 2026):** Every platform account, existing ones included, must set up TOTP and verify it before any platform route. The pass is recorded in the browser session, tied to the current secret, and lasts 12 hours. Replacing an enrolled authenticator needs a verified session.
+- **Why:** MFA was optional. The pass was stored on the account, so one device verifying opened a second session that knew only the password, and a password-only session could replace the authenticator.
+- **Limits:** An account without MFA enrols with its password at the next sign-in. A TOTP code can be reused within its time window. Recovery is in ADR-062.
+- **Status:** Accepted for progression (28 November 2026); not released.
+
+## ADR-061 — Platform roles are fixed and changed by super admins
+
+- **Decision:** Only `super_admin` and `support` exist; support stays read-only (ADR-058). A super admin may change another operator's role. Own role cannot be changed. The last active super admin cannot be demoted: role changes, deactivation and MFA reset lock all super admin rows in one order, and the actor must still be an active super admin with MFA under the lock. The new role applies from the next request.
+- **Status:** Implemented; awaiting approval.
+
+## ADR-062 — MFA recovery codes, step-up and reset
+
+- **Decision:** Confirming an authenticator issues ten random 16-character codes (30-symbol alphabet), stored as SHA-256, shown once, each usable once after the password sign-in. Regeneration needs a verified session plus password and authenticator code. Replacing an authenticator needs the same, accepting a recovery code, and keeps the old one until the new one is confirmed. Another super admin may reset an operator's MFA with their own password and authenticator code; this removes the authenticator and codes and ends all sessions and tokens. Nobody resets their own. Sensitive actions and refused attempts are audited.
+- **Limits:** After a reset, or for a never-enrolled account, the password alone enrols a new authenticator at the next sign-in. Accounts enrolled before C3.3 have no codes until they generate them. A sole super admin who loses both authenticator and codes needs database work.
+- **Status:** Implemented; awaiting approval.
+
+## ADR-063 — Platform passwords need twelve characters
+
+- **Decision (owner, 28 November 2026):** Platform accounts only: invitation acceptance, password change and password reset. Tenant, driver and mobile rules stay at eight. Sign-in applies no length rule.
+- **Status:** Implemented; awaiting approval.

@@ -24,7 +24,8 @@ class PlatformAuthTest extends TestCase
             'login' => 'admin@transportpro.test',
             'password' => 'password',
         ])->assertOk()
-            ->assertJsonPath('data.mfa_required', false)
+            ->assertJsonPath('data.mfa_required', true)
+            ->assertJsonPath('data.mfa_setup_required', false)
             ->assertJsonPath('data.user.id', $admin->id);
 
         $this->getJson('/api/v1/auth/platform/session')

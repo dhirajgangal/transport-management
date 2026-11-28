@@ -237,6 +237,14 @@ erDiagram
 | `sync_conflicts` | Conflict codes + supported resolutions |
 | `sync_attachment_uploads` | Client attachment UUID + checksum → private attachment |
 
+## Platform invitations (C3.2)
+
+`platform_invitations` is platform data without `company_id`: name, email, `open_email` (unique, set only while open), `platform_role`, `token_hash` (unique SHA-256; the token is never stored), inviter, `expires_at`, `last_sent_at`, accepted and revoked timestamps with the related users. Rows are not deleted. Session listing and revocation use the `sessions` table and need `SESSION_DRIVER=database`. Migration `2026_11_28_180000_c32_platform_invitations` (ADR-059).
+
+## Platform MFA recovery (C3.3)
+
+`users.mfa_pending_secret` (encrypted) holds an authenticator that is not yet confirmed. `platform_recovery_codes`: `user_id` (cascade), `code_hash` (SHA-256), `used_at`, `created_at`, unique per user and hash. Platform data without `company_id`. Migration `2026_11_28_200000_c33_platform_mfa_recovery` (ADR-062).
+
 ## Opening balances
 
 Authorized ledger entries (typed `opening_balance`), **not** editable arbitrary totals on masters.

@@ -7,6 +7,7 @@ declare(strict_types=1);
  *   create-database   creates DB_DATABASE on the verified server if it is missing
  *   migrate           additive migrations
  *   migrate:status    read-only
+ *   migrate:rollback  disposable database only, to reproduce an out-of-date schema
  */
 
 use Symfony\Component\Console\Input\ArgvInput;
@@ -24,7 +25,7 @@ if ($command === 'create-database') {
     exit(0);
 }
 
-if (! in_array($command, ['migrate', 'migrate:status'], true)) {
+if (! in_array($command, ['migrate', 'migrate:status', 'migrate:rollback'], true)) {
     c31_fail('command "'.$command.'" is not allowed');
 }
 $app = c31_app();

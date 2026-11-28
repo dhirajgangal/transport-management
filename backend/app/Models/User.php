@@ -23,6 +23,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property bool $is_platform_admin
  * @property PlatformRole|null $platform_role
  * @property string|null $mfa_secret
+ * @property string|null $mfa_pending_secret
  * @property Carbon|null $mfa_confirmed_at
  * @property Carbon|null $mfa_passed_at
  * @property Carbon|null $last_login_at
@@ -42,7 +43,7 @@ use Laravel\Sanctum\HasApiTokens;
     'mfa_passed_at',
     'last_login_at',
 ])]
-#[Hidden(['password', 'remember_token', 'mfa_secret'])]
+#[Hidden(['password', 'remember_token', 'mfa_secret', 'mfa_pending_secret'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -59,6 +60,7 @@ class User extends Authenticatable
             'mfa_passed_at' => 'datetime',
             'last_login_at' => 'datetime',
             'mfa_secret' => 'encrypted',
+            'mfa_pending_secret' => 'encrypted',
         ];
     }
 
@@ -80,16 +82,6 @@ class User extends Authenticatable
     public function hasMfaEnabled(): bool
     {
         return $this->mfa_confirmed_at !== null && filled($this->mfa_secret);
-    }
-
-    public function mfaIsSatisfied(): bool
-    {
-        if (! $this->hasMfaEnabled()) {
-            return true;
-        }
-
-        return $this->mfa_passed_at !== null
-            && $this->mfa_passed_at->greaterThan(now()->subHours(12));
     }
 
     public function scopeFindByLoginIdentifier(Builder $query, string $identifier): Builder

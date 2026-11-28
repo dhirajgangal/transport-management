@@ -57,7 +57,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: 'common.governance',
     items: [
-      { to: '/later/users-roles', label: 'nav.usersRoles', state: 'phase8' },
+      { to: '/users', label: 'nav.usersRoles', state: 'ready' },
       { to: '/profile', label: 'nav.profile', state: 'ready' },
       { to: '/later/fleet-analytics', label: 'nav.fleetAnalytics', state: 'phase8' },
       { to: '/blocked/integration-health', label: 'nav.integrationHealth', state: 'blocked' },
@@ -86,6 +86,7 @@ const icons: Record<string, LucideIcon> = {
   '/features': Layers,
   '/billing': Wallet,
   '/blocked/payment-providers': Wallet,
+  '/users': Users,
   '/later/users-roles': Users,
   '/profile': UserRound,
   '/later/fleet-analytics': Truck,
@@ -109,6 +110,7 @@ const crumbs: Record<string, string> = {
   '/subscriptions': 'nav.subscriptions',
   '/billing': 'nav.billing',
   '/audit': 'nav.audit',
+  '/users': 'nav.usersRoles',
 }
 
 function SidebarLink({
@@ -339,7 +341,7 @@ export function AppShell() {
             </span>
             <span className="hidden text-sm leading-tight sm:block">
               <span className="block font-semibold">{session.data?.user.name}</span>
-              <span className="block text-xs text-[var(--muted)]">{t('common.superAdmin')}</span>
+              <span className="block text-xs text-[var(--muted)]" data-testid="header-role">{session.data?.user.platform_role ? t(`roles.${session.data.user.platform_role}`) : t('common.unknown')}</span>
             </span>
             <Button tone="ghost" type="button" className="text-[var(--ink)]" onClick={() => void endSession(logout)}>
               <LogOut size={16} />

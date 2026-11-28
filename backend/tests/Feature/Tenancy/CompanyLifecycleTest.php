@@ -65,6 +65,7 @@ class CompanyLifecycleTest extends TestCase
             'login' => $admin->email,
             'password' => 'Password1!',
         ])->assertOk();
+        $this->passPlatformMfa($admin);
 
         $this->postJson(
             '/api/v1/platform/companies/'.$tenant['company']->id.'/suspend',
@@ -160,6 +161,7 @@ class CompanyLifecycleTest extends TestCase
             'login' => $admin->email,
             'password' => 'Password1!',
         ])->assertOk();
+        $this->passPlatformMfa($admin);
 
         $this->postJson('/api/v1/platform/companies/'.$tenant['company']->id.'/reactivate')
             ->assertOk()

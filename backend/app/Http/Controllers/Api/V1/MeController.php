@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Platform\Services\PlatformMfaSession;
+use App\Domain\Platform\Services\PlatformSessionDirectory;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MembershipSelector;
@@ -23,6 +25,8 @@ class MeController extends Controller
         private readonly TenantContext $tenantContext,
         private readonly MembershipSelector $membershipSelector,
         private readonly AuditLogger $auditLogger,
+        private readonly PlatformMfaSession $platformMfa,
+        private readonly PlatformSessionDirectory $platformSessions,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -61,6 +65,11 @@ class MeController extends Controller
     {
         $user = $request->user();
 
+        // A platform password is only changed from a session that passed MFA.
+        if ($user->isPlatformAdmin() && ! $this->platformMfa->satisfied($request, $user)) {
+            return ApiResponse::error('mfa_required', 'Multi-factor authentication verification is required.', 403);
+        }
+
         if (! Hash::check($request->string('current_password')->toString(), $user->password)) {
             throw ValidationException::withMessages([
                 'current_password' => ['Current password is incorrect.'],
@@ -77,6 +86,10 @@ class MeController extends Controller
         $user->tokens()
             ->when($keepId !== null, fn ($q) => $q->whereKeyNot($keepId))
             ->delete();
+
+        if ($user->isPlatformAdmin() && $request->hasSession()) {
+            $this->platformSessions->revokeOthers($user, $request->session()->getId());
+        }
 
         $this->auditLogger->log('auth.password.changed', $user);
 

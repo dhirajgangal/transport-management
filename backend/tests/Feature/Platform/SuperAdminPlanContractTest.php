@@ -13,7 +13,7 @@ class SuperAdminPlanContractTest extends TestCase
 
     public function test_plan_catalog_versions_and_planned_feature_rejection_match_the_contract(): void
     {
-        User::factory()->platformAdmin()->create([
+        $admin = User::factory()->platformAdmin()->create([
             'email' => 'plans@transportpro.test',
             'password' => Hash::make('password'),
         ]);
@@ -22,6 +22,7 @@ class SuperAdminPlanContractTest extends TestCase
             'login' => 'plans@transportpro.test',
             'password' => 'password',
         ])->assertOk();
+        $this->passPlatformMfa($admin);
 
         $features = $this->getJson('/api/v1/platform/saas/features')
             ->assertOk()

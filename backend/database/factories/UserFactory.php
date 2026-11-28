@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domain\Shared\Support\Totp;
 use App\Domain\Tenancy\Enums\PlatformRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -43,7 +44,15 @@ class UserFactory extends Factory
         return $this->state(fn () => [
             'is_platform_admin' => true,
             'platform_role' => PlatformRole::SuperAdmin,
+            // MFA is mandatory for platform accounts; tests pass it with TestCase::passPlatformMfa().
+            'mfa_secret' => Totp::generateSecret(),
+            'mfa_confirmed_at' => now(),
         ]);
+    }
+
+    public function withoutMfa(): static
+    {
+        return $this->state(fn () => ['mfa_secret' => null, 'mfa_confirmed_at' => null]);
     }
 
     public function mobileOnly(): static

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.19.5
+  version: 0.22.0
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -57,6 +57,8 @@ tags:
   - name: Imports
   - name: Sync
   - name: Subscription
+  - name: PlatformUsers
+    description: Platform operators, invitations and web sessions
   - name: PlatformSaaS
   - name: GPS
 paths:
@@ -193,9 +195,15 @@ paths:
       tags: [Auth]
       operationId: platformMfaSetup
       summary: Start platform MFA setup
+      description: "Rate limited. Creates a pending secret; the current authenticator keeps working until confirm. Replacing an enrolled authenticator needs MFA passed in this session and a body with the password and a current or recovery code."
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformStepUpRequest' } } }
       security:
         - sanctumCookie: []
       responses:
+        '409': { description: "mfa_verification_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '503': { description: "database_not_migrated: a required migration is pending. Any API route may answer this.", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '200':
           description: MFA secret + otpauth URL
           content:
@@ -336,6 +344,7 @@ paths:
       tags: [Me]
       operationId: changePassword
       summary: Change password for the authenticated user
+      description: "Platform accounts need at least 12 characters and a cookie session that passed MFA (403 mfa_required otherwise); their other sessions end. Tenant accounts are unchanged."
       security:
         - sanctumBearer: []
         - sanctumCookie: []
@@ -7933,6 +7942,289 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /auth/platform/invitations/inspect:
+    post:
+      tags: [PlatformUsers]
+      operationId: inspectPlatformInvitation
+      summary: Show an open invitation for a link token
+      security: []
+      description: "The token is sent in the body, never in a URL. Requires the CSRF cookie for browser origins."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationTokenRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationPreviewResponse' } } } }
+        '404': { description: "invitation_invalid", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '410': { description: "invitation_expired, invitation_used or invitation_revoked", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /auth/platform/invitations/accept:
+    post:
+      tags: [PlatformUsers]
+      operationId: acceptPlatformInvitation
+      summary: Accept an invitation and set a password
+      security: []
+      description: "Single use. Creates the platform account and does not sign in. MFA setup is required at first sign-in."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationAcceptRequest' } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationAcceptedResponse' } } } }
+        '404': { description: "invitation_invalid", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '410': { description: "invitation_expired, invitation_used or invitation_revoked", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "email_in_use", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users:
+    get:
+      tags: [PlatformUsers]
+      operationId: listPlatformUsers
+      summary: List platform operators
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included."
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 160 } }
+        - { name: role, in: query, required: false, schema: { type: string, enum: [super_admin, support] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, inactive] } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformUserListResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/deactivate:
+    post:
+      tags: [PlatformUsers]
+      operationId: deactivatePlatformUser
+      summary: Deactivate a platform user and end their access
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included."
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformUserResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "Not a platform user", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "cannot_deactivate_self, last_super_admin or sessions_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/activate:
+    post:
+      tags: [PlatformUsers]
+      operationId: activatePlatformUser
+      summary: Reactivate a platform user
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included."
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformUserResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "Not a platform user", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/sessions/revoke:
+    post:
+      tags: [PlatformUsers]
+      operationId: revokeAllPlatformUserSessions
+      summary: Revoke every session and token of a platform user
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included. Revoking your own account signs you out."
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSessionsRevokedResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "Not a platform user", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "sessions_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/sessions/{sessionKey}/revoke:
+    post:
+      tags: [PlatformUsers]
+      operationId: revokePlatformUserSession
+      summary: Revoke one web session
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included. sessionKey is the id from the session list, a SHA-256 of the session ID."
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: sessionKey, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{64}$' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSessionsRevokedResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "session_not_found", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "sessions_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/sessions:
+    get:
+      tags: [PlatformUsers]
+      operationId: listPlatformSessions
+      summary: List active platform web sessions
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included. Session IDs and payloads are never returned."
+      parameters:
+        - { name: user_id, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformSessionListResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "sessions_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/invitations:
+    get:
+      tags: [PlatformUsers]
+      operationId: listPlatformInvitations
+      summary: List invitations and mail delivery status
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included. Tokens are never returned."
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationListResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    post:
+      tags: [PlatformUsers]
+      operationId: createPlatformInvitation
+      summary: Invite a platform user
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included. The link expires after 72 hours. The mail is sent synchronously; no temporary password exists."
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationCreateRequest' } } }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "email_in_use, invitation_pending or invitation_closed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '502': { description: "mail_delivery_failed; nothing changed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '503': { description: "mail_delivery_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/invitations/{invitation}/resend:
+    post:
+      tags: [PlatformUsers]
+      operationId: resendPlatformInvitation
+      summary: Send a new link; the earlier one stops working
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included."
+      parameters:
+        - { name: invitation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "invitation_not_found", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "email_in_use, invitation_pending or invitation_closed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '502': { description: "mail_delivery_failed; nothing changed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '503': { description: "mail_delivery_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/invitations/{invitation}/revoke:
+    post:
+      tags: [PlatformUsers]
+      operationId: revokePlatformInvitation
+      summary: Withdraw an invitation
+      security: [{ sanctumCookie: [] }]
+      description: "Platform session (cookie + CSRF) with MFA passed in this session. Super admin only, reads included."
+      parameters:
+        - { name: invitation, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformInvitationResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; mfa_setup_required or mfa_required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "invitation_not_found", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "invitation_closed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /auth/platform/mfa/recovery:
+    post:
+      tags: [Auth]
+      operationId: platformMfaRecover
+      summary: Pass MFA with a single-use recovery code
+      description: "For a password-authenticated platform session, instead of the authenticator code."
+      security: [{ sanctumCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformMfaRecoveryRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformMfaRecoveryResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "recovery_code_invalid or mfa_not_enabled", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /auth/platform/mfa/recovery-codes:
+    get:
+      tags: [Auth]
+      operationId: platformRecoveryCodeStatus
+      summary: Count unused recovery codes
+      description: "Never returns codes. Needs MFA passed in this session."
+      security: [{ sanctumCookie: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformRecoveryStatusResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    post:
+      tags: [Auth]
+      operationId: regeneratePlatformRecoveryCodes
+      summary: Replace all recovery codes
+      description: "Needs MFA passed in this session plus the password and a current authenticator code. Codes are returned once."
+      security: [{ sanctumCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformStepUpRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformRecoveryCodesResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "reauthentication_failed", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/roles:
+    get:
+      tags: [PlatformUsers]
+      operationId: listPlatformRoles
+      summary: Fixed roles and what each may do
+      description: "Super admin only. Roles cannot be created or edited."
+      security: [{ sanctumCookie: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformRoleListResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden or MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/role:
+    patch:
+      tags: [PlatformUsers]
+      operationId: changePlatformUserRole
+      summary: Change a platform user role
+      description: "Super admin only. Applies from the next request. Own role cannot be changed; the last active super admin is protected."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformRoleChangeRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformUserResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "Not a platform user", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "cannot_change_own_role or last_super_admin", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/users/{user}/mfa/reset:
+    post:
+      tags: [PlatformUsers]
+      operationId: resetPlatformUserMfa
+      summary: Reset another operator's MFA
+      description: "Super admin only, with the caller's password and authenticator code. Removes the authenticator and recovery codes and ends every session and token."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformStepUpRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformUserResponse' } } } }
+        '401': { description: "Not signed in", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: "platform_role_forbidden unless super_admin; MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: "Not a platform user", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '409': { description: "cannot_reset_own_mfa or sessions_unavailable", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "reauthentication_failed or validation", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '429': { description: "Rate limited", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
 components:
   parameters:
     XCompanyId:
@@ -8085,6 +8377,261 @@ components:
         has_logo: { type: boolean }
         suspended_at: { type: [string, "null"], format: date-time }
         suspended_reason: { type: [string, "null"] }
+    PlatformUserRow:
+      type: object
+      required: [id, name, email, platform_role, status, mfa_enabled, last_login_at, last_seen_at, active_sessions]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: [string, "null"] }
+        platform_role: { type: [string, "null"], enum: [super_admin, support, null] }
+        status: { type: string, enum: [active, inactive] }
+        mfa_enabled: { type: boolean }
+        last_login_at: { type: [string, "null"], format: date-time }
+        last_seen_at: { type: [string, "null"], format: date-time }
+        active_sessions: { type: integer }
+    PlatformPageMeta:
+      type: object
+      required: [current_page, per_page, total, last_page]
+      properties:
+        current_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+    PlatformUserListResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [users]
+          properties:
+            users: { type: array, items: { $ref: '#/components/schemas/PlatformUserRow' } }
+        meta: { $ref: '#/components/schemas/PlatformPageMeta' }
+    PlatformUserResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [user]
+          properties:
+            user: { $ref: '#/components/schemas/PlatformUserRow' }
+    PlatformSessionRow:
+      type: object
+      required: [id, reference, user, ip_address, user_agent, last_activity_at, mfa_verified, current]
+      properties:
+        id: { type: string, description: "SHA-256 of the session ID" }
+        reference: { type: string }
+        user:
+          type: object
+          required: [id, name, email, platform_role]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            email: { type: [string, "null"] }
+            platform_role: { type: [string, "null"], enum: [super_admin, support, null] }
+        ip_address: { type: [string, "null"] }
+        user_agent: { type: [string, "null"] }
+        last_activity_at: { type: string, format: date-time }
+        mfa_verified: { type: boolean }
+        current: { type: boolean }
+    PlatformSessionListResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [sessions]
+          properties:
+            sessions: { type: array, items: { $ref: '#/components/schemas/PlatformSessionRow' } }
+        meta: { $ref: '#/components/schemas/PlatformPageMeta' }
+    PlatformSessionsRevokedResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [revoked, signed_out]
+          properties:
+            revoked: { type: integer }
+            tokens_revoked: { type: integer }
+            signed_out: { type: boolean }
+    PlatformInvitationRow:
+      type: object
+      required: [id, name, email, platform_role, state, expires_at, last_sent_at, accepted_at, revoked_at, invited_by_name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        platform_role: { type: string, enum: [super_admin, support] }
+        state: { type: string, enum: [pending, accepted, revoked, expired] }
+        expires_at: { type: string, format: date-time }
+        last_sent_at: { type: string, format: date-time }
+        accepted_at: { type: [string, "null"], format: date-time }
+        revoked_at: { type: [string, "null"], format: date-time }
+        invited_by_name: { type: [string, "null"] }
+    PlatformMailDelivery:
+      type: object
+      required: [mailer, real_delivery, available]
+      properties:
+        mailer: { type: string }
+        real_delivery: { type: boolean, description: "A delivering transport is configured. Arrival is not verified." }
+        available: { type: boolean }
+    PlatformInvitationListResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [invitations, delivery, expires_after_hours]
+          properties:
+            invitations: { type: array, items: { $ref: '#/components/schemas/PlatformInvitationRow' } }
+            delivery: { $ref: '#/components/schemas/PlatformMailDelivery' }
+            expires_after_hours: { type: integer, const: 72 }
+        meta: { $ref: '#/components/schemas/PlatformPageMeta' }
+    PlatformInvitationResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [invitation, delivery]
+          properties:
+            invitation: { $ref: '#/components/schemas/PlatformInvitationRow' }
+            delivery: { $ref: '#/components/schemas/PlatformMailDelivery' }
+    PlatformInvitationCreateRequest:
+      type: object
+      required: [name, email, platform_role]
+      properties:
+        name: { type: string, maxLength: 160 }
+        email: { type: string, format: email, maxLength: 255 }
+        platform_role: { type: string, enum: [super_admin, support] }
+    PlatformInvitationTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, minLength: 64, maxLength: 64 }
+    PlatformInvitationAcceptRequest:
+      type: object
+      required: [token, password, password_confirmation]
+      properties:
+        token: { type: string, minLength: 64, maxLength: 64 }
+        password: { type: string, minLength: 12 }
+        password_confirmation: { type: string }
+    PlatformInvitationPreviewResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [invitation]
+          properties:
+            invitation:
+              type: object
+              required: [name, email, platform_role, expires_at]
+              properties:
+                name: { type: string }
+                email: { type: string }
+                platform_role: { type: string, enum: [super_admin, support] }
+                expires_at: { type: string, format: date-time }
+    PlatformInvitationAcceptedResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [email, mfa_setup_required]
+          properties:
+            email: { type: string }
+            mfa_setup_required: { type: boolean }
+    PlatformStepUpRequest:
+      type: object
+      required: [password, code]
+      properties:
+        password: { type: string }
+        code: { type: string, maxLength: 40, description: "Current authenticator code. Authenticator replacement also accepts an unused recovery code." }
+    PlatformMfaRecoveryRequest:
+      type: object
+      required: [recovery_code]
+      properties:
+        recovery_code: { type: string, maxLength: 40 }
+    PlatformMfaRecoveryResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [mfa_satisfied, remaining]
+          properties:
+            mfa_satisfied: { type: boolean }
+            remaining: { type: integer }
+    PlatformRecoveryStatusResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [remaining, total, generated_at]
+          properties:
+            remaining: { type: integer }
+            total: { type: integer }
+            generated_at: { type: [string, "null"], format: date-time }
+    PlatformRecoveryCodesResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [recovery_codes]
+          properties:
+            recovery_codes: { type: array, minItems: 10, maxItems: 10, items: { type: string } }
+    PlatformRoleChangeRequest:
+      type: object
+      required: [platform_role]
+      properties:
+        platform_role: { type: string, enum: [super_admin, support] }
+    PlatformRoleListResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [roles, capabilities]
+          properties:
+            roles:
+              type: array
+              items:
+                type: object
+                required: [code, active_users]
+                properties:
+                  code: { type: string, enum: [super_admin, support] }
+                  active_users: { type: integer }
+            capabilities:
+              type: array
+              items:
+                type: object
+                required: [code, access]
+                properties:
+                  code: { type: string }
+                  access:
+                    type: object
+                    required: [super_admin, support]
+                    properties:
+                      super_admin: { type: string, enum: [manage, view, own, denied] }
+                      support: { type: string, enum: [manage, view, own, denied] }
     PlatformLoginResponse:
       type: object
       required: [success, data]
@@ -8092,9 +8639,10 @@ components:
         success: { type: boolean, const: true }
         data:
           type: object
-          required: [mfa_required, user]
+          required: [mfa_required, mfa_setup_required, user]
           properties:
-            mfa_required: { type: boolean }
+            mfa_required: { type: boolean, description: "Always true: every platform sign-in needs verification or setup." }
+            mfa_setup_required: { type: boolean }
             user: { $ref: '#/components/schemas/User' }
     PlatformLogoutResponse:
       type: object
@@ -8113,10 +8661,11 @@ components:
         success: { type: boolean, const: true }
         data:
           type: object
-          required: [user, mfa_satisfied]
+          required: [user, mfa_satisfied, mfa_setup_required]
           properties:
             user: { $ref: '#/components/schemas/User' }
-            mfa_satisfied: { type: boolean }
+            mfa_satisfied: { type: boolean, description: "Passed in this browser session within 12 hours." }
+            mfa_setup_required: { type: boolean }
     MfaSetupResponse:
       type: object
       required: [success, data]
@@ -8135,9 +8684,10 @@ components:
         success: { type: boolean, const: true }
         data:
           type: object
-          required: [mfa_enabled]
+          required: [mfa_enabled, recovery_codes]
           properties:
             mfa_enabled: { type: boolean }
+            recovery_codes: { type: array, minItems: 10, maxItems: 10, items: { type: string }, description: "Shown only here." }
     MfaSatisfiedResponse:
       type: object
       required: [success, data]

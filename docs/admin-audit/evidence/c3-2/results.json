@@ -1,0 +1,328 @@
+{
+  "ran_at": "2026-11-28T17:54:04.475Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 64,
+  "failed": 0,
+  "results": [
+    {
+      "name": "enrolled admin is asked to verify, not to set up",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "password alone gives no platform access",
+      "ok": true,
+      "detail": "403 mfa_required"
+    },
+    {
+      "name": "no horizontal overflow: mfa-verify en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "C31-01: header shows Super Admin",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "MFA belongs to the session",
+      "ok": true,
+      "detail": "403 mfa_required"
+    },
+    {
+      "name": "password alone cannot replace the authenticator",
+      "ok": true,
+      "detail": "409 mfa_verification_required"
+    },
+    {
+      "name": "verified session keeps working",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invite screen says mail is a test delivery",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invite screen offers no password field",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expiry shown as 72 hours",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: invite en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: invite en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "invitation confirmed on the users screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invitation link written by the test mailer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "listing never returns the token or its hash",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "pending invitation listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: users en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: users en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "token removed from the address bar",
+      "ok": true,
+      "detail": "no hash"
+    },
+    {
+      "name": "no horizontal overflow: accept-invitation en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "a used link is refused",
+      "ok": true,
+      "detail": "This invitation was already used."
+    },
+    {
+      "name": "new account must set up MFA",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no platform access before MFA setup",
+      "ok": true,
+      "detail": "403 mfa_setup_required"
+    },
+    {
+      "name": "code entry waits for setup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: mfa-setup en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "C31-01: header shows Support",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "support sees the restricted notice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "support refused: GET users",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: GET sessions",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: GET invitations",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "no horizontal overflow: users-support en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "sessions list marks the current session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sessions list shows the device",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: sessions en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: sessions en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "revoke accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "revoked session loses access at once",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "name": "revoked browser returns to sign in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "own deactivation disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "own deactivation refused by the server",
+      "ok": true,
+      "detail": "cannot_deactivate_self"
+    },
+    {
+      "name": "no horizontal overflow: users-deactivate-confirm en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "deactivation accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deactivated user loses access at once",
+      "ok": true,
+      "detail": "401"
+    },
+    {
+      "name": "deactivated user cannot sign in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "activation accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "activated user signs in with the same authenticator",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resend accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "resend invalidates the earlier link",
+      "ok": true,
+      "detail": "invitation_invalid"
+    },
+    {
+      "name": "withdraw accepted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a withdrawn link is refused",
+      "ok": true,
+      "detail": "invitation_revoked"
+    },
+    {
+      "name": "existing account without MFA is made to set it up",
+      "ok": true,
+      "detail": "mfa_setup_required"
+    },
+    {
+      "name": "MFA screen offers a way back that ends the sign-in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "users screen translated (hi)",
+      "ok": true,
+      "detail": "प्लेटफ़ॉर्म उपयोगकर्ता"
+    },
+    {
+      "name": "no horizontal overflow: users hi light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "users screen translated (gu)",
+      "ok": true,
+      "detail": "પ્લેટફોર્મ યુઝર્સ"
+    },
+    {
+      "name": "no horizontal overflow: users gu light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: users en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: invite en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: sessions en light 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "own-session warning shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "revoking your own session signs you out",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no request URL carried an invitation token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "only the known Google Fonts link was attempted off-origin, and blocked",
+      "ok": true,
+      "detail": "20 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

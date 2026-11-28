@@ -1,0 +1,359 @@
+{
+  "phase": "support",
+  "ran_at": "2026-11-28T17:21:34.793Z",
+  "origin": "http://127.0.0.1:4187",
+  "passed": 70,
+  "failed": 0,
+  "results": [
+    {
+      "name": "OS rule refuses a port other than the web port",
+      "ok": true,
+      "detail": "EPERM"
+    },
+    {
+      "name": "session reports the support role",
+      "ok": true,
+      "detail": "support"
+    },
+    {
+      "name": "preference theme-switch=light saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "companies: no link to the create form",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "companies: Create disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-companies en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "company-create: read-only notice shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "company-create: Save disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-company-create en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "company-detail: read-only notice shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "company-detail: lifecycle buttons disabled",
+      "ok": true,
+      "detail": "company-suspend:true"
+    },
+    {
+      "name": "no horizontal overflow: support-company-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "plans: Create disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-plans en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "plan-create: read-only notice shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "plan-create: Save disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-plan-create en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "plan-detail: read-only notice shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "plan-detail: Save version disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "plan-detail: status button disabled",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "plan-detail: no enabled save button",
+      "ok": true,
+      "detail": "Plan basics | Pricing | Entitlements | Version history | Preview"
+    },
+    {
+      "name": "no horizontal overflow: support-plan-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "subscription-detail: read-only notice shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subscription-detail: extend-trial disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subscription-detail: suspend-subscription disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subscription-detail: reactivate-subscription disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subscription-detail: apply-plan-change disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subscription-detail: enable-enforcement disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-subscription-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "billing: support can read records",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-billing en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "invoice-detail: support can read the linked payment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no horizontal overflow: support-invoice-detail en light 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference theme-switch=dark saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "no horizontal overflow: support-companies en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-company-create en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-company-detail en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-plans en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-plan-create en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-plan-detail en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-subscription-detail en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-billing en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-invoice-detail en dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference language-switch=hi saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "read-only notice translated (hi)",
+      "ok": true,
+      "detail": "आपकी प्लेटफ़ॉर्म भूमिका केवल पढ़ने की है। यह बदलाव सुपर एडमिन कर सकते हैं।"
+    },
+    {
+      "name": "no horizontal overflow: support-company-detail hi dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference language-switch=gu saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "read-only notice translated (gu)",
+      "ok": true,
+      "detail": "તમારી પ્લેટફોર્મ ભૂમિકા ફક્ત વાંચવા માટે છે. આ ફેરફાર સુપર એડમિન કરી શકે છે."
+    },
+    {
+      "name": "no horizontal overflow: support-company-detail gu dark 1440",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "preference language-switch=en saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "no horizontal overflow: support-subscription-detail en dark 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "no horizontal overflow: support-billing en dark 390",
+      "ok": true,
+      "detail": "main 0, page 0"
+    },
+    {
+      "name": "UI sent no platform write during the support session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "support refused: POST /companies",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /companies/1/activate",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /companies/1/suspend",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /companies/1/reactivate",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/features",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/plans",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: PATCH /saas/plans/1",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/plans/1/versions",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/companies/1/enable-enforcement",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/subscriptions/1/extend-trial",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/subscriptions/1/suspend",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/subscriptions/1/reactivate",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/plan-change-requests/1/apply",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "support refused: POST /saas/companies/1/plan-change-requests/1/apply",
+      "ok": true,
+      "detail": "403 platform_role_forbidden"
+    },
+    {
+      "name": "browser guard blocks a request to another port",
+      "ok": true,
+      "detail": "blocked"
+    },
+    {
+      "name": "only the known Google Fonts link and the canary were attempted off-origin, all blocked",
+      "ok": true,
+      "detail": "24 font requests blocked"
+    },
+    {
+      "name": "no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -91,6 +91,7 @@ class PlatformRoleAndBindingTest extends TestCase
         $user = User::factory()->platformAdmin()->create(['password' => Hash::make('Password1!')]);
         $user->forceFill(['platform_role' => null])->save();
         $this->postJson('/api/v1/auth/platform/login', ['login' => $user->email, 'password' => 'Password1!'])->assertOk();
+        $this->passPlatformMfa($user);
 
         $this->getJson('/api/v1/platform/companies')->assertForbidden()->assertJsonPath('error.code', 'platform_role_missing');
     }
@@ -182,6 +183,7 @@ class PlatformRoleAndBindingTest extends TestCase
             'platform_role' => $role,
         ]);
         $this->postJson('/api/v1/auth/platform/login', ['login' => $user->email, 'password' => 'Password1!'])->assertOk();
+        $this->passPlatformMfa($user);
 
         return $user;
     }

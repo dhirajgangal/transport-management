@@ -43,6 +43,7 @@ class SuperAdminFoundationContractTest extends TestCase
             ])
             ->assertJsonPath('data.user.is_platform_admin', true)
             ->assertJsonPath('data.user.id', $admin->id);
+        $this->passPlatformMfa($admin);
 
         $this->getJson('/api/v1/auth/platform/session')
             ->assertOk()

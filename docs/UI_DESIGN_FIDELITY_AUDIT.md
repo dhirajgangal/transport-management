@@ -192,3 +192,51 @@ Compared mocked Chrome captures at 1440×900 in light and dark against the V2.1 
 ## Super Admin B2 · 28 November 2026
 
 Compared 1440×900 mocked Chrome captures in light and dark with the dashboard, companies and subscription-detail V2.1 references. The dashboard retains its date fields and KPI row during a range error. The directory retains its KPI and table layout when the count is unavailable. Unresolved entitlement labels fit in the existing panel. The shell displays a preference-save error and retry above the page content. Screenshots were inspected in temporary storage. No baseline was written.
+
+## Super Admin C3.1 · 28 November 2026
+
+Live captures at 1440×900 in light and dark, stretched to full height, from a production build against the isolated API with synthetic data. References: `TransportPro_Super_Admin_UI_V2_1/screens/{light,dark}/`. Evidence: `docs/admin-audit/evidence/c3-1/<role>-<screen>-<locale>-<theme>-<width>.png`. Google Fonts was blocked, so weights 500 and 700 are browser substitutes. V2.1 has no read-only variant. No baseline or V2.1 PNG was written.
+
+| Screen (reference) | Differences observed | Status |
+|---|---|---|
+| Companies (`companies`) | Support: Add company disabled. KPI hints and page-local search differ. | PARTIAL |
+| Create company (`company-create`) | No invitation banner or Gujarati subtitle. Owner mobile and temporary password replace Create & invite, although V2.1 says invitation only. Support: notice, Save disabled. | PARTIAL |
+| Company detail (`company-detail`) | No Edit company, information banners or Gujarati subtitle; extra profile rows. Support: notice, Suspend disabled. Hint wording C31-03. | PARTIAL |
+| Plans (`plans`) | Server amount strings and limit column names. Support: New plan disabled. | PARTIAL |
+| Plan create and detail (`plan-editor`) | Tabbed layout instead of two cards, no banner, Cancel or Gujarati subtitle. Support: notice, save and status buttons disabled. | PARTIAL |
+| Subscription detail (`subscription-detail`) | Adds usage, entitlements, history and lifecycle actions; Manage renewal disabled; trial price shows Unknown. Support: notice, all actions disabled. | PARTIAL |
+| Company invoices (`invoices`) | Per company, no Company column; Record payment disabled in place of Create invoice; added payments table with the Invoice column (B1-S2). | PARTIAL |
+| Invoice detail (`invoice-detail`) | No Method or Verified by; received and balance unavailable. Shows only the linked payment. | PARTIAL |
+
+Shared: the dark theme's status pills render lighter than the V2.1 dark pills, and the header labels support users "Super Admin" (C31-01). At 390 px, subscription detail and invoices have no horizontal page overflow; tables scroll inside cards. Hindi and Gujarati read-only notices were captured in dark on company detail and need human language review.
+
+## Super Admin C3.2 · 28 November 2026
+
+Live captures from a production build against the isolated API, synthetic data, Google Fonts blocked. Evidence: `docs/admin-audit/evidence/c3-2/`. No baseline or V2.1 PNG was written.
+
+| Screen (reference) | Differences observed | Status |
+|---|---|---|
+| Platform users (`platform-users`), light and dark | Adds Sessions & devices button, role filter, delivery notice and an Invitations table. Roles are Super Admin and Support only; status reads Deactivated rather than Suspended. Export, date range and filters disabled. | PARTIAL |
+| Invite platform user (`platform-user-invite`), light and dark | Expiry 72 hours (owner decision D2) instead of 48; delivery notice; role is a select. | PARTIAL |
+| Sessions & devices (`sessions`), light and dark | Hash reference instead of SES numbers; IP under device; no revoked history. Review sessions, search, date range and filters disabled; no status filter; adds Platform users button. | PARTIAL |
+| MFA (`mfa`), light | Existing layout kept: no Gujarati line or full-width button. Adds setup text, Set up button only when needed, and Back to sign in. | PARTIAL |
+| Accept invitation | No V2.1 reference; uses the sign-in panel. | NO REFERENCE |
+
+Shared: the sidebar no longer marks Users & roles "Later phase", which affects approved light baselines showing the sidebar. Hindi and Gujarati platform-user captures and all new strings need human language review. At 390 px, users, invite and sessions have no horizontal page overflow.
+
+## Super Admin MFA setup · 29 November 2026
+
+Compared with V2.1 `mfa`: the sign-in panel is unchanged. First-time setup, which V2.1 does not show, adds the QR code, manual key, copy button and six-digit field. Captures with the QR and key masked: `docs/admin-audit/evidence/mfa-fix/`. Status: PARTIAL. No baseline was written.
+
+## Super Admin C3.3 · 28 November 2026
+
+Live captures, isolated API, synthetic data, Google Fonts blocked. Evidence: `docs/admin-audit/evidence/c3-3/`. No baseline or V2.1 PNG was written.
+
+| Screen (reference) | Differences observed | Status |
+|---|---|---|
+| Roles & permissions (`roles-permissions`), light and dark | Two roles instead of four; rows follow enforced grants; active counts in headers; no row menus or pagination; Platform users button. | PARTIAL |
+| Profile (`profile`), light and dark | Keeps the approved layout (list rows, "Platform profile", no Gujarati subtitle, Save or Cancel). Adds Change password, session link and a recovery-codes card. | PARTIAL, baseline approval needed |
+| MFA recovery code entry and one-time code list | No V2.1 reference; uses the sign-in panel. | NO REFERENCE |
+| Step-up dialog, platform users menu | No V2.1 reference; shared dialog styling. | NO REFERENCE |
+
+Roles and profile were captured in Hindi and Gujarati; the new strings need human language review. Roles, profile and users have no horizontal page overflow at 390 px.
