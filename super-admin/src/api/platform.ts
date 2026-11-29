@@ -1,4 +1,4 @@
-import { apiFetch } from '@/api/client'
+import { apiDownload, apiFetch } from '@/api/client'
 
 export type UsageCounts = {
   vehicles: number
@@ -74,6 +74,7 @@ export type InvoiceRow = {
   due_at: string | null
   paid_at: string | null
   price_snapshot: unknown
+  lines?: Array<{ description: string | null; quantity: string; unit_amount: string; line_total: string }>
 }
 
 export type PaymentRow = {
@@ -270,6 +271,111 @@ export function suspendSubscription(subscriptionId: number) {
 
 export function reactivateSubscription(subscriptionId: number) {
   return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/subscriptions/${subscriptionId}/reactivate`, { method: 'POST' })
+}
+
+export function startTrial(companyId: number, planId: number) {
+  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/companies/${companyId}/trial`, {
+    method: 'POST',
+    json: { plan_id: planId },
+  })
+}
+
+export function assignSubscription(companyId: number, planId: number, billingInterval: 'monthly' | 'yearly' = 'monthly') {
+  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/companies/${companyId}/assign`, {
+    method: 'POST',
+    json: { plan_id: planId, billing_interval: billingInterval },
+  })
+}
+
+export function renewSubscription(subscriptionId: number) {
+  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/subscriptions/${subscriptionId}/renew`, { method: 'POST' })
+}
+
+export function cancelSubscription(subscriptionId: number, reason: string) {
+  return apiFetch<Envelope<{ subscription: PlatformSubscriptionRow }>>(`/api/v1/platform/saas/subscriptions/${subscriptionId}/cancel`, {
+    method: 'POST',
+    json: { reason },
+  })
+}
+
+export function requestPlanChange(companyId: number, planId: number, changeType: 'upgrade' | 'downgrade') {
+  return apiFetch<Envelope<{ plan_change_request: { id: number; status: string; change_type: string } }>>(`/api/v1/platform/saas/companies/${companyId}/plan-change-requests`, {
+    method: 'POST',
+    json: { plan_id: planId, change_type: changeType },
+  })
+}
+
+export function issueInvoice(subscriptionId: number) {
+  return apiFetch<Envelope<{ invoice: { id: number; invoice_number: string; total: string; status: string } }>>(`/api/v1/platform/saas/subscriptions/${subscriptionId}/invoices`, { method: 'POST' })
+}
+
+export function recordManualPayment(invoiceId: number, reference: string) {
+  return apiFetch<Envelope<{ payment: { id: number; status: string; provider: string } }>>(`/api/v1/platform/saas/invoices/${invoiceId}/manual-payment`, {
+    method: 'POST',
+    json: { reference },
+  })
+}
+
+export type MoneyTotal = { currency: string; amount: string }
+
+export type PlatformInvoiceRow = {
+  id: number
+  company_id: number
+  company_name: string | null
+  company_code: string | null
+  saas_subscription_id: number | null
+  invoice_number: string
+  currency: string
+  total: string
+  status: string
+  issued_at: string | null
+  due_at: string | null
+  paid_at: string | null
+  outstanding: string
+}
+
+export type PlatformPaymentRow = {
+  id: number
+  company_id: number
+  company_name: string | null
+  saas_invoice_id: number | null
+  invoice_number: string | null
+  provider: string
+  provider_reference: string | null
+  currency: string
+  amount: string
+  status: string
+  verified_at: string | null
+}
+
+export function listPlatformInvoices(query: { search?: string; status?: string; page?: number; per_page?: number }) {
+  const params = new URLSearchParams()
+  if (query.search) params.set('search', query.search)
+  if (query.status && query.status !== 'all') params.set('status', query.status)
+  if (query.page) params.set('page', String(query.page))
+  if (query.per_page) params.set('per_page', String(query.per_page))
+  const suffix = params.toString()
+  return apiFetch<Envelope<{ invoices: PlatformInvoiceRow[]; summary: { paid: MoneyTotal[]; pending: MoneyTotal[]; outstanding: MoneyTotal[] } }>>(`/api/v1/platform/saas/invoices${suffix ? `?${suffix}` : ''}`)
+}
+
+export function listPlatformPayments(query: { search?: string; status?: string; page?: number; per_page?: number }) {
+  const params = new URLSearchParams()
+  if (query.search) params.set('search', query.search)
+  if (query.status && query.status !== 'all') params.set('status', query.status)
+  if (query.page) params.set('page', String(query.page))
+  if (query.per_page) params.set('per_page', String(query.per_page))
+  const suffix = params.toString()
+  return apiFetch<Envelope<{ payments: PlatformPaymentRow[] }>>(`/api/v1/platform/saas/payments${suffix ? `?${suffix}` : ''}`)
+}
+
+export async function downloadInvoicePdf(invoiceId: number, invoiceNumber: string) {
+  const blob = await apiDownload(`/api/v1/platform/saas/invoices/${invoiceId}/pdf`)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${invoiceNumber}.pdf`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export function enableEnforcement(companyId: number) {

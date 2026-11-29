@@ -469,7 +469,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update company contact and profile */
+        patch: operations["platformUpdateCompany"];
         trace?: never;
     };
     "/platform/companies/{company}/activate": {
@@ -5037,6 +5038,66 @@ export interface paths {
         patch: operations["patchPartnersByPartner"];
         trace?: never;
     };
+    "/platform/saas/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform invoice directory
+         * @description Platform session. Paginated invoices across companies. Summary totals ignore the page and the search. There is no live payment gateway.
+         */
+        get: operations["getPlatformSaasInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/invoices/{invoice}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download invoice PDF
+         * @description Platform session. PDF of one SaaS invoice, its company, and its subscription. No tenant journal is posted.
+         */
+        get: operations["getPlatformSaasInvoicesByInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform payment directory
+         * @description Platform session. Paginated payment attempts across companies. Provider payloads are not returned.
+         */
+        get: operations["getPlatformSaasPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/saas/companies/{company}/billing": {
         parameters: {
             query?: never;
@@ -5046,7 +5107,7 @@ export interface paths {
         };
         /**
          * Billing history
-         * @description Platform session (cookie + CSRF) and platform middleware. Billing history for one company. There is no platform invoice index and no download route.
+         * @description Platform session (cookie + CSRF) and platform middleware. Billing history for one company, capped at 100 invoices and 100 payments. The platform directory is GET /platform/saas/invoices and GET /platform/saas/payments. PDF download is GET /platform/saas/invoices/{invoice}/pdf.
          */
         get: operations["getPlatformSaasCompaniesByCompanyBilling"];
         put?: never;
@@ -5233,7 +5294,7 @@ export interface paths {
         put?: never;
         /**
          * Store plan version
-         * @description Platform session (cookie + CSRF) and platform middleware. Store plan version.
+         * @description Platform session and MFA. Stores a new current version. Omitted settings are copied from the current version. Existing subscriptions keep the version they already reference. An invalid price is a validation error.
          */
         post: operations["postPlatformSaasPlansByPlanVersions"];
         delete?: never;
@@ -5276,6 +5337,125 @@ export interface paths {
          * @description Platform session (cookie + CSRF) and platform middleware. Reactivate a suspended subscription.
          */
         post: operations["postPlatformSaasSubscriptionsBySubscriptionReactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a trial */
+        post: operations["postPlatformSaasCompaniesByCompanyTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a priced plan and open checkout */
+        post: operations["postPlatformSaasCompaniesByCompanyAssign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/plan-change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request an upgrade or downgrade */
+        post: operations["postPlatformSaasCompaniesByCompanyPlanChangeRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/subscriptions/{subscription}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a subscription */
+        post: operations["postPlatformSaasSubscriptionsBySubscriptionCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/subscriptions/{subscription}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renew a subscription */
+        post: operations["postPlatformSaasSubscriptionsBySubscriptionRenew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/subscriptions/{subscription}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue an invoice */
+        post: operations["postPlatformSaasSubscriptionsBySubscriptionInvoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/invoices/{invoice}/manual-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a manual payment */
+        post: operations["postPlatformSaasInvoicesByInvoiceManualPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6250,10 +6430,13 @@ export interface components {
             /** Format: uuid */
             uuid: string;
             name: string;
+            legal_name?: string | null;
             code: string;
             /** @enum {string} */
             status: "trial" | "active" | "suspended" | "expired";
             timezone: string;
+            /** @enum {string} */
+            locale?: "en" | "hi" | "gu";
             /** @example INR */
             currency: string;
             contact_name?: string | null;
@@ -6478,7 +6661,7 @@ export interface components {
             /** @constant */
             success: true;
             data: {
-                /** @description Always true: every platform sign-in needs verification or setup. */
+                /** @description False only when APP_ENV=local and PLATFORM_MFA_REQUIRED=false. Every other environment requires verification or setup. */
                 mfa_required: boolean;
                 mfa_setup_required: boolean;
                 user: components["schemas"]["User"];
@@ -6557,11 +6740,23 @@ export interface components {
             /** @enum {string} */
             status?: "trial" | "active" | "suspended" | "expired";
             timezone?: string;
+            legal_name?: string | null;
+            /** @enum {string} */
+            locale?: "en" | "hi" | "gu";
+            plan_id?: number | null;
+            /** @enum {string} */
+            billing_interval?: "monthly" | "yearly";
+            /** @enum {string} */
+            start_mode?: "trial" | "paid";
             owner_name: string;
             /** Format: email */
             owner_email: string;
             owner_mobile: string;
             password: string;
+            contact_name?: string | null;
+            /** Format: email */
+            contact_email?: string | null;
+            contact_mobile?: string | null;
         };
         /** @description Laravel ValidationException JSON. Distinct from ApiError. */
         LaravelValidationError: {
@@ -6696,7 +6891,7 @@ export interface components {
                 plan_version: components["schemas"]["SaasPlanVersion"];
             };
         };
-        /** @description Omitted prices stay null. Omitted limits stay null, which means unlimited. Currency falls back to saas.default_currency. Trial defaults to disabled. There is no fourteen-day default. */
+        /** @description On a later version, omitted price, limit, trial, currency, and feature fields keep the current version. Send null to clear a price or limit. A blank first version stays unlimited. Currency falls back to saas.default_currency. Trial days are required when trial is enabled. Prices are decimal strings with at most two places. */
         SaasPlanVersionInput: {
             currency?: string | null;
             price_monthly?: components["schemas"]["NullableDecimalString"];
@@ -6845,6 +7040,12 @@ export interface components {
             /** Format: date-time */
             paid_at?: string | null;
             price_snapshot?: Record<string, never> | unknown[] | null;
+            lines?: {
+                description?: string | null;
+                quantity?: components["schemas"]["DecimalString"];
+                unit_amount?: components["schemas"]["DecimalString"];
+                line_total?: components["schemas"]["DecimalString"];
+            }[];
         } & {
             [key: string]: unknown;
         };
@@ -6864,6 +7065,66 @@ export interface components {
             verified_at?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        PlatformInvoiceDirectoryRow: {
+            id?: number;
+            company_id?: number;
+            company_name?: string | null;
+            company_code?: string | null;
+            saas_subscription_id?: number | null;
+            invoice_number?: string;
+            currency?: string;
+            total?: components["schemas"]["DecimalString"];
+            status?: string;
+            /** Format: date-time */
+            issued_at?: string | null;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date-time */
+            paid_at?: string | null;
+            outstanding?: components["schemas"]["DecimalString"];
+        };
+        PlatformInvoiceDirectoryResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                invoices: components["schemas"]["PlatformInvoiceDirectoryRow"][];
+                summary: {
+                    paid: components["schemas"]["MoneyByCurrency"][];
+                    pending: components["schemas"]["MoneyByCurrency"][];
+                    outstanding: components["schemas"]["MoneyByCurrency"][];
+                };
+            };
+            meta: {
+                page: number;
+                per_page: number;
+                total: number;
+            };
+        };
+        PlatformPaymentDirectoryResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                payments: {
+                    id?: number;
+                    company_id?: number;
+                    company_name?: string | null;
+                    saas_invoice_id?: number | null;
+                    invoice_number?: string | null;
+                    provider?: string;
+                    provider_reference?: string | null;
+                    currency?: string;
+                    amount?: components["schemas"]["DecimalString"];
+                    status?: string;
+                    /** Format: date-time */
+                    verified_at?: string | null;
+                }[];
+            };
+            meta: {
+                page: number;
+                per_page: number;
+                total: number;
+            };
         };
         PlatformBillingResponse: {
             /** @constant */
@@ -8082,6 +8343,9 @@ export interface operations {
             query?: {
                 page?: number;
                 per_page?: number;
+                /** @description Matches company name, code, legal name, contact email, or contact mobile. */
+                search?: string;
+                status?: "trial" | "active" | "suspended" | "expired";
             };
             header?: never;
             path?: never;
@@ -8154,6 +8418,43 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Company detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyEnvelope"];
+                };
+            };
+        };
+    };
+    platformUpdateCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    legal_name?: string | null;
+                    /** @enum {string} */
+                    locale?: "en" | "hi" | "gu";
+                    timezone?: string;
+                    city?: string | null;
+                    address?: string | null;
+                    contact_name?: string | null;
+                    contact_email?: string | null;
+                    contact_mobile?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Company updated */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20059,6 +20360,132 @@ export interface operations {
             };
         };
     };
+    getPlatformSaasInvoices: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invoice page and paid, pending, and outstanding totals by currency. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformInvoiceDirectoryResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformSaasInvoicesByInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invoice PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformSaasPayments: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payment page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPaymentDirectoryResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getPlatformSaasCompaniesByCompanyBilling: {
         parameters: {
             query?: never;
@@ -20792,6 +21219,195 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+        };
+    };
+    postPlatformSaasCompaniesByCompanyTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trial started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompaniesByCompanyAssign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Subscription pending payment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompaniesByCompanyPlanChangeRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan change requested */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasSubscriptionsBySubscriptionCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Subscription cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasSubscriptionsBySubscriptionRenew: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Subscription renewed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasSubscriptionsBySubscriptionInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invoice issued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasInvoicesByInvoiceManualPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manual payment recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

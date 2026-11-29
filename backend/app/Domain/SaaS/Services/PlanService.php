@@ -10,6 +10,7 @@ use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class PlanService
 {
@@ -75,9 +76,36 @@ final class PlanService
     public function createVersion(SaasPlan $plan, array $data, User $actor): SaasPlanVersion
     {
         return DB::transaction(function () use ($plan, $data, $actor) {
-            $featureCodes = $this->features->assertEntitlementSafe(
-                array_values($data['feature_codes'] ?? []),
-            );
+            $current = SaasPlanVersion::query()
+                ->where('saas_plan_id', $plan->id)
+                ->where('is_current', true)
+                ->first();
+
+            $monthly = $this->price($data, 'price_monthly', $current?->price_monthly);
+            $yearly = $this->price($data, 'price_yearly', $current?->price_yearly);
+            $currency = $this->currency($data, $current?->currency);
+            $vehicles = $this->limitValue($data, 'limit_vehicles', $current?->limit_vehicles);
+            $drivers = $this->limitValue($data, 'limit_drivers', $current?->limit_drivers);
+            $users = $this->limitValue($data, 'limit_users', $current?->limit_users);
+            $storage = $this->limitValue($data, 'limit_storage_bytes', $current?->limit_storage_bytes);
+            $trialEnabled = array_key_exists('trial_enabled', $data)
+                ? (bool) $data['trial_enabled']
+                : (bool) ($current?->trial_enabled ?? false);
+            $trialDays = array_key_exists('trial_days', $data)
+                ? $this->nullableInt($data['trial_days'])
+                : $current?->trial_days;
+            if (! $trialEnabled) {
+                $trialDays = null;
+            }
+            if ($trialEnabled && ($trialDays === null || $trialDays < 1)) {
+                throw ValidationException::withMessages([
+                    'trial_days' => ['Trial days are required when a trial is enabled.'],
+                ]);
+            }
+            $featureSource = array_key_exists('feature_codes', $data)
+                ? ($data['feature_codes'] ?? [])
+                : ($current?->feature_codes ?? []);
+            $featureCodes = $this->features->assertEntitlementSafe(array_values($featureSource));
 
             $next = ((int) SaasPlanVersion::query()->where('saas_plan_id', $plan->id)->max('version_number')) + 1;
             SaasPlanVersion::query()
@@ -85,33 +113,30 @@ final class PlanService
                 ->where('is_current', true)
                 ->update(['is_current' => false, 'effective_to' => now()]);
 
-            $monthly = isset($data['price_monthly']) ? Money::normalize((string) $data['price_monthly']) : null;
-            $yearly = isset($data['price_yearly']) ? Money::normalize((string) $data['price_yearly']) : null;
-
             $version = SaasPlanVersion::query()->create([
                 'saas_plan_id' => $plan->id,
                 'version_number' => $next,
-                'currency' => strtoupper((string) ($data['currency'] ?? config('saas.default_currency'))),
+                'currency' => $currency,
                 'price_monthly' => $monthly,
                 'price_yearly' => $yearly,
-                'trial_enabled' => (bool) ($data['trial_enabled'] ?? false),
-                'trial_days' => isset($data['trial_days']) ? (int) $data['trial_days'] : null,
-                'limit_vehicles' => $data['limit_vehicles'] ?? null,
-                'limit_drivers' => $data['limit_drivers'] ?? null,
-                'limit_users' => $data['limit_users'] ?? null,
-                'limit_storage_bytes' => $data['limit_storage_bytes'] ?? null,
+                'trial_enabled' => $trialEnabled,
+                'trial_days' => $trialDays,
+                'limit_vehicles' => $vehicles,
+                'limit_drivers' => $drivers,
+                'limit_users' => $users,
+                'limit_storage_bytes' => $storage,
                 'feature_codes' => $featureCodes,
                 'entitlement_snapshot' => [
                     'feature_codes' => $featureCodes,
                     'limits' => [
-                        'vehicles' => $data['limit_vehicles'] ?? null,
-                        'drivers' => $data['limit_drivers'] ?? null,
-                        'users' => $data['limit_users'] ?? null,
-                        'storage_bytes' => $data['limit_storage_bytes'] ?? null,
+                        'vehicles' => $vehicles,
+                        'drivers' => $drivers,
+                        'users' => $users,
+                        'storage_bytes' => $storage,
                     ],
-                    'trial_enabled' => (bool) ($data['trial_enabled'] ?? false),
-                    'trial_days' => $data['trial_days'] ?? null,
-                    'currency' => strtoupper((string) ($data['currency'] ?? config('saas.default_currency'))),
+                    'trial_enabled' => $trialEnabled,
+                    'trial_days' => $trialDays,
+                    'currency' => $currency,
                     'price_monthly' => $monthly,
                     'price_yearly' => $yearly,
                 ],
@@ -127,6 +152,51 @@ final class PlanService
 
             return $version;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function price(array $data, string $key, ?string $fallback): ?string
+    {
+        if (! array_key_exists($key, $data) || $data[$key] === null || $data[$key] === '') {
+            return array_key_exists($key, $data) ? null : $fallback;
+        }
+
+        return Money::normalize((string) $data[$key]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function currency(array $data, ?string $fallback): string
+    {
+        if (! array_key_exists('currency', $data) || $data['currency'] === null || $data['currency'] === '') {
+            return strtoupper((string) ($fallback ?: config('saas.default_currency')));
+        }
+
+        return strtoupper((string) $data['currency']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function limitValue(array $data, string $key, ?int $fallback): ?int
+    {
+        if (! array_key_exists($key, $data)) {
+            return $fallback;
+        }
+
+        return $this->nullableInt($data[$key]);
+    }
+
+    private function nullableInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return (int) $value;
     }
 
     public function requireActiveCurrentVersion(int $planId): SaasPlanVersion

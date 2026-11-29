@@ -16,12 +16,14 @@ const SessionsPage = lazy(() => import('@/features/users/SessionsPage').then((mo
 const CompanyListPage = lazy(() => import('@/features/companies/CompanyListPage').then((module) => ({ default: module.CompanyListPage })))
 const CompanyCreatePage = lazy(() => import('@/features/companies/CompanyCreatePage').then((module) => ({ default: module.CompanyCreatePage })))
 const CompanyDetailPage = lazy(() => import('@/features/companies/CompanyDetailPage').then((module) => ({ default: module.CompanyDetailPage })))
+const CompanyEditPage = lazy(() => import('@/features/companies/CompanyEditPage').then((module) => ({ default: module.CompanyEditPage })))
 const ProfilePage = lazy(() => import('@/features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })))
 const PlanListPage = lazy(() => import('@/features/plans/PlanListPage').then((module) => ({ default: module.PlanListPage })))
 const PlanCreatePage = lazy(() => import('@/features/plans/PlanCreatePage').then((module) => ({ default: module.PlanCreatePage })))
 const PlanDetailPage = lazy(() => import('@/features/plans/PlanDetailPage').then((module) => ({ default: module.PlanDetailPage })))
 const FeatureCatalogPage = lazy(() => import('@/features/plans/FeatureCatalogPage').then((module) => ({ default: module.FeatureCatalogPage })))
 const SubscriptionListPage = lazy(() => import('@/features/subscriptions/SubscriptionListPage').then((module) => ({ default: module.SubscriptionListPage })))
+const SubscriptionCreatePage = lazy(() => import('@/features/subscriptions/SubscriptionCreatePage').then((module) => ({ default: module.SubscriptionCreatePage })))
 const SubscriptionDetailPage = lazy(() => import('@/features/subscriptions/SubscriptionDetailPage').then((module) => ({ default: module.SubscriptionDetailPage })))
 const BillingIndexPage = lazy(() => import('@/features/billing/BillingIndexPage').then((module) => ({ default: module.BillingIndexPage })))
 const BillingPage = lazy(() => import('@/features/billing/BillingPage').then((module) => ({ default: module.BillingPage })))
@@ -48,12 +50,14 @@ export const router = createBrowserRouter([
           { path: 'companies', element: <Page><CompanyListPage /></Page> },
           { path: 'companies/new', element: <Page><CompanyCreatePage /></Page> },
           { path: 'companies/:companyId', element: <Page><CompanyDetailPage /></Page> },
+          { path: 'companies/:companyId/edit', element: <Page><CompanyEditPage /></Page> },
           { path: 'plans', element: <Page><PlanListPage /></Page> },
           { path: 'plans/new', element: <Page><PlanCreatePage /></Page> },
           { path: 'plans/:planId', element: <Page><PlanDetailPage /></Page> },
           { path: 'features', element: <Page><FeatureCatalogPage /></Page> },
           { path: 'billing', element: <Page><BillingIndexPage /></Page> },
           { path: 'subscriptions', element: <Page><SubscriptionListPage /></Page> },
+          { path: 'subscriptions/new', element: <Page><SubscriptionCreatePage /></Page> },
           { path: 'subscriptions/:companyId', element: <Page><SubscriptionDetailPage /></Page> },
           { path: 'subscriptions/:companyId/billing', element: <Page><BillingPage /></Page> },
           { path: 'subscriptions/:companyId/invoices/:invoiceId', element: <Page><InvoiceDetailPage /></Page> },

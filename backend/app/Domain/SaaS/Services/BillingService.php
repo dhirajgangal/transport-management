@@ -62,6 +62,49 @@ final class BillingService
         });
     }
 
+    public function recordManualPayment(SaasInvoice $invoice, User $actor, string $reference): SaasPaymentAttempt
+    {
+        return DB::transaction(function () use ($invoice, $actor, $reference) {
+            $locked = SaasInvoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'issued') {
+                throw new SaaSException(
+                    'Only an issued invoice can be marked paid.',
+                    $locked->status === 'paid' ? 'saas_invoice_already_paid' : 'saas_invoice_not_payable',
+                    422,
+                );
+            }
+            $openAttempts = SaasPaymentAttempt::query()
+                ->where('saas_invoice_id', $locked->id)
+                ->whereIn('status', ['succeeded', 'verified', 'paid', 'pending'])
+                ->lockForUpdate()
+                ->get();
+            if ($openAttempts->isNotEmpty()) {
+                throw new SaaSException(
+                    'This invoice already has a payment. A second payment would duplicate or exceed it.',
+                    'saas_invoice_already_paid',
+                    422,
+                );
+            }
+
+            $attempt = SaasPaymentAttempt::query()->create([
+                'company_id' => $locked->company_id,
+                'saas_subscription_id' => $locked->saas_subscription_id,
+                'saas_invoice_id' => $locked->id,
+                'provider' => 'manual',
+                'provider_reference' => $reference,
+                'currency' => $locked->currency,
+                'amount' => Money::normalize((string) $locked->total),
+                'status' => 'succeeded',
+                'verified_at' => now(),
+                'verified_payload' => ['source' => 'platform_manual'],
+            ]);
+            $locked->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
+            $this->auditLogger->log('saas.payment.manual', $actor, $locked->company_id, $attempt);
+
+            return $attempt;
+        });
+    }
+
     /**
      * @return array{attempt: SaasPaymentAttempt, checkout: array<string, mixed>}
      */

@@ -28,11 +28,13 @@ class Company extends Model
     protected $fillable = [
         'uuid',
         'name',
+        'legal_name',
         'code',
         'status',
         'subscription_enforcement',
         'subscription_onboarded_at',
         'timezone',
+        'locale',
         'currency',
         'contact_name',
         'contact_mobile',

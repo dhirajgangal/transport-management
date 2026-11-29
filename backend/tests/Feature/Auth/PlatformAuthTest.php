@@ -33,6 +33,53 @@ class PlatformAuthTest extends TestCase
             ->assertJsonPath('data.user.email', 'admin@transportpro.test');
     }
 
+    public function test_local_opt_out_skips_mfa_and_production_still_enforces_it(): void
+    {
+        $admin = User::factory()->platformAdmin()->create([
+            'email' => 'local-mfa@transportpro.test',
+            'password' => Hash::make('password'),
+        ]);
+        $secret = $admin->mfa_secret;
+        $confirmed = $admin->mfa_confirmed_at;
+
+        $this->app['env'] = 'local';
+        config(['transport.platform_mfa_required' => false]);
+
+        $this->postJson('/api/v1/auth/platform/login', [
+            'login' => $admin->email,
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('data.mfa_required', false)
+            ->assertJsonPath('data.mfa_setup_required', false);
+
+        $this->getJson('/api/v1/auth/platform/session')
+            ->assertOk()
+            ->assertJsonPath('data.mfa_satisfied', true)
+            ->assertJsonPath('data.mfa_setup_required', false);
+
+        $this->getJson('/api/v1/platform/companies')->assertOk();
+        $this->assertSame($secret, $admin->fresh()->mfa_secret);
+        $this->assertNotNull($admin->fresh()->mfa_confirmed_at);
+        $this->assertTrue($confirmed->equalTo($admin->fresh()->mfa_confirmed_at));
+
+        $this->postJson('/api/v1/auth/platform/logout')->assertOk();
+
+        $this->app['env'] = 'production';
+        config(['transport.platform_mfa_required' => false]);
+
+        $this->postJson('/api/v1/auth/platform/login', [
+            'login' => $admin->email,
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('data.mfa_required', true)
+            ->assertJsonPath('data.mfa_setup_required', false);
+
+        $this->getJson('/api/v1/platform/companies')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'mfa_required');
+        $this->assertSame($secret, $admin->fresh()->mfa_secret);
+    }
+
     public function test_spa_session_cookie_stays_authenticated_on_the_next_request(): void
     {
         config(['session.driver' => 'database']);

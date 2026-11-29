@@ -10,19 +10,28 @@ import {
   latestInvoicePayment,
   enableEnforcement,
   extendTrial,
+  issueInvoice,
   reactivateSubscription,
+  recordManualPayment,
+  cancelSubscription,
+  renewSubscription,
+  requestPlanChange,
   showBilling,
   showSubscription,
   showSubscriptionEvents,
   showUsage,
+  startTrial,
   suspendSubscription,
+  assignSubscription,
 } from '@/api/platform'
-import { listFeatures } from '@/api/saas'
+import { listFeatures, listPlans } from '@/api/saas'
 import { DecimalValue } from '@/components/DecimalValue'
 import { CompactKpiCard, DataTableCard, KpiGrid, PlatformPageHeader, StatusPill, UnavailableState } from '@/components/platform'
 import { Button, Card, ConfirmDialog, ErrorState, FieldError, Skeleton } from '@/components/ui'
 import { featureKind } from '@/features/plans/entitlements'
+import { PlanPicker } from '@/features/companies/PlanPicker'
 import { UsageMeter } from '@/features/subscriptions/UsageMeter'
+import { toCents } from '@/features/billing/amounts'
 import { parseTrialExtension, TRIAL_EXTENSION_MAX_DAYS } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
 
@@ -45,6 +54,9 @@ export function SubscriptionDetailPage() {
   const [action, setAction] = useState<Action>(null)
   const [extraDays, setExtraDays] = useState('7')
   const [requestId, setRequestId] = useState('')
+  const [planId, setPlanId] = useState('')
+  const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly')
+  const [reference, setReference] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const subscription = useQuery({
     queryKey: ['platform-subscription', companyId],
@@ -67,10 +79,16 @@ export function SubscriptionDetailPage() {
     enabled: Number.isInteger(companyId) && companyId > 0,
   })
   const features = useQuery({ queryKey: ['saas-features'], queryFn: ({ signal }) => listFeatures(signal) })
+  const plans = useQuery({ queryKey: ['saas-plans'], queryFn: ({ signal }) => listPlans(signal) })
   const row = subscription.data?.data.subscription ?? null
   const entitlements = subscription.data?.data.entitlements
   const company = subscription.data?.data.company
   const latest = billing.data?.data.invoices[0]
+  const selectedPlan = plans.data?.data.plans.find((plan) => String(plan.id) === planId)
+  const targetPrice = row?.billing_interval === 'yearly' ? selectedPlan?.current_version?.price_yearly : selectedPlan?.current_version?.price_monthly
+  const sameCurrency = !selectedPlan?.current_version?.currency || selectedPlan.current_version.currency === row?.currency
+  const priceDelta = row?.price_snapshot && targetPrice && sameCurrency ? toCents(targetPrice) - toCents(row.price_snapshot) : null
+  const changeDirection = priceDelta === null || priceDelta === 0 ? null : priceDelta > 0 ? 'upgrade' : 'downgrade'
   const latestPayment = latestInvoicePayment(billing.data?.data.payments, latest?.id)
 
   function refresh() {
@@ -115,6 +133,30 @@ export function SubscriptionDetailPage() {
     },
   })
 
+  const billingOps = useMutation({
+    mutationFn: async (kind: 'trial' | 'assign' | 'renew' | 'cancel' | 'upgrade' | 'downgrade' | 'invoice' | 'pay') => {
+      const plan = Number(planId)
+      if (kind === 'trial') return startTrial(companyId, plan)
+      if (kind === 'assign') return assignSubscription(companyId, plan, billingInterval)
+      if (!row) throw new Error('subscription_missing')
+      if (kind === 'renew') return renewSubscription(row.id)
+      if (kind === 'cancel') return cancelSubscription(row.id, 'platform')
+      if (kind === 'upgrade' || kind === 'downgrade') return requestPlanChange(companyId, plan, kind)
+      if (kind === 'invoice') return issueInvoice(row.id)
+      if (!latest) throw new Error('invoice_missing')
+      return recordManualPayment(latest.id, reference.trim())
+    },
+    onSuccess: (result) => {
+      const change = result && typeof result === 'object' && 'data' in result
+        ? (result as { data?: { plan_change_request?: { id?: number } } }).data?.plan_change_request
+        : undefined
+      if (change?.id) setRequestId(String(change.id))
+      setNotice(null)
+      refresh()
+    },
+    onError: (error) => setNotice(error instanceof ApiRequestError ? error.message : t('common.error')),
+  })
+
   const when = (value: string | null | undefined) => formatKolkata(value, i18n.language) ?? t('common.unavailable')
   const trialOpen = row?.status === 'trial_active' || row?.status === 'trial_expired'
   const pending = mutation.isPending
@@ -134,7 +176,14 @@ export function SubscriptionDetailPage() {
         designGu={t('saas.detailGu')}
         subtitle={row?.plan ? `${row.plan.name}${row.plan_version ? ` · v${row.plan_version.version_number}` : ''}` : undefined}
         actions={(
-          <Button type="button" disabled title={t('saas.renewalOff')}>{t('saas.manageRenewal')}</Button>
+          <Button
+            type="button"
+            disabled={!canManage || !row || pending || billingOps.isPending || (row.status !== 'active' && row.status !== 'past_due')}
+            title={row && (row.status === 'active' || row.status === 'past_due') ? undefined : t('saas.renewalOff')}
+            onClick={() => billingOps.mutate('renew')}
+          >
+            {t('saas.manageRenewal')}
+          </Button>
         )}
       />
       {subscription.isLoading ? <Skeleton className="h-40" /> : null}
@@ -157,7 +206,7 @@ export function SubscriptionDetailPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title={t('saas.terms')}>
               <dl className="divide-y divide-[var(--line)] text-sm">
-                <Term label={t('saas.cycle')} value={row?.billing_interval ?? null} />
+                <Term label={t('saas.cycle')} value={row?.billing_interval === 'monthly' || row?.billing_interval === 'yearly' ? t(`companies.${row.billing_interval}`) : row?.billing_interval ?? null} />
                 <Term label={t('saas.version')} value={row?.plan_version ? String(row.plan_version.version_number) : null} />
                 <Term label={t('saas.currency')} value={row?.currency ?? null} />
                 <Term label={t('saas.trialStart')} value={when(row?.trial_started_at)} />
@@ -165,6 +214,8 @@ export function SubscriptionDetailPage() {
                 <Term label={t('saas.started')} value={when(row?.started_at)} />
                 <Term label={t('saas.start')} value={when(row?.current_period_start)} />
                 <Term label={t('saas.end')} value={when(row?.current_period_end)} />
+                <Term label={t('companies.vehicles')} value={entitlements ? (entitlements.limits.vehicles === null ? t('saas.unlimited') : String(entitlements.limits.vehicles)) : null} />
+                <Term label={t('saas.payment')} value={latest ? t(latest.status === 'paid' ? 'saas.paid' : 'saas.issued') : null} />
                 <Term label={t('saas.renewalMethod')} value={null} title={t('saas.renewalOff')} />
               </dl>
             </Card>
@@ -179,8 +230,16 @@ export function SubscriptionDetailPage() {
                   <dd>{latest ? <DecimalValue value={latest.total} currency={latest.currency} /> : <UnavailableState label={t('common.unavailable')} />}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
+                  <dt className="text-[var(--muted)]">{t('saas.dueOn')}</dt>
+                  <dd>{latest?.due_at ? when(latest.due_at) : <UnavailableState label={t('common.unavailable')} />}</dd>
+                </div>
+                <div className="flex justify-between gap-3 py-2">
+                  <dt className="text-[var(--muted)]">{t('saas.paidOn')}</dt>
+                  <dd>{latest?.paid_at ? when(latest.paid_at) : <UnavailableState label={t('common.unavailable')} />}</dd>
+                </div>
+                <div className="flex justify-between gap-3 py-2">
                   <dt className="text-[var(--muted)]">{t('saas.payment')}</dt>
-                  <dd>{latestPayment ? latestPayment.status : <UnavailableState label={t('common.unavailable')} />}</dd>
+                  <dd>{latestPayment ? `${latestPayment.status}${latestPayment.provider_reference ? ` · ${latestPayment.provider_reference}` : ''}` : <UnavailableState label={t('common.unavailable')} />}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
                   <dt className="text-[var(--muted)]">{t('saas.enforcement')}</dt>
@@ -191,7 +250,7 @@ export function SubscriptionDetailPage() {
             </Card>
           </div>
           <section>
-            <h2 className="mb-3 text-base font-semibold">{t('saas.usage')}</h2>
+            <h2 className="mb-3 text-[16px] font-bold tracking-[-0.25px]">{t('saas.usage')}</h2>
             {usage.isLoading ? <Skeleton className="h-24" /> : null}
             {usage.data ? (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -254,16 +313,16 @@ export function SubscriptionDetailPage() {
                 />
                 <span id="extend-days-error"><FieldError>{extraDaysInvalid ? t('saas.extraDaysInvalid', { max: TRIAL_EXTENSION_MAX_DAYS }) : undefined}</FieldError></span>
               </label>
-              <label className="block text-sm">
+              <label className="block text-[12px] font-semibold">
                 {t('saas.requestId')}
                 <input
-                  className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2"
+                  className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px] font-normal"
                   data-testid="plan-change-id"
                   inputMode="numeric"
                   value={requestId}
                   onChange={(event) => setRequestId(event.target.value)}
                 />
-                <span className="mt-1 block text-xs text-[var(--muted)]">{t('saas.requestHint')}</span>
+                <span className="mt-1 block text-[11px] font-normal text-[var(--muted)]">{requestId ? t('saas.pendingChange', { id: requestId }) : t('saas.requestHint')}</span>
               </label>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -273,6 +332,34 @@ export function SubscriptionDetailPage() {
               <Button type="button" data-testid="apply-plan-change" disabled={!canManage || !requestId.trim() || pending} onClick={() => setAction('apply')}>{t('saas.apply')}</Button>
               <Button type="button" tone="ghost" data-testid="enable-enforcement" disabled={!canManage || !company || company.subscription_enforcement || pending} title={company?.subscription_enforcement ? t('saas.enforcementAlreadyOn') : undefined} onClick={() => setAction('enforce')}>{t('saas.enforce')}</Button>
             </div>
+            {canManage ? (
+              <div className="mt-4 grid gap-3 border-t border-[var(--line)] pt-4">
+                <p className="text-sm font-semibold">{t('saas.opsTitle')}</p>
+                <label className="block text-[12px] font-semibold">
+                  {t('saas.columnPlan')}
+                  <div className="mt-1 font-normal"><PlanPicker plans={plans.data?.data.plans ?? []} value={planId} onChange={setPlanId} disabled={!canManage || billingOps.isPending} /></div>
+                </label>
+                <label className="block text-[12px] font-semibold">
+                  {t('saas.billingCycle')}
+                  <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px] font-normal" value={billingInterval} onChange={(event) => setBillingInterval(event.target.value as 'monthly' | 'yearly')}>
+                    <option value="monthly">{t('companies.monthly')}</option>
+                    <option value="yearly">{t('companies.yearly')}</option>
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  {t('saas.paymentReference')}
+                  <input className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" value={reference} onChange={(event) => setReference(event.target.value)} />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('trial')}>{t('saas.startTrial')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('assign')}>{trialOpen ? t('saas.convertPaid') : t('saas.assignPlan')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !row || changeDirection === null} title={priceDelta === 0 ? t('saas.samePrice') : t('saas.priceClass')} onClick={() => { if (changeDirection) billingOps.mutate(changeDirection) }}>{changeDirection === 'downgrade' ? t('saas.downgrade') : t('saas.upgrade')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !row} onClick={() => billingOps.mutate('invoice')}>{t('saas.issueInvoice')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !latest || latest.status !== 'issued' || reference.trim() === ''} onClick={() => billingOps.mutate('pay')}>{t('saas.manualPay')}</Button>
+                  <Button type="button" tone="ghost" disabled={billingOps.isPending || !row || row.status === 'cancelled'} onClick={() => billingOps.mutate('cancel')}>{t('saas.cancelSub')}</Button>
+                </div>
+              </div>
+            ) : null}
           </Card>
           <p className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{t('saas.readOnly')}</p>
         </>

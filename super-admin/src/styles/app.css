@@ -4,6 +4,14 @@
 
 @theme {
   --font-sans: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 11px;
+  --text-xs--line-height: 1.35;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.45;
+  --text-base: 14px;
+  --text-base--line-height: 1.55;
+  --text-lg: 16px;
+  --text-lg--line-height: 1.4;
   --color-primary: #1264e8;
   --color-accent: #38bdf8;
   --color-success: #059669;
@@ -54,6 +62,8 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 :focus-visible {
@@ -63,9 +73,9 @@ body {
 
 .page-title {
   font-size: 29px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -1.05px;
+  line-height: 1.25;
 }
 
 .sidebar-scroll {
@@ -114,7 +124,8 @@ body {
   min-width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 14px;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .data-table thead tr {

@@ -275,7 +275,15 @@ final class SubscriptionLifecycleService
     public function requestPlanChange(SaasSubscription $subscription, int $toPlanId, User $actor, array $data = []): SaasPlanChangeRequest
     {
         $toVersion = $this->plans->requireActiveCurrentVersion($toPlanId);
-        $changeType = (string) ($data['change_type'] ?? 'upgrade');
+        $changeType = $this->priceChangeDirection($subscription, $toVersion);
+        $requested = (string) ($data['change_type'] ?? $changeType);
+        if ($requested !== $changeType) {
+            throw new SaaSException(
+                'The price for this billing cycle is a '.$changeType.'.',
+                'plan_change_direction_mismatch',
+                422,
+            );
+        }
 
         $req = SaasPlanChangeRequest::query()->create([
             'company_id' => $subscription->company_id,
@@ -296,6 +304,30 @@ final class SubscriptionLifecycleService
         $this->auditLogger->log('saas.plan_change.requested', $actor, $subscription->company_id, $req);
 
         return $req;
+    }
+
+    /**
+     * Upgrade or downgrade is the target price versus the stored price for the subscription's own cycle and currency.
+     */
+    private function priceChangeDirection(SaasSubscription $subscription, SaasPlanVersion $toVersion): string
+    {
+        $interval = $subscription->billing_interval;
+        if ($interval === null) {
+            throw new SaaSException('This subscription has no billing cycle to compare.', 'plan_change_interval_missing', 422);
+        }
+        if (strtoupper((string) $toVersion->currency) !== strtoupper((string) $subscription->currency)) {
+            throw new SaaSException('The plan currency does not match this subscription.', 'plan_change_currency_mismatch', 422);
+        }
+        $target = $interval === BillingInterval::Yearly ? $toVersion->price_yearly : $toVersion->price_monthly;
+        if ($target === null || $subscription->price_snapshot === null) {
+            throw new SaaSException('A price is required for this billing cycle.', 'plan_change_price_missing', 422);
+        }
+        $compared = Money::compare(Money::normalize((string) $target), Money::normalize((string) $subscription->price_snapshot));
+        if ($compared === 0) {
+            throw new SaaSException('The price is unchanged for this billing cycle.', 'plan_change_same_price', 422);
+        }
+
+        return $compared > 0 ? 'upgrade' : 'downgrade';
     }
 
     /**

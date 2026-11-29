@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Domain\SaaS\Enums\BillingInterval;
+use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasPaymentAttempt;
 use App\Domain\SaaS\Models\SaasPlan;
 use App\Domain\SaaS\Models\SaasSubscription;
 use App\Domain\SaaS\Models\SaasSubscriptionEvent;
+use App\Domain\SaaS\Services\BillingService;
 use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\SaaS\Services\FeatureCatalogService;
 use App\Domain\SaaS\Services\PlanService;
@@ -15,6 +18,7 @@ use App\Domain\SaaS\Services\PlatformAnalyticsService;
 use App\Domain\SaaS\Services\SubscriptionLifecycleService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Models\Company;
+use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +30,7 @@ class SaasPlatformController extends Controller
         private readonly FeatureCatalogService $features,
         private readonly PlanService $plans,
         private readonly SubscriptionLifecycleService $lifecycle,
+        private readonly BillingService $billing,
         private readonly EntitlementService $entitlements,
         private readonly PlatformAnalyticsService $analytics,
     ) {}
@@ -88,8 +93,8 @@ class SaasPlatformController extends Controller
             'sort_order' => ['nullable', 'integer'],
             'version' => ['nullable', 'array'],
             'version.currency' => ['nullable', 'string', 'size:3'],
-            'version.price_monthly' => ['nullable', 'string'],
-            'version.price_yearly' => ['nullable', 'string'],
+            'version.price_monthly' => ['nullable', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'version.price_yearly' => ['nullable', 'regex:/^\d+(\.\d{1,2})?$/'],
             'version.trial_enabled' => ['nullable', 'boolean'],
             'version.trial_days' => ['nullable', 'integer', 'min:1'],
             'version.limit_vehicles' => ['nullable', 'integer', 'min:0'],
@@ -138,8 +143,8 @@ class SaasPlatformController extends Controller
     {
         $data = $request->validate([
             'currency' => ['nullable', 'string', 'size:3'],
-            'price_monthly' => ['nullable', 'string'],
-            'price_yearly' => ['nullable', 'string'],
+            'price_monthly' => ['nullable', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'price_yearly' => ['nullable', 'regex:/^\d+(\.\d{1,2})?$/'],
             'trial_enabled' => ['nullable', 'boolean'],
             'trial_days' => ['nullable', 'integer', 'min:1'],
             'limit_vehicles' => ['nullable', 'integer', 'min:0'],
@@ -200,6 +205,122 @@ class SaasPlatformController extends Controller
             'id' => $row->id,
             'subscription_enforcement' => $row->subscription_enforcement,
         ]]);
+    }
+
+    public function startTrial(Request $request, int $company): JsonResponse
+    {
+        $data = $request->validate([
+            'plan_id' => ['required', 'integer'],
+            'trial_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+        ]);
+        try {
+            $sub = $this->withCompany($company, fn () => $this->lifecycle->startTrial($company, (int) $data['plan_id'], $request->user(), $data));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['subscription' => $sub], status: 201);
+    }
+
+    public function assign(Request $request, int $company): JsonResponse
+    {
+        $data = $request->validate([
+            'plan_id' => ['required', 'integer'],
+            'billing_interval' => ['required', 'in:monthly,yearly'],
+        ]);
+        try {
+            $sub = $this->withCompany($company, fn () => $this->lifecycle->beginCheckout(
+                $company,
+                (int) $data['plan_id'],
+                BillingInterval::from($data['billing_interval']),
+                $request->user(),
+            ));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['subscription' => $sub], status: 201);
+    }
+
+    public function cancel(Request $request, int $subscription): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $sub = $this->subscription($subscription);
+        try {
+            $sub = $this->withCompany($sub->company_id, fn () => $this->lifecycle->cancel($sub, $request->user(), $data['reason'] ?? null));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['subscription' => $sub]);
+    }
+
+    public function renew(Request $request, int $subscription): JsonResponse
+    {
+        $sub = $this->subscription($subscription);
+        try {
+            $sub = $this->withCompany($sub->company_id, fn () => $this->lifecycle->renew($sub, $request->user()));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['subscription' => $sub]);
+    }
+
+    public function requestPlanChange(Request $request, int $company): JsonResponse
+    {
+        $data = $request->validate([
+            'plan_id' => ['required', 'integer'],
+            'change_type' => ['required', 'string', 'in:upgrade,downgrade'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+        $sub = SaasSubscription::query()->withoutGlobalScope('company')
+            ->where('company_id', $company)
+            ->whereIn('status', ['trial_active', 'active', 'past_due'])
+            ->first();
+        if ($sub === null) {
+            return ApiResponse::error('subscription_missing', 'No open subscription.', 404);
+        }
+        try {
+            $change = $this->withCompany($sub->company_id, fn () => $this->lifecycle->requestPlanChange($sub, (int) $data['plan_id'], $request->user(), $data));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['plan_change_request' => ['id' => $change->id, 'status' => $change->status, 'change_type' => $change->change_type]], status: 201);
+    }
+
+    public function issueInvoice(Request $request, int $subscription): JsonResponse
+    {
+        $sub = $this->subscription($subscription);
+        try {
+            $invoice = $this->withCompany($sub->company_id, fn () => $this->billing->issueInvoiceForSubscription($sub, $request->user()));
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['invoice' => ['id' => $invoice->id, 'invoice_number' => $invoice->invoice_number, 'total' => $invoice->total, 'status' => $invoice->status]], status: 201);
+    }
+
+    public function recordManualPayment(Request $request, int $invoice): JsonResponse
+    {
+        $data = $request->validate(['reference' => ['required', 'string', 'max:120']]);
+        $row = SaasInvoice::query()->withoutGlobalScope('company')->whereKey($invoice)->firstOrFail();
+        try {
+            $attempt = $this->withCompany($row->company_id, function () use ($row, $request, $data) {
+                $attempt = $this->billing->recordManualPayment($row, $request->user(), $data['reference']);
+                $sub = $this->subscription((int) $row->saas_subscription_id);
+                if ($sub->status === SubscriptionStatus::PendingPayment) {
+                    $this->lifecycle->activatePaid($sub, $request->user());
+                }
+
+                return $attempt;
+            });
+        } catch (SaaSException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
+        }
+
+        return ApiResponse::success(['payment' => ['id' => $attempt->id, 'status' => $attempt->status, 'provider' => $attempt->provider]]);
     }
 
     public function extendTrial(Request $request, int $subscription): JsonResponse
@@ -267,7 +388,7 @@ class SaasPlatformController extends Controller
     public function billingHistory(int $company): JsonResponse
     {
         return ApiResponse::success([
-            'invoices' => SaasInvoice::query()->withoutGlobalScope('company')->where('company_id', $company)->orderByDesc('id')->limit(100)->get(),
+            'invoices' => SaasInvoice::query()->withoutGlobalScope('company')->where('company_id', $company)->with('lines')->orderByDesc('id')->limit(100)->get(),
             'payments' => SaasPaymentAttempt::query()->withoutGlobalScope('company')->where('company_id', $company)->orderByDesc('id')->limit(100)->get()->map(fn (SaasPaymentAttempt $payment): array => [
                 'id' => $payment->id,
                 // B1-S2: the stored invoice link, so a client can match a payment to its invoice.
@@ -293,5 +414,26 @@ class SaasPlatformController extends Controller
             ->get();
 
         return ApiResponse::success(['events' => $events]);
+    }
+
+    private function subscription(int $id): SaasSubscription
+    {
+        return SaasSubscription::query()->withoutGlobalScope('company')->whereKey($id)->firstOrFail();
+    }
+
+    /**
+     * @template T
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function withCompany(int $companyId, callable $callback): mixed
+    {
+        $context = app(TenantContext::class);
+        $context->set($companyId, null, 'owner');
+        try {
+            return $callback();
+        } finally {
+            $context->clear();
+        }
     }
 }

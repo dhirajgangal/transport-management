@@ -7,8 +7,6 @@ import { showBilling } from '@/api/platform'
 import { DecimalValue } from '@/components/DecimalValue'
 import {
   DataTableCard,
-  DateRangeFilter,
-  FilterButton,
   PlatformPageHeader,
   SearchField,
   StatusFilter,
@@ -18,6 +16,7 @@ import {
   UnavailableState,
 } from '@/components/platform'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { fromCents, outstandingCents } from '@/features/billing/amounts'
 import { isSyntheticProvider } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
 
@@ -47,12 +46,23 @@ export function BillingPage() {
   const [search, setSearch] = useState('')
   const [invoiceStatus, setInvoiceStatus] = useState('all')
   const [paymentStatus, setPaymentStatus] = useState('all')
+  const [issuedFrom, setIssuedFrom] = useState('')
+  const [issuedTo, setIssuedTo] = useState('')
   const invoices = useMemo(() => billing.data?.data.invoices ?? [], [billing.data])
   const payments = useMemo(() => billing.data?.data.payments ?? [], [billing.data])
   const needle = search.trim().toLowerCase()
-  const shownInvoices = invoices.filter((invoice) => (invoiceStatus === 'all' || invoice.status === invoiceStatus)
-    && (needle === '' || invoice.invoice_number.toLowerCase().includes(needle)))
-  const shownPayments = payments.filter((payment) => paymentStatus === 'all' || payment.status === paymentStatus)
+  const shownInvoices = invoices.filter((invoice) => {
+    const issued = invoice.issued_at?.slice(0, 10) ?? ''
+    return (invoiceStatus === 'all' || invoice.status === invoiceStatus)
+      && (needle === '' || invoice.invoice_number.toLowerCase().includes(needle))
+      && (issuedFrom === '' || issued >= issuedFrom)
+      && (issuedTo === '' || (issued !== '' && issued <= issuedTo))
+  })
+  const shownPayments = payments.filter((payment) => {
+    const invoice = invoices.find((row) => row.id === payment.saas_invoice_id)
+    const reference = `${payment.provider_reference ?? ''} ${invoice?.invoice_number ?? ''}`.toLowerCase()
+    return (paymentStatus === 'all' || payment.status === paymentStatus) && (needle === '' || reference.includes(needle))
+  })
   // Known invoice and payment statuses are translated. An unrecognised code is shown as the server sent it.
   const statusLabel = (status: string) => t(`saas.billingStatus.${status}`, { defaultValue: status })
   const statusOptions = (values: string[]) => [
@@ -74,12 +84,7 @@ export function BillingPage() {
         title={t('saas.billingTitle')}
         designGu={t('saas.billingGu')}
         description={t('saas.billingHelp')}
-        actions={(
-          <>
-            <Button type="button" disabled title={t('saas.recordOff')}>{t('saas.recordPayment')}</Button>
-            <Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>
-          </>
-        )}
+        actions={<Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>}
       />
       <p className="text-sm text-[var(--muted)]">{t('saas.gatewayOff')}</p>
       {billing.isLoading ? <Skeleton className="h-40" /> : null}
@@ -99,8 +104,8 @@ export function BillingPage() {
               <TableToolbar>
                 <SearchField label={t('saas.searchInvoices')} value={search} onChange={(event) => setSearch(event.target.value)} />
                 <StatusFilter label={t('saas.invoiceStatusFilter')} value={invoiceStatus} onChange={setInvoiceStatus} options={statusOptions(invoices.map((invoice) => invoice.status))} />
-                <DateRangeFilter label={t('common.dateRange')} reason={t('saas.dateOff')} />
-                <FilterButton label={t('common.filters')} reason={t('saas.filtersOff')} />
+                <input className="h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[13px]" type="date" aria-label={t('saas.issuedFrom')} value={issuedFrom} onChange={(event) => setIssuedFrom(event.target.value)} />
+                <input className="h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[13px]" type="date" aria-label={t('saas.issuedTo')} value={issuedTo} onChange={(event) => setIssuedTo(event.target.value)} />
               </TableToolbar>
             )}
           >
@@ -110,6 +115,7 @@ export function BillingPage() {
                   <th>{t('saas.invoice')}</th>
                   <th>{t('saas.columnIssued')}</th>
                   <th>{t('saas.amount')}</th>
+                  <th>{t('saas.balance')}</th>
                   <th>{t('saas.columnDue')}</th>
                   <th>{t('saas.status')}</th>
                   <th><span className="sr-only">{t('saas.open')}</span></th>
@@ -121,6 +127,7 @@ export function BillingPage() {
                     <td><Link className="font-semibold" to={`/subscriptions/${companyId}/invoices/${invoice.id}`}>{invoice.invoice_number}</Link></td>
                     <td>{when(invoice.issued_at)}</td>
                     <td data-testid={`invoice-total-${invoice.id}`}><DecimalValue value={invoice.total} currency={invoice.currency} /></td>
+                    <td><DecimalValue value={fromCents(outstandingCents(invoice, payments))} currency={invoice.currency} /></td>
                     <td>{when(invoice.due_at)}</td>
                     <td><StatusPill tone={paymentTone(invoice.status)}>{statusLabel(invoice.status)}</StatusPill></td>
                     <td><TableRowActions label={t('saas.open')} to={`/subscriptions/${companyId}/invoices/${invoice.id}`} /></td>

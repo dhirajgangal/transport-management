@@ -5,7 +5,7 @@ import {
   Clock3,
   PauseCircle,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -17,8 +17,6 @@ import type { Company } from '@/api/types'
 import {
   CompactKpiCard,
   DataTableCard,
-  DateRangeFilter,
-  FilterButton,
   KpiGrid,
   PlatformPageHeader,
   SearchField,
@@ -44,8 +42,8 @@ export function CompanyListPage() {
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('all')
   const query = useQuery({
-    queryKey: ['companies', page, 20],
-    queryFn: ({ signal }) => listCompanies(page, 20, signal),
+    queryKey: ['companies', page, filter, status],
+    queryFn: ({ signal }) => listCompanies({ page, perPage: 20, search: filter, status }, signal),
   })
   const loadedIds = (query.data?.data.companies ?? []).map((company) => company.id)
   const summaries = useQuery({
@@ -58,15 +56,7 @@ export function CompanyListPage() {
     queryFn: async ({ signal }) => (await companyStatusCounts(signal)) ?? null,
   })
   const summaryById = new Map((summaries.data?.data.summaries ?? []).map((row) => [row.company_id, row]))
-  const rows = useMemo(() => {
-    const companies = query.data?.data.companies ?? []
-    const needle = filter.trim().toLowerCase()
-    return companies.filter((company) => {
-      const matchesText = needle === '' || [company.name, company.code, company.city ?? ''].some((value) => value.toLowerCase().includes(needle))
-      const matchesStatus = status === 'all' || company.status === status
-      return matchesText && matchesStatus
-    })
-  }, [filter, query.data, status])
+  const rows = query.data?.data.companies ?? []
   const total = query.isSuccess ? query.data.meta.total : undefined
   const perPage = query.data?.meta.per_page ?? 20
   const pages = Math.max(1, Math.ceil((total ?? 0) / perPage))
@@ -90,7 +80,7 @@ export function CompanyListPage() {
         )}
       />
       <KpiGrid>
-        <CompactKpiCard label={t('companies.kpiTotal')} value={query.isLoading ? <Skeleton className="h-7 w-12" /> : total ?? <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiTotalHint')} icon={<Building2 size={16} />} />
+        <CompactKpiCard label={t('companies.kpiTotal')} value={typeof counts.data?.data.companies.total === 'number' ? counts.data.data.companies.total : query.isLoading ? <Skeleton className="h-7 w-12" /> : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiTotalHint')} icon={<Building2 size={16} />} />
         <CompactKpiCard label={t('companies.kpiActive')} value={typeof counts.data?.data.companies.active === 'number' ? counts.data.data.companies.active : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<CheckCircle2 size={16} />} />
         <CompactKpiCard label={t('companies.kpiTrial')} value={typeof counts.data?.data.companies.trial === 'number' ? counts.data.data.companies.trial : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<Clock3 size={16} />} />
         <CompactKpiCard label={t('companies.kpiSuspended')} value={typeof counts.data?.data.companies.suspended === 'number' ? counts.data.data.companies.suspended : <UnavailableState label={t('common.unavailable')} />} hint={t('companies.kpiMissing')} icon={<PauseCircle size={16} />} />
@@ -100,11 +90,11 @@ export function CompanyListPage() {
         note={t('companies.recordsNote')}
         toolbar={(
           <TableToolbar>
-            <SearchField label={t('common.search')} value={filter} onChange={(event) => setFilter(event.target.value)} />
+            <SearchField label={t('companies.searchPlaceholder')} placeholder={t('companies.searchPlaceholder')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} />
             <StatusFilter
               label={t('companies.status')}
               value={status}
-              onChange={setStatus}
+              onChange={(value) => { setStatus(value); setPage(1) }}
               options={[
                 { value: 'all', label: t('plans.allStatuses') },
                 { value: 'trial', label: t('status.trial') },
@@ -113,8 +103,6 @@ export function CompanyListPage() {
                 { value: 'expired', label: t('status.expired') },
               ]}
             />
-            <DateRangeFilter label={t('common.dateRange')} reason={t('companies.dateOff')} />
-            <FilterButton label={t('common.filters')} reason={t('companies.filtersOff')} />
           </TableToolbar>
         )}
         footer={typeof total === 'number' && (
@@ -129,7 +117,7 @@ export function CompanyListPage() {
           />
         )}
       >
-        <p className="px-5 pb-2 text-xs text-[var(--muted)]">{t('companies.loadedNote')}</p>
+        <p className="px-5 pb-2 text-xs text-[var(--muted)]">{t('companies.searchHint')}</p>
         {query.isLoading ? <Skeleton className="m-5 h-40" /> : null}
         {query.isError ? (
           <div className="p-5">
@@ -154,6 +142,7 @@ export function CompanyListPage() {
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 ? <tr><td colSpan={7} className="px-5 py-6 text-sm text-[var(--muted)]">{t('companies.empty')}</td></tr> : null}
               {rows.map((company) => {
                 const summary = summaries.data ? summaryById.get(company.id) : undefined
                 return (
@@ -163,7 +152,7 @@ export function CompanyListPage() {
                   <td>{summary ? (summary.plan_name ?? t('saas.noSubscription')) : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td>{summary ? summary.member_count : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td><StatusPill tone={toneFor(company.status)}>{t(`status.${company.status}`)}</StatusPill></td>
-                  <td>{summary ? (formatKolkata(summary.period_end ?? summary.trial_ends_at, i18n.language) ?? t('saas.noSubscription')) : <UnavailableState label={t('common.unavailable')} />}</td>
+                  <td>{summary ? (formatKolkata(summary.period_end ?? summary.trial_ends_at, i18n.language) ?? (summary.subscription_status ? t(`saas.subStatus.${summary.subscription_status}`, { defaultValue: summary.subscription_status }) : t('saas.noSubscription'))) : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td><TableRowActions label={t('companies.open')} to={`/companies/${company.id}`} /></td>
                 </tr>
                 )

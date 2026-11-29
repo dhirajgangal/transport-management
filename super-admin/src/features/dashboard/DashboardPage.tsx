@@ -84,7 +84,7 @@ export function DashboardPage() {
   const [to, setTo] = useState('')
   const companies = useQuery({
     queryKey: ['companies', 1, 1],
-    queryFn: ({ signal }) => listCompanies(1, 1, signal),
+    queryFn: ({ signal }) => listCompanies({ page: 1, perPage: 1 }, signal),
   })
   const health = useQuery({
     queryKey: ['health'],

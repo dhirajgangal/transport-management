@@ -65,7 +65,14 @@ class SuperAdminPlanContractTest extends TestCase
             'feature_codes' => ['vehicles.manage', 'drivers.manage'],
         ])->assertCreated()
             ->assertJsonPath('data.plan_version.version_number', 2)
-            ->assertJsonPath('data.plan_version.is_current', true);
+            ->assertJsonPath('data.plan_version.is_current', true)
+            ->assertJsonPath('data.plan_version.trial_enabled', true)
+            ->assertJsonPath('data.plan_version.trial_days', 10)
+            ->assertJsonPath('data.plan_version.limit_vehicles', 3);
+
+        $this->postJson('/api/v1/platform/saas/plans/'.$planId.'/versions', [
+            'price_monthly' => '12.999',
+        ])->assertStatus(422);
 
         $listed = $this->getJson('/api/v1/platform/saas/plans')->assertOk();
         $plan = collect($listed->json('data.plans'))->firstWhere('id', $planId);

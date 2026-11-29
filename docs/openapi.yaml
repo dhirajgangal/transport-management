@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.22.0
+  version: 0.23.6
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -633,6 +633,15 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: search
+          in: query
+          required: false
+          description: Matches company name, code, legal name, contact email, or contact mobile.
+          schema: { type: string, maxLength: 160 }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [trial, active, suspended, expired] }
       responses:
         '200':
           description: Paginated companies
@@ -686,6 +695,37 @@ paths:
       responses:
         '200':
           description: Company detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyEnvelope'
+    patch:
+      tags: [Platform]
+      operationId: platformUpdateCompany
+      summary: Update company contact and profile
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                legal_name: { type: string, nullable: true, maxLength: 160 }
+                locale: { type: string, enum: [en, hi, gu] }
+                timezone: { type: string }
+                city: { type: string, nullable: true }
+                address: { type: string, nullable: true }
+                contact_name: { type: string, nullable: true }
+                contact_email: { type: string, nullable: true }
+                contact_mobile: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Company updated
           content:
             application/json:
               schema:
@@ -6230,12 +6270,69 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/invoices:
+    get:
+      tags: [PlatformSaaS]
+      operationId: getPlatformSaasInvoices
+      summary: Platform invoice directory
+      description: "Platform session. Paginated invoices across companies. Summary totals ignore the page and the search. There is no live payment gateway."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: status, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Invoice page and paid, pending, and outstanding totals by currency.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformInvoiceDirectoryResponse' }
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/invoices/{invoice}/pdf:
+    get:
+      tags: [PlatformSaaS]
+      operationId: getPlatformSaasInvoicesByInvoicePdf
+      summary: Download invoice PDF
+      description: "Platform session. PDF of one SaaS invoice, its company, and its subscription. No tenant journal is posted."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Invoice PDF.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/payments:
+    get:
+      tags: [PlatformSaaS]
+      operationId: getPlatformSaasPayments
+      summary: Platform payment directory
+      description: "Platform session. Paginated payment attempts across companies. Provider payloads are not returned."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: status, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: Payment page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformPaymentDirectoryResponse' }
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /platform/saas/companies/{company}/billing:
     get:
       tags: [PlatformSaaS]
       operationId: getPlatformSaasCompaniesByCompanyBilling
       summary: "Billing history"
-      description: "Platform session (cookie + CSRF) and platform middleware. Billing history for one company. There is no platform invoice index and no download route."
+      description: "Platform session (cookie + CSRF) and platform middleware. Billing history for one company, capped at 100 invoices and 100 payments. The platform directory is GET /platform/saas/invoices and GET /platform/saas/payments. PDF download is GET /platform/saas/invoices/{invoice}/pdf."
       security: [{ sanctumCookie: [] }]
       parameters:
         - { name: company, in: path, required: true, schema: { type: integer } }
@@ -6488,7 +6585,7 @@ paths:
       tags: [PlatformSaaS]
       operationId: postPlatformSaasPlansByPlanVersions
       summary: "Store plan version"
-      description: "Platform session (cookie + CSRF) and platform middleware. Store plan version."
+      description: "Platform session and MFA. Stores a new current version. Omitted settings are copied from the current version. Existing subscriptions keep the version they already reference. An invalid price is a validation error."
       security: [{ sanctumCookie: [] }]
       parameters:
         - { name: plan, in: path, required: true, schema: { type: integer } }
@@ -6605,6 +6702,83 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/companies/{company}/trial:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompaniesByCompanyTrial
+      summary: Start a trial
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Trial started }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/companies/{company}/assign:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompaniesByCompanyAssign
+      summary: Assign a priced plan and open checkout
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Subscription pending payment }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/companies/{company}/plan-change-requests:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompaniesByCompanyPlanChangeRequests
+      summary: Request an upgrade or downgrade
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Plan change requested }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/subscriptions/{subscription}/cancel:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasSubscriptionsBySubscriptionCancel
+      summary: Cancel a subscription
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: subscription, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Subscription cancelled }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/subscriptions/{subscription}/renew:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasSubscriptionsBySubscriptionRenew
+      summary: Renew a subscription
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: subscription, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Subscription renewed }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/subscriptions/{subscription}/invoices:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasSubscriptionsBySubscriptionInvoices
+      summary: Issue an invoice
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: subscription, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: Invoice issued }
+        '422': { description: Validation or blocked business rule }
+  /platform/saas/invoices/{invoice}/manual-payment:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasInvoicesByInvoiceManualPayment
+      summary: Record a manual payment
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: invoice, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Manual payment recorded }
+        '422': { description: Validation or blocked business rule }
   /platform/saas/subscriptions/{subscription}/suspend:
     post:
       tags: [PlatformSaaS]
@@ -8365,9 +8539,11 @@ components:
         id: { type: integer }
         uuid: { type: string, format: uuid }
         name: { type: string }
+        legal_name: { type: [string, "null"] }
         code: { type: string }
         status: { type: string, enum: [trial, active, suspended, expired] }
         timezone: { type: string }
+        locale: { type: string, enum: [en, hi, gu] }
         currency: { type: string, example: INR }
         contact_name: { type: [string, "null"] }
         contact_mobile: { type: [string, "null"] }
@@ -8641,7 +8817,7 @@ components:
           type: object
           required: [mfa_required, mfa_setup_required, user]
           properties:
-            mfa_required: { type: boolean, description: "Always true: every platform sign-in needs verification or setup." }
+            mfa_required: { type: boolean, description: "False only when APP_ENV=local and PLATFORM_MFA_REQUIRED=false. Every other environment requires verification or setup." }
             mfa_setup_required: { type: boolean }
             user: { $ref: '#/components/schemas/User' }
     PlatformLogoutResponse:
@@ -8745,10 +8921,18 @@ components:
         company_code: { type: string, maxLength: 64 }
         status: { type: string, enum: [trial, active, suspended, expired] }
         timezone: { type: string }
+        legal_name: { type: string, maxLength: 160, nullable: true }
+        locale: { type: string, enum: [en, hi, gu] }
+        plan_id: { type: integer, nullable: true }
+        billing_interval: { type: string, enum: [monthly, yearly] }
+        start_mode: { type: string, enum: [trial, paid] }
         owner_name: { type: string, maxLength: 120 }
         owner_email: { type: string, format: email }
         owner_mobile: { type: string, maxLength: 20 }
         password: { type: string }
+        contact_name: { type: string, maxLength: 120, nullable: true }
+        contact_email: { type: string, format: email, nullable: true }
+        contact_mobile: { type: string, maxLength: 20, nullable: true }
     LaravelValidationError:
       type: object
       required: [message, errors]
@@ -8921,7 +9105,7 @@ components:
             plan_version: { $ref: '#/components/schemas/SaasPlanVersion' }
     SaasPlanVersionInput:
       type: object
-      description: "Omitted prices stay null. Omitted limits stay null, which means unlimited. Currency falls back to saas.default_currency. Trial defaults to disabled. There is no fourteen-day default."
+      description: "On a later version, omitted price, limit, trial, currency, and feature fields keep the current version. Send null to clear a price or limit. A blank first version stays unlimited. Currency falls back to saas.default_currency. Trial days are required when trial is enabled. Prices are decimal strings with at most two places."
       properties:
         currency: { type: [string, "null"], minLength: 3, maxLength: 3 }
         price_monthly: { $ref: '#/components/schemas/NullableDecimalString' }
@@ -9090,6 +9274,15 @@ components:
         due_at: { type: [string, "null"], format: date-time }
         paid_at: { type: [string, "null"], format: date-time }
         price_snapshot: { type: [object, array, "null"] }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description: { type: [string, "null"] }
+              quantity: { $ref: '#/components/schemas/DecimalString' }
+              unit_amount: { $ref: '#/components/schemas/DecimalString' }
+              line_total: { $ref: '#/components/schemas/DecimalString' }
     PlatformPaymentAttempt:
       type: object
       description: Provider payloads may be present on the wire. Clients must not render request_payload or verified_payload.
@@ -9104,6 +9297,80 @@ components:
         status: { type: string }
         failure_code: { type: [string, "null"] }
         verified_at: { type: [string, "null"], format: date-time }
+    PlatformInvoiceDirectoryRow:
+      type: object
+      properties:
+        id: { type: integer }
+        company_id: { type: integer }
+        company_name: { type: [string, "null"] }
+        company_code: { type: [string, "null"] }
+        saas_subscription_id: { type: [integer, "null"] }
+        invoice_number: { type: string }
+        currency: { type: string }
+        total: { $ref: '#/components/schemas/DecimalString' }
+        status: { type: string }
+        issued_at: { type: [string, "null"], format: date-time }
+        due_at: { type: [string, "null"], format: date-time }
+        paid_at: { type: [string, "null"], format: date-time }
+        outstanding: { $ref: '#/components/schemas/DecimalString' }
+    PlatformInvoiceDirectoryResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [invoices, summary]
+          properties:
+            invoices:
+              type: array
+              items: { $ref: '#/components/schemas/PlatformInvoiceDirectoryRow' }
+            summary:
+              type: object
+              required: [paid, pending, outstanding]
+              properties:
+                paid: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
+                pending: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
+                outstanding: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
+        meta:
+          type: object
+          required: [page, per_page, total]
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+    PlatformPaymentDirectoryResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [payments]
+          properties:
+            payments:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  company_id: { type: integer }
+                  company_name: { type: [string, "null"] }
+                  saas_invoice_id: { type: [integer, "null"] }
+                  invoice_number: { type: [string, "null"] }
+                  provider: { type: string }
+                  provider_reference: { type: [string, "null"] }
+                  currency: { type: string }
+                  amount: { $ref: '#/components/schemas/DecimalString' }
+                  status: { type: string }
+                  verified_at: { type: [string, "null"], format: date-time }
+        meta:
+          type: object
+          required: [page, per_page, total]
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
     PlatformBillingResponse:
       type: object
       required: [success, data]

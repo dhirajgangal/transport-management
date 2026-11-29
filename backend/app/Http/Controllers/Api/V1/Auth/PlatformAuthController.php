@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Platform\Services\PlatformMfaRequirement;
 use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
@@ -22,6 +23,7 @@ class PlatformAuthController extends Controller
     public function __construct(
         private readonly AuditLogger $auditLogger,
         private readonly PlatformMfaSession $mfa,
+        private readonly PlatformMfaRequirement $mfaRequirement,
     ) {}
 
     public function login(LoginRequest $request): JsonResponse
@@ -56,10 +58,11 @@ class PlatformAuthController extends Controller
             $user->forceFill(['mfa_passed_at' => null])->save();
         }
 
-        // Every platform sign-in needs a second step: verification, or first-time setup.
+        $mfaRequired = $this->mfaRequirement->enforced();
+
         return ApiResponse::success([
-            'mfa_required' => true,
-            'mfa_setup_required' => ! $user->hasMfaEnabled(),
+            'mfa_required' => $mfaRequired,
+            'mfa_setup_required' => $mfaRequired && ! $user->hasMfaEnabled(),
             'user' => (new UserResource($user))->resolve(),
         ]);
     }
@@ -82,10 +85,12 @@ class PlatformAuthController extends Controller
 
     public function session(Request $request): JsonResponse
     {
+        $mfaRequired = $this->mfaRequirement->enforced();
+
         return ApiResponse::success([
             'user' => (new UserResource($request->user()))->resolve(),
-            'mfa_satisfied' => $this->mfa->satisfied($request, $request->user()),
-            'mfa_setup_required' => ! $request->user()->hasMfaEnabled(),
+            'mfa_satisfied' => ! $mfaRequired || $this->mfa->satisfied($request, $request->user()),
+            'mfa_setup_required' => $mfaRequired && ! $request->user()->hasMfaEnabled(),
         ]);
     }
 

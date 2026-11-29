@@ -6,7 +6,7 @@ import { Badge, Button, TextField } from '@/components/ui'
 import { cn } from '@/lib/cn'
 
 export function SectionEyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[11px] font-semibold tracking-[0.14em] text-primary uppercase">{children}</p>
+  return <p className="text-[10px] font-extrabold tracking-[0.16em] text-primary uppercase">{children}</p>
 }
 
 export function PlatformPageHeader({
@@ -31,7 +31,7 @@ export function PlatformPageHeader({
       <div className="min-w-0">
         <SectionEyebrow>{eyebrow}</SectionEyebrow>
         <h1 className="page-title mt-1">{title}</h1>
-        {gujaratiLine ? <p lang="gu" className="mt-1 text-sm text-[var(--muted)]">{gujaratiLine}</p> : null}
+        {gujaratiLine ? <p lang="gu" className="mt-1 text-[13px] text-[var(--muted)]">{gujaratiLine}</p> : null}
         {subtitle ? <p className="mt-1 text-sm text-[var(--muted)]">{subtitle}</p> : null}
         {description ? <p className="mt-1 max-w-3xl text-sm text-[var(--muted)]">{description}</p> : null}
       </div>
@@ -60,9 +60,9 @@ export function CompactKpiCard({
   return (
     <article className="flex min-h-[108px] items-start justify-between gap-3 rounded-[15px] border border-[var(--line)] bg-[var(--surface)] px-[18px] py-4 shadow-[0_3px_12px_#142c4a08]">
       <div className="min-w-0">
-        <p className="text-sm text-[var(--muted)]">{label}</p>
-        <div className="mt-2 text-[28px] leading-none font-semibold tracking-tight" data-testid={testId}>{value}</div>
-        <p className="mt-2 text-xs text-[var(--muted)]">{hint}</p>
+        <p className="text-[12px] font-semibold text-[var(--muted)]">{label}</p>
+        <div className="mt-2 text-[26px] leading-[1.1] font-bold tracking-[-0.9px]" data-testid={testId}>{value}</div>
+        <p className="mt-2 text-[11px] text-[var(--muted)]">{hint}</p>
       </div>
       {icon ? <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#e8f1fc] text-primary dark:bg-[#23405f]">{icon}</span> : null}
     </article>
@@ -77,7 +77,7 @@ export function DashboardChartCard({ title, aside, children }: { title: string; 
   return (
     <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_3px_12px_#142c4a08]">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4 pb-2">
-        <h2 className="min-w-0 text-base font-semibold text-balance">{title}</h2>
+        <h2 className="min-w-0 text-[16px] font-bold tracking-[-0.25px] text-balance">{title}</h2>
         {aside ? <p className="max-w-full text-xs text-[var(--muted)]">{aside}</p> : null}
       </header>
       <div className="px-5 pb-4">{children}</div>
@@ -101,7 +101,7 @@ export function DataTableCard({
   return (
     <section className="min-w-0 max-w-full rounded-[15px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_3px_12px_#142c4a08]">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4">
-        <h2 className="min-w-0 text-base font-semibold">{title}</h2>
+        <h2 className="min-w-0 text-[16px] font-bold tracking-[-0.25px]">{title}</h2>
         {note ? <p className="max-w-full text-xs text-[var(--muted)]">{note}</p> : null}
       </header>
       {toolbar ? <div className="px-5 py-3">{toolbar}</div> : null}

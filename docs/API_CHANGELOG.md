@@ -1,5 +1,45 @@
 # API Changelog
 
+## 0.23.6 — 2026-11-29 (platform invoice directory and PDF)
+
+`GET /platform/saas/invoices` and `GET /platform/saas/payments` page across companies. Search matches the invoice number, payment reference, company name, or company code. Status filters the page. Paid, pending, and outstanding totals are grouped by currency and ignore the current page. `GET /platform/saas/invoices/{invoice}/pdf` downloads that invoice. A manual payment still uses the invoice total, and a pending attempt blocks another payment.
+
+## 0.23.5 — 2026-11-29 (invoice lines and plan-change price direction)
+
+`GET /platform/saas/companies/{company}/billing` includes each invoice's lines. There is still no invoice download route.
+
+A plan-change request compares the target price with the subscription price for the same billing cycle and currency. A higher price is an upgrade and a lower price is a downgrade. A mismatched label, a missing price, a different currency, or an equal price is rejected. Proration stays blocked.
+
+A manual payment is rejected when the invoice already has a succeeded, verified, paid, or pending attempt.
+
+## 0.23.4 — 2026-11-29 (local platform MFA opt-out)
+
+`PLATFORM_MFA_REQUIRED=false` skips the platform MFA gate only when `APP_ENV=local`. Production and tests still require setup and verification. MFA secrets, recovery codes, and the setup and verify routes are unchanged.
+
+## 0.23.3 — 2026-11-29 (company search and contact)
+
+`GET /platform/companies` accepts `search` and `status`. Search matches name, code, legal name, contact email, and contact mobile. `POST /platform/companies` accepts optional `contact_name`, `contact_email`, and `contact_mobile`. Omitted contact fields copy the owner.
+
+## 0.23.2 — 2026-11-29 (plan version keeps omitted settings)
+
+`POST /platform/saas/plans/{plan}/versions` copies an omitted price, limit, trial, currency, or feature list from the current version. Send null to clear a price or limit. Trial days are required when the trial is enabled. A price with more than two decimal places is a validation error. Existing subscriptions keep the version they already reference.
+
+## 0.23.1 — 2026-11-29 (company onboarding fields and manual payment lock)
+
+`POST /platform/companies` accepts optional `legal_name`, `locale` (`en`, `hi`, `gu`), `plan_id`, `start_mode` (`trial` or `paid`) and `billing_interval`. The owner is a tenant user with that language, and onboarding is marked complete. `PATCH` accepts `legal_name` and `locale`.
+
+A manual payment locks the invoice and succeeds only while it is `issued` and has no succeeded payment. A second payment returns `saas_invoice_already_paid`.
+
+## 0.23.0 — 2026-11-29 (platform company edit and subscription billing)
+
+Added, super admin only:
+
+- `PATCH /platform/companies/{company}` updates name, timezone, city, address and contact fields.
+- `POST /platform/saas/companies/{company}/trial` and `/assign`.
+- `POST /platform/saas/subscriptions/{subscription}/cancel`, `/renew` and `/invoices`.
+- `POST /platform/saas/companies/{company}/plan-change-requests` for upgrade or downgrade. Apply stays on the existing company-scoped route.
+- `POST /platform/saas/invoices/{invoice}/manual-payment` marks the invoice paid and activates a pending subscription. No tenant journal is posted.
+
 ## 0.22.0 — 2026-11-28 (Super Admin C3.3: roles, MFA recovery, platform passwords) · awaiting approval
 
 **Breaking:** `POST /auth/platform/mfa/setup` creates a pending secret; the current authenticator stays active until confirm. For an enrolled account it needs a verified session plus `password` and `code` (authenticator or recovery code). `confirm` returns ten `recovery_codes`, once.

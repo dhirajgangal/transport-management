@@ -1,5 +1,9 @@
 # API Progress Tracker
 
+## Platform billing directory · 29 November 2026
+
+`GET /platform/saas/invoices`, `GET /platform/saas/payments`, and `GET /platform/saas/invoices/{invoice}/pdf`. Contract 0.23.6. No migration. Testing database only: `test_platform_invoice_directory_blocks_overpayment_and_downloads_pdf` passed, 30 assertions; `OpenApiRouteCoverageTest` passed, 2 tests, 11 assertions. Super Admin `tsc --noEmit` passed. Live browser on the existing development invoices: paid INR 9499.00, pending 0.00, outstanding 0.00; search `SAAS-8` returned one invoice and one payment; status `issued` returned none; PDF download returned `application/pdf` and included Trial Carriers, `WF_TRIAL`, subscription 6, Demo Haulage plan, yearly, and INR 8500.00. No new development invoice or payment was created. The full suite was not run.
+
 ## Super Admin C3.3 · 28 November 2026 · Human review
 
 Platform role change, MFA recovery codes, step-up, MFA reset and a 12-character platform password minimum (ADR-061 to ADR-063); contract 0.22.0; one migration. Disposable MySQL 9.7.4 on port 33417: 14 backend test files, 79 tests, 898 assertions passed; PHPStan zero errors; Pint passed. Two-process checks, 40 pairs, passed. Client TypeScript and ESLint passed, 50 tests in 14 files; mobile TypeScript passed. Live browser checks 61 of 61. The full backend suite was not run. [Handoff](ADMIN_HANDOFF.md)

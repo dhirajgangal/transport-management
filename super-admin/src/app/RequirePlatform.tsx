@@ -18,7 +18,7 @@ function VerifiedPlatform() {
   }
   if (!session.data) return <Navigate to="/login" replace />
   if (!session.data.user.is_platform_admin) return <Navigate to="/access-denied" replace />
-  // MFA is mandatory: the server reports unsatisfied until it is set up and verified in this session.
+  // The API reports mfa_satisfied. Local development can waive it; every other environment cannot.
   if (!session.data.mfa_satisfied) return <Navigate to="/mfa" replace />
   return <Outlet />
 }

@@ -3,9 +3,9 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { activateCompany, reactivateCompany, showCompany, suspendCompany } from '@/api/companies'
-import { companySummaries } from '@/api/platform'
+import { companySummaries, showSubscription } from '@/api/platform'
 import { ApiRequestError } from '@/api/errors'
 import { CompactKpiCard, DetailSection, KpiGrid, PlatformPageHeader, UnavailableState } from '@/components/platform'
 import { Button, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
@@ -22,6 +22,7 @@ export function CompanyDetailPage() {
   const { t, i18n } = useTranslation()
   const params = useParams()
   const id = Number(params.companyId)
+  const saved = Boolean((useLocation().state as { saved?: boolean } | null)?.saved)
   const queryClient = useQueryClient()
   const [reason, setReason] = useState('')
   const [action, setAction] = useState<Lifecycle | null>(null)
@@ -38,6 +39,11 @@ export function CompanyDetailPage() {
     queryFn: async ({ signal }) => (await companySummaries([id], signal)) ?? null,
     enabled: Number.isInteger(id) && id > 0,
   })
+  const subscription = useQuery({
+    queryKey: ['company-subscription', id],
+    queryFn: ({ signal }) => showSubscription(id, signal),
+    enabled: Number.isInteger(id) && id > 0,
+  })
   const lifecycle = useMutation({
     mutationFn: async (next: Lifecycle) => {
       if (next === 'activate') await activateCompany(id)
@@ -52,6 +58,7 @@ export function CompanyDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['companies'] })
       await queryClient.invalidateQueries({ queryKey: ['company-summaries', id] })
       await queryClient.invalidateQueries({ queryKey: ['company-status-counts'] })
+      await queryClient.invalidateQueries({ queryKey: ['company-subscription', id] })
     },
     // The dialog stays open on failure so the operator can read the reason and retry or cancel.
     onError: (error) => setNotice(error instanceof ApiRequestError ? error.message : t('common.error')),
@@ -92,32 +99,50 @@ export function CompanyDetailPage() {
   }
 
   const text = (value: string | null | undefined) => value ?? null
+  const localeLabel = company.locale === 'hi' ? 'हिन्दी' : company.locale === 'gu' ? 'ગુજરાતી' : 'English'
   const fields: Array<[string, string | null]> = [
     [t('companies.code'), company.code],
+    [t('companies.legalName'), text(company.legal_name)],
+    [t('companies.locale'), localeLabel],
     [t('companies.status'), t(`status.${company.status}`)],
     [t('companies.currency'), company.currency],
     [t('companies.timezone'), company.timezone],
     [t('companies.city'), text(company.city)],
     [t('companies.address'), text(company.address)],
     [t('companies.contact'), text(company.contact_name)],
-    [t('companies.ownerEmail'), text(company.contact_email)],
-    [t('companies.ownerMobile'), text(company.contact_mobile)],
+    [t('companies.contactEmail'), text(company.contact_email)],
+    [t('companies.contactMobile'), text(company.contact_mobile)],
   ]
-  const subscriptionLabel = facts
-    ? facts.subscription_status === null
-      ? t('saas.noSubscription')
-      : [facts.plan_name, t(`saas.subStatus.${facts.subscription_status}`, { defaultValue: facts.subscription_status })].filter(Boolean).join(' · ')
-    : null
+  const sub = subscription.data?.data.subscription ?? null
+  const entitlements = subscription.data?.data.entitlements
+  const quota = (used: number, limit: number | null) => limit === null ? `${used} · ${t('companies.unlimited')}` : `${used} / ${limit}`
+  const storageLabel = (bytes: number) => {
+    const gb = bytes / 1073741824
+    return gb >= 0.1 ? `${Number(gb.toFixed(1))} GB` : `${bytes} B`
+  }
+  const storageQuota = (used: number, limit: number | null) => limit === null
+    ? `${storageLabel(used)} · ${t('companies.unlimited')}`
+    : `${storageLabel(used)} / ${storageLabel(limit)}`
+  const expiry = formatKolkata(sub?.current_period_end ?? sub?.trial_ends_at ?? facts?.period_end ?? facts?.trial_ends_at, i18n.language)
+  const expiryLabel = expiry ?? (sub ? t('companies.expiryPending') : t('saas.noSubscription'))
+  const subscriptionLabel = sub
+    ? [sub.plan?.name, t(`saas.subStatus.${sub.status}`, { defaultValue: sub.status })].filter(Boolean).join(' · ')
+    : facts
+      ? facts.subscription_status === null
+        ? t('saas.noSubscription')
+        : [facts.plan_name, t(`saas.subStatus.${facts.subscription_status}`, { defaultValue: facts.subscription_status })].filter(Boolean).join(' · ')
+      : null
 
   return (
     <div className="space-y-4">
       <PlatformPageHeader
         eyebrow={t('companies.eyebrow')}
         title={company.name}
-        description={t('companies.recordsNote')}
+        description={`${company.code} · ${t(`status.${company.status}`)}`}
         actions={(
           <>
             <Button tone="ghost" asChild><Link to="/companies">{t('common.back')}</Link></Button>
+            <Button asChild><Link to={`/companies/${company.id}/edit`}>{t('companies.editCompany')}</Link></Button>
             {company.status === 'trial' ? (
               <Button type="button" data-testid="company-activate" disabled={pending || !canManage} onClick={() => open('activate')}>{t('companies.activate')}</Button>
             ) : null}
@@ -131,11 +156,12 @@ export function CompanyDetailPage() {
         )}
       />
       <ReadOnlyNotice />
+      {saved ? <p role="status" className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm">{t('companies.saved')}</p> : null}
       <KpiGrid>
-        <CompactKpiCard label={t('companies.status')} hint={t('companies.recordsNote')} value={t(`status.${company.status}`)} />
-        <CompactKpiCard label={t('companies.members')} hint={t('companies.membersMissing')} value={facts ? facts.member_count : <UnavailableState label={t('common.unavailable')} />} />
-        <CompactKpiCard label={t('companies.vehicles')} hint={t('companies.planMissing')} value={facts ? facts.vehicle_count : <UnavailableState label={t('common.unavailable')} />} />
-        <CompactKpiCard label={t('companies.renewal')} hint={t('companies.renewalMissing')} value={facts ? (formatKolkata(facts.period_end ?? facts.trial_ends_at, i18n.language) ?? t('saas.noSubscription')) : <UnavailableState label={t('common.unavailable')} />} />
+        <CompactKpiCard label={t('companies.status')} hint={t('companies.lifecycle')} value={t(`status.${company.status}`)} />
+        <CompactKpiCard label={t('companies.members')} hint={t('companies.usageTitle')} value={entitlements ? quota(entitlements.usage.users, entitlements.limits.users) : <UnavailableState label={t('common.unavailable')} />} />
+        <CompactKpiCard label={t('companies.vehicles')} hint={t('companies.usageTitle')} value={entitlements ? quota(entitlements.usage.vehicles, entitlements.limits.vehicles) : <UnavailableState label={t('common.unavailable')} />} />
+        <CompactKpiCard label={t('companies.expiry')} hint={sub?.billing_interval ? t(`companies.${sub.billing_interval}`) : t('companies.renewal')} value={expiryLabel} />
       </KpiGrid>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <DetailSection title={t('companies.profileSection')}>
@@ -159,20 +185,32 @@ export function CompanyDetailPage() {
               </dd>
             </div>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
-              <dt className="text-sm text-[var(--muted)]">{t('nav.supportAccess')}</dt>
-              <dd><UnavailableState label={t('common.unavailable')} /></dd>
+              <dt className="text-sm text-[var(--muted)]">{t('companies.billing')}</dt>
+              <dd className="text-right font-medium">{sub?.billing_interval ? t(`companies.${sub.billing_interval}`) : sub ? t(`saas.subStatus.${sub.status}`, { defaultValue: sub.status }) : t('saas.noSubscription')}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
-              <dt className="text-sm text-[var(--muted)]">{t('companies.dataScopeLabel')}</dt>
-              <dd className="text-right font-medium">{t('companies.dataScope')}</dd>
+              <dt className="text-sm text-[var(--muted)]">{t('companies.price')}</dt>
+              <dd className="text-right font-medium">{sub?.price_snapshot ? `${sub.price_snapshot} ${sub.currency}` : sub ? t('companies.trialPrice') : t('saas.noSubscription')}</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
+              <dt className="text-sm text-[var(--muted)]">{t('companies.expiry')}</dt>
+              <dd className="text-right font-medium">{expiryLabel}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 py-2">
-              <dt className="text-sm text-[var(--muted)]">{t('profile.lastLogin')}</dt>
-              <dd><UnavailableState label={t('common.unavailable')} /></dd>
+              <dt className="text-sm text-[var(--muted)]">{t('companies.dataScopeLabel')}</dt>
+              <dd className="text-right font-medium">{t('companies.dataScope')}</dd>
             </div>
           </dl>
         </DetailSection>
       </div>
+      <DetailSection title={t('companies.usageTitle')}>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.members')}</dt><dd className="font-medium">{entitlements ? quota(entitlements.usage.users, entitlements.limits.users) : t('common.unavailable')}</dd></div>
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.vehicles')}</dt><dd className="font-medium">{entitlements ? quota(entitlements.usage.vehicles, entitlements.limits.vehicles) : t('common.unavailable')}</dd></div>
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.drivers')}</dt><dd className="font-medium">{entitlements ? quota(entitlements.usage.drivers, entitlements.limits.drivers) : t('common.unavailable')}</dd></div>
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.storage')}</dt><dd className="font-medium">{entitlements ? storageQuota(entitlements.usage.storage_bytes, entitlements.limits.storage_bytes) : t('common.unavailable')}</dd></div>
+        </dl>
+      </DetailSection>
       {/* One dialog for the three lifecycle actions. Only suspend accepts a reason; the other endpoints take none. */}
       <Dialog.Root open={action !== null} onOpenChange={(next) => { if (!next) close() }}>
         <Dialog.Portal>
@@ -198,7 +236,7 @@ export function CompanyDetailPage() {
                 type="button"
                 tone={action === 'suspend' ? 'danger' : undefined}
                 data-testid={action === 'suspend' ? 'confirm-suspend' : 'confirm-lifecycle'}
-                disabled={pending || (action === 'suspend' && reasonTooLong)}
+                disabled={pending || (action === 'suspend' && (reason.trim() === '' || reasonTooLong))}
                 onClick={() => { if (action) submit(action) }}
               >
                 {action ? t(`companies.${action}`) : null}

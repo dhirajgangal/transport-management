@@ -195,3 +195,7 @@ As of 28 November 2026. The live tracker is [`docs/API_PROGRESS.md`](docs/API_PR
 - Never commit `.env` files, secrets, or customer workbooks (`references/` is gitignored).
 
 Full agent and contributor rules: [`AGENTS.md`](AGENTS.md) and `.cursor/rules/`.
+
+Company Owner	demo.owner@transportpro.local	9000003101
+Office Staff	demo.staff@transportpro.local	9000003102
+Driver	demo.driver@transportpro.local	9000003103

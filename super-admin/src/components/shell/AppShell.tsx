@@ -157,7 +157,7 @@ function SidebarLink({
         onBlur={() => setTip(null)}
         className={({ isActive }) =>
           cn(
-            'flex items-center gap-3 rounded-[9px] px-3 py-1.5 text-sm text-[var(--sidebar-ink)]',
+            'flex items-center gap-3 rounded-[9px] px-3 py-[9px] text-[13px] font-medium text-[var(--sidebar-ink)]',
             isActive ? 'bg-primary text-white' : 'hover:bg-white/10',
           )
         }
@@ -222,7 +222,7 @@ export function AppShell() {
     <nav aria-label={t('common.menu')} className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
       {groups.map((group) => (
         <div key={group.label}>
-          <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.14em] text-[#7f9abb] uppercase">
+          <p className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] text-[#7f9abb] uppercase">
             {sidebarCollapsed ? <span className="sr-only">{t(group.label)}</span> : t(group.label)}
           </p>
           <div className="flex flex-col gap-0.5">
@@ -253,7 +253,7 @@ export function AppShell() {
       </span>
       {sidebarCollapsed ? null : (
         <div>
-          <div className="text-[22px] leading-none font-semibold text-white">
+          <div className="text-[23px] leading-none font-extrabold tracking-[-0.8px] text-white">
             Transport<span className="text-[#59b9ff]">Pro</span>
           </div>
           <div className="mt-1 text-[10px] tracking-[0.16em] text-[#9fb4d0] uppercase">{t('common.superAdmin')}</div>
@@ -301,13 +301,13 @@ export function AppShell() {
           <Button tone="ghost" type="button" className="hidden md:inline-flex" aria-label={t('common.menu')} onClick={toggleSidebar}>
             <Menu size={18} />
           </Button>
-          <p className="hidden min-w-0 truncate text-sm text-[var(--muted)] sm:block">
+          <p className="hidden min-w-0 truncate text-[12px] text-[var(--muted)] sm:block">
             {t('common.platform')}
             <span className="px-2">/</span>
             <strong className="font-semibold text-[var(--ink)]">{crumbKey ? t(crumbs[crumbKey]) : t('common.superAdmin')}</strong>
           </p>
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <span className="hidden h-9 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-sm text-[var(--muted)] lg:inline-flex">
+            <span className="hidden h-9 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-[12px] text-[var(--muted)] lg:inline-flex">
               <Search size={15} aria-hidden="true" />
               {t('common.find')}
             </span>
@@ -339,9 +339,9 @@ export function AppShell() {
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#dbeafe] text-xs font-semibold text-primary" aria-hidden="true">
               {initials(session.data?.user.name)}
             </span>
-            <span className="hidden text-sm leading-tight sm:block">
-              <span className="block font-semibold">{session.data?.user.name}</span>
-              <span className="block text-xs text-[var(--muted)]" data-testid="header-role">{session.data?.user.platform_role ? t(`roles.${session.data.user.platform_role}`) : t('common.unknown')}</span>
+            <span className="hidden text-[12px] leading-tight sm:block">
+              <span className="block font-bold">{session.data?.user.name}</span>
+              <span className="block text-[10px] text-[var(--muted)]" data-testid="header-role">{session.data?.user.platform_role ? t(`roles.${session.data.user.platform_role}`) : t('common.unknown')}</span>
             </span>
             <Button tone="ghost" type="button" className="text-[var(--ink)]" onClick={() => void endSession(logout)}>
               <LogOut size={16} />
@@ -349,7 +349,7 @@ export function AppShell() {
             </Button>
           </div>
         </header>
-        <main className="min-w-0 max-w-full overflow-x-auto px-4 py-5 md:px-8 md:py-6">
+        <main className="min-w-0 max-w-full overflow-x-auto px-4 py-5 md:px-[30px] md:py-5">
           {themeSave.isError && <ErrorState message={t('common.themeUnsaved')} retryLabel={t('common.retry')} onRetry={() => themeSave.mutate(themeSave.variables)} />}
           {localeSave.isError && <ErrorState message={t('common.localeUnsaved')} retryLabel={t('common.retry')} onRetry={() => localeSave.mutate(localeSave.variables)} />}
           <Outlet />

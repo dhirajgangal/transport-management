@@ -6,8 +6,6 @@ import { listSubscriptionDirectory, type SubscriptionDirectoryRow } from '@/api/
 import {
   CompactKpiCard,
   DataTableCard,
-  DateRangeFilter,
-  FilterButton,
   KpiGrid,
   PlatformPageHeader,
   SearchField,
@@ -79,7 +77,7 @@ export function SubscriptionListPage() {
         description={t('saas.listHelp')}
         actions={(
           <>
-            <Button type="button" disabled title={t('saas.createOff')}>{t('saas.create')}</Button>
+            <Button asChild><Link to="/subscriptions/new">{t('saas.create')}</Link></Button>
             <Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>
           </>
         )}
@@ -100,7 +98,7 @@ export function SubscriptionListPage() {
         note={t('saas.recordsNote')}
         toolbar={(
           <TableToolbar>
-            <SearchField label={t('common.search')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} />
+            <SearchField label={t('saas.searchRecords')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} />
             <StatusFilter
               label={t('saas.columnStatus')}
               value={status}
@@ -110,8 +108,6 @@ export function SubscriptionListPage() {
                 label: value === 'all' ? t('plans.allStatuses') : value === 'none' ? t('saas.noSubscription') : t(`saas.subStatus.${value}`),
               }))}
             />
-            <DateRangeFilter label={t('common.dateRange')} reason={t('saas.dateOff')} />
-            <FilterButton label={t('common.filters')} reason={t('saas.filtersOff')} />
           </TableToolbar>
         )}
         footer={(

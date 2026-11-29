@@ -20,7 +20,7 @@ describe('plan entitlements', () => {
     expect(canGrantOnPlan(feature('vehicles.manage', 'available'))).toBe(true)
   })
 
-  it('sends prices as decimal strings and omits blank limits', () => {
+  it('sends prices as decimal strings and clears blank limits', () => {
     const draft: VersionDraft = {
       currency: 'inr',
       price_monthly: '499.50',
@@ -31,13 +31,14 @@ describe('plan entitlements', () => {
       limit_drivers: '',
       limit_users: '',
       limit_storage_bytes: '0',
+      storage_unit: 'gb',
       feature_codes: ['vehicles.manage'],
     }
     const payload = versionPayload(draft)
     expect(payload.price_monthly).toBe('499.50')
-    expect(payload.price_yearly).toBeUndefined()
+    expect(payload.price_yearly).toBeNull()
     expect(payload.currency).toBe('INR')
-    expect(payload.limit_drivers).toBeUndefined()
+    expect(payload.limit_drivers).toBeNull()
     expect(payload.limit_storage_bytes).toBe(0)
     expect(typeof payload.price_monthly).toBe('string')
   })

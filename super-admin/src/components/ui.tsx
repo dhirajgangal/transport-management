@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
 const buttonStyles = cva(
-  'inline-flex items-center justify-center gap-2 rounded-[9px] px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 rounded-[9px] px-4 py-2 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       tone: {
@@ -32,7 +32,7 @@ export function TextField({ className, ...props }: InputHTMLAttributes<HTMLInput
   return (
     <input
       className={cn(
-        'w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-60',
+        'w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px] text-[var(--ink)] placeholder:text-[var(--muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ export function Card({ title, children, action }: { title?: string; children: Re
     <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_3px_12px_#142c4a08]">
       {title ? (
         <header className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-[16px] font-bold tracking-[-0.25px]">{title}</h2>
           {action}
         </header>
       ) : null}
@@ -104,7 +104,7 @@ export function ConfirmDialog({
           if (event.key === 'Escape') onClose()
         }}
       >
-        <h2 id="confirm-title" className="text-lg font-semibold">{title}</h2>
+        <h2 id="confirm-title" className="text-[22px] font-semibold tracking-[-0.5px]">{title}</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">{body}</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" tone="ghost" onClick={onClose} disabled={pending}>{cancelLabel}</Button>

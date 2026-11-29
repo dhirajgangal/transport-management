@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Platform\Services\PlatformMfaRequirement;
 use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Platform\Services\PlatformSessionDirectory;
 use App\Domain\Shared\Support\ApiResponse;
@@ -26,6 +27,7 @@ class MeController extends Controller
         private readonly MembershipSelector $membershipSelector,
         private readonly AuditLogger $auditLogger,
         private readonly PlatformMfaSession $platformMfa,
+        private readonly PlatformMfaRequirement $mfaRequirement,
         private readonly PlatformSessionDirectory $platformSessions,
     ) {}
 
@@ -66,7 +68,7 @@ class MeController extends Controller
         $user = $request->user();
 
         // A platform password is only changed from a session that passed MFA.
-        if ($user->isPlatformAdmin() && ! $this->platformMfa->satisfied($request, $user)) {
+        if ($user->isPlatformAdmin() && $this->mfaRequirement->enforced() && ! $this->platformMfa->satisfied($request, $user)) {
             return ApiResponse::error('mfa_required', 'Multi-factor authentication verification is required.', 403);
         }
 

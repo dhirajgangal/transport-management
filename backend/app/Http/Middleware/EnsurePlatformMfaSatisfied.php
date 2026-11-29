@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Platform\Services\PlatformMfaRequirement;
 use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Shared\Support\ApiResponse;
 use Closure;
@@ -14,10 +15,17 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsurePlatformMfaSatisfied
 {
-    public function __construct(private readonly PlatformMfaSession $mfa) {}
+    public function __construct(
+        private readonly PlatformMfaSession $mfa,
+        private readonly PlatformMfaRequirement $requirement,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
+        if (! $this->requirement->enforced()) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if ($user === null) {
