@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasPaymentAttempt;
-use App\Domain\SaaS\Models\SaasSubscription;
+use App\Domain\SaaS\Models\SaasPlanVersion;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Models\Company;
@@ -95,8 +95,7 @@ class PlatformBillingController extends Controller
     {
         $row = SaasInvoice::query()->withoutGlobalScope('company')->with('lines')->whereKey($invoice)->firstOrFail();
         $company = Company::query()->find($row->company_id);
-        $subscription = SaasSubscription::query()->withoutGlobalScope('company')->with('plan')->find($row->saas_subscription_id);
-        $html = $this->html($row, $company, $subscription);
+        $html = $this->html($row, $company);
         $pdf = $this->pdfDocument($html);
 
         return response($pdf, 200, [
@@ -156,20 +155,27 @@ class PlatformBillingController extends Controller
             ])->all();
     }
 
-    private function html(SaasInvoice $invoice, ?Company $company, ?SaasSubscription $subscription): string
+    private function html(SaasInvoice $invoice, ?Company $company): string
     {
         $line = fn (?string $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $rows = '';
         foreach ($invoice->lines as $item) {
             $rows .= '<tr><td>'.$line($item->description).'</td><td>'.$line((string) $item->quantity).'</td><td>'.$line((string) $item->unit_amount).'</td><td>'.$line((string) $item->line_total).'</td></tr>';
         }
-        $interval = $subscription?->billing_interval?->value;
+        $snapshot = is_array($invoice->price_snapshot) ? $invoice->price_snapshot : [];
+        $version = isset($snapshot['plan_version_id'])
+            ? SaasPlanVersion::query()->with('plan:id,name')->find($snapshot['plan_version_id'])
+            : null;
+        $plan = $version?->plan?->name;
+        if ($version !== null) {
+            $plan .= ' v'.$version->version_number;
+        }
 
         return '<h1>TransportPro invoice</h1>'
             .'<p>'.$line($company?->name).' · '.$line($company?->code).'</p>'
             .'<p>'.$line($company?->legal_name).'</p>'
             .'<p>'.$line($invoice->invoice_number).' · '.$line($invoice->status).' · '.$line($invoice->currency).'</p>'
-            .'<p>Subscription '.$line((string) $subscription?->id).' · '.$line($subscription?->plan?->name).' · '.$line($interval).'</p>'
+            .'<p>Subscription '.$line((string) $invoice->saas_subscription_id).' · '.$line($plan).' · '.$line(isset($snapshot['billing_interval']) ? (string) $snapshot['billing_interval'] : null).'</p>'
             .'<table border="1" cellpadding="6"><tr><th>Description</th><th>Qty</th><th>Amount</th><th>Total</th></tr>'.$rows.'</table>'
             .'<p>Subtotal '.$line((string) $invoice->subtotal).' · Tax '.$line((string) $invoice->tax_total).' · Total '.$line((string) $invoice->total).'</p>';
     }

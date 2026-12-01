@@ -1,10 +1,12 @@
+import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
+import { showSuccess } from '@/components/Toast';
+import { AppScreen } from '@/components/AppScreen';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shouldEndSession } from '@/api/errors';
 import { api } from '@/api/runtime';
@@ -36,7 +38,6 @@ export type EntryKind = 'receipt' | 'payment' | 'loan' | 'cash-credit' | 'capita
 export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
   const { userId, companyId, permissions, authenticated } = useTenantScope();
@@ -79,6 +80,12 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   // While a first send is in flight the form stays; afterwards an unconfirmed record replaces it.
   const [sendingNew, setSendingNew] = useState(false);
   const [info, setInfo] = useState('');
+  // An unconfirmed transfer is already saved on the device, so leaving that view loses nothing.
+  const showingSaved = kind === 'transfer' && !sendingNew && recovery.saved.state !== 'none';
+  const guard = useUnsavedGuard(
+    !showingSaved && (targetId !== (accountId ?? '')
+      || [partyId, pumpId, vehicleId, paymentAccountId, toAccountId, partnerId, name, lender, amount, date, allocationId, allocationAmount].some((value) => value !== '')),
+  );
   const [submitOperation, startNewOperation] = useOperationRequest();
   const entries = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'compensation-entries', tripId),
@@ -168,11 +175,12 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
     onSuccess: async () => {
       startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
-      router.back();
+      showSuccess(t('common.saved'));
+      guard.leave(() => router.back());
     },
   });
   if (!allowed) {
-    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+    return <AppScreen header={{ title: t(`accounts.form.${kind}`), fallback: '/(app)/accounts', icon: 'reports' }}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
   const classified = readClassified(save.error);
   const paymentChoices = (payments.data ?? []).map((row) => ({ id: String(row.id), label: textOf(row, 'name') }));
@@ -181,7 +189,8 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
   };
   const posted = () => {
     refreshAccounting();
-    router.back();
+    showSuccess(t('common.saved'));
+    guard.leave(() => router.back());
   };
   // A resolved transfer starts the form empty, so it cannot be saved again with one tap.
   const clearTransfer = () => {
@@ -194,10 +203,9 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
     clearTransfer();
     posted();
   };
-  if (kind === 'transfer' && !sendingNew && recovery.saved.state !== 'none') {
+  if (showingSaved) {
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}>
-        <AppText weight="bold" style={{ fontSize: 28 }}>{t('accounts.form.transfer')}</AppText>
+      <AppScreen scroll header={{ title: t('accounts.form.transfer'), fallback: '/(app)/accounts', icon: 'reports' }}>
         {settlement.error || notice ? <AppText style={{ color: colors.error }}>{settlement.error ?? notice}</AppText> : null}
         {info ? <AppText>{info}</AppText> : null}
         <SavedTransferPanel
@@ -217,12 +225,11 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
             refreshAccounting();
           }}
         />
-      </ScrollView>
+      </AppScreen>
     );
   }
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}>
-      <AppText weight="bold" style={{ fontSize: 28 }}>{t(`accounts.form.${kind}`)}</AppText>
+    <AppScreen scroll header={{ title: t(`accounts.form.${kind}`), fallback: '/(app)/accounts', icon: 'reports' }}>
       {kind === 'fixed' && !fixedExpensePostingOffered() ? <AppText muted>{t('accounts.fixedNotPosted')}</AppText> : null}
       {kind === 'cash-credit' || kind === 'interest' ? <AppText muted>{t('accounts.interestBlocked')}</AppText> : null}
       {kind === 'emi' ? <AppText muted>{t('accounts.emiNote')}</AppText> : null}
@@ -238,8 +245,15 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
       {kind === 'capital' ? <ChoiceChips value={capitalType} onChange={setCapitalType} options={[{ id: 'contribution', label: t('accounts.contribution') }, { id: 'withdrawal', label: t('accounts.withdrawal') }]} /> : null}
       {(kind === 'loan' || kind === 'fixed' || kind === 'fastag') ? <ChoiceChips value={vehicleId} onChange={setVehicleId} options={(options.data?.vehicles ?? []).map((item) => ({ id: String(item.id), label: item.label }))} /> : null}
       {(['emi', 'salary-pay', 'drawdown', 'repay', 'interest', 'aggregate', 'refund', 'toll', 'recharge'] as EntryKind[]).includes(kind) ? <AppInput label={t('accounts.targetId')} value={targetId} onChangeText={setTargetId} keyboardType="number-pad" /> : null}
-      {(kind === 'receipt' || kind === 'payment' || kind === 'recharge' || kind === 'capital' || kind === 'transfer' || kind === 'emi' || kind === 'salary-pay' || kind === 'drawdown' || kind === 'repay' || kind === 'interest') ? <ChoiceChips value={paymentAccountId} onChange={setPaymentAccountId} options={paymentChoices} /> : null}
-      {kind === 'transfer' ? <ChoiceChips value={toAccountId} onChange={setToAccountId} options={paymentChoices} /> : null}
+      {(kind === 'receipt' || kind === 'payment' || kind === 'recharge' || kind === 'capital' || kind === 'emi' || kind === 'salary-pay' || kind === 'drawdown' || kind === 'repay' || kind === 'interest') ? <ChoiceChips value={paymentAccountId} onChange={setPaymentAccountId} options={paymentChoices} /> : null}
+      {kind === 'transfer' ? (
+        <View style={{ gap: 8 }}>
+          <AppText weight="semibold">{t('accounts.transferFrom')}</AppText>
+          <ChoiceChips group={t('accounts.transferFrom')} value={paymentAccountId} onChange={setPaymentAccountId} options={paymentChoices} />
+          <AppText weight="semibold">{t('accounts.transferTo')}</AppText>
+          <ChoiceChips group={t('accounts.transferTo')} value={toAccountId} onChange={setToAccountId} options={paymentChoices} />
+        </View>
+      ) : null}
       {(kind === 'cash-credit' || kind === 'fastag' || kind === 'fixed') ? <AppInput label={t('accounts.name')} value={name} onChangeText={setName} /> : null}
       {(kind === 'loan' || kind === 'cash-credit') ? <AppInput label={t('accounts.lender')} value={lender} onChangeText={setLender} /> : null}
       {(kind === 'receipt' || kind === 'payment') ? <AppInput label={t('accounts.allocationId')} value={allocationId} onChangeText={setAllocationId} keyboardType="number-pad" /> : null}
@@ -319,7 +333,8 @@ export function EntryForm({ kind, accountId }: { kind: EntryKind; accountId?: st
           }
         }}
       />
-    </ScrollView>
+      {guard.dialog}
+    </AppScreen>
   );
 }
 

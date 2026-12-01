@@ -1,23 +1,34 @@
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shouldEndSession } from '@/api/errors';
 import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
+import { AppCard } from '@/components/AppCard';
+import { AppScreen } from '@/components/AppScreen';
+import { BottomSheet } from '@/components/BottomSheet';
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { DateField } from '@/components/DateField';
+import { FactRows } from '@/components/FactRows';
+import { FilterBar } from '@/components/FilterBar';
+import { ListGroup, ListItem } from '@/components/ListItem';
+import { SectionHeader } from '@/components/SectionHeader';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
+import { showSuccess } from '@/components/Toast';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
 import { ErrorState } from '@/components/ErrorState';
-import { LoadingState } from '@/components/LoadingState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { StatusBadge } from '@/components/StatusBadge';
 import { asRecord, collectionOf } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
-import { ChoiceChips } from '@/features/operations/ChoiceChips';
+import { actionLabelKey, TripActionSheet, type TripAction } from '@/features/operations/TripActionSheet';
+import { tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
 import {
   canManageTrips,
   canReadCommercial,
@@ -33,20 +44,15 @@ import {
 } from '@/features/operations/contract';
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { usePreferenceStore } from '@/stores/preferenceStore';
+import { entryActionArtwork } from '@/features/home/entryActions';
+import { TileGrid } from '@/features/home/QuickActions';
+import { useSendOnce } from '@/features/shared/useSendOnce';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
-import { formatInr } from '@/utils/money';
-
-const statusKey: Record<string, 'ops.draft' | 'ops.assigned' | 'ops.inProgress' | 'ops.completed' | 'ops.verified' | 'ops.cancelled'> = {
-  draft: 'ops.draft',
-  assigned: 'ops.assigned',
-  in_progress: 'ops.inProgress',
-  completed: 'ops.completed',
-  verified: 'ops.verified',
-  cancelled: 'ops.cancelled',
-};
+import { space } from '@/theme/tokens';
+import { formatBusinessDate, formatInr } from '@/utils/money';
 
 const methodKey: Record<MileageMethod, 'ops.tank' | 'ops.fullTank' | 'ops.purchased'> = {
   tank_balance: 'ops.tank',
@@ -56,8 +62,8 @@ const methodKey: Record<MileageMethod, 'ops.tank' | 'ops.fullTank' | 'ops.purcha
 
 export function TripDetail({ id }: { id: number }) {
   const { t } = useTranslation();
+  const locale = usePreferenceStore((state) => state.locale);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
@@ -136,6 +142,9 @@ export function TripDetail({ id }: { id: number }) {
   const [advanceDate, setAdvanceDate] = useState('');
   const [advanceKind, setAdvanceKind] = useState('initial');
   const [submitOperation, startNewOperation] = useOperationRequest();
+  const [sheet, setSheet] = useState<TripAction | 'load' | 'advance' | null>(null);
+  const [confirmingAdvance, setConfirmingAdvance] = useState(false);
+  const sendOnce = useSendOnce();
 
   const act = useMutation({
     mutationFn: async (action: string) => {
@@ -154,6 +163,8 @@ export function TripDetail({ id }: { id: number }) {
     },
     onSuccess: async () => {
       setNotice('');
+      setSheet(null);
+      showSuccess(t('ops.tripUpdated'));
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-history', id) });
@@ -174,9 +185,12 @@ export function TripDetail({ id }: { id: number }) {
       return api.request({ method: 'POST', path: `/trips/${id}/loads`, body });
     },
     onSuccess: async () => {
+      setSequence('');
       setOriginName('');
       setDestinationName('');
       setLoadFreight('');
+      setSheet(null);
+      showSuccess(t('ops.loadAdded'));
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
     },
   });
@@ -198,232 +212,416 @@ export function TripDetail({ id }: { id: number }) {
     onSuccess: async () => {
       startNewOperation();
       setAdvanceAmount('');
+      setSheet(null);
+      showSuccess(t('ops.advanceSaved'));
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-advances', id) });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-settlement', id) });
     },
   });
 
+  const header = {
+    title: record ? textOf(record, 'trip_number') || `#${id}` : `#${id}`,
+    subtitle: record ? textOf(record, 'vehicle_registration_snapshot') || undefined : undefined,
+    fallback: '/(app)/trips' as const,
+    icon: 'trip' as const,
+  };
   if (trip.isLoading) {
-    return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}><LoadingState /></View>;
+    return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
   }
   if (readClassified(trip.error)?.kind === 'forbidden') {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <PermissionDeniedState onBack={() => router.back()} />
-      </View>
+      </AppScreen>
     );
   }
   if (!record || trip.isError) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <ErrorState onRetry={() => { void trip.refetch(); }} />
-      </View>
+      </AppScreen>
     );
   }
 
-  const actionError = readClassified(act.error);
   const freight = textOf(record, 'freight_amount');
   const reportTotals = asRecord(report.data?.totals);
+  const lifecycle = actions as TripAction[];
+  // The next step of the lifecycle is the footer button; every other permitted action stays below.
+  const primary = (['start', 'complete', 'verify', 'assign'] as const).find((item) => lifecycle.includes(item));
+  const others = lifecycle.filter((item) => item !== primary);
+  const editable = tripEditable(status);
+  const statusLabelKey = tripStatusLabelKey(status);
+  const route = tripRoute(record);
+
+  const close = () => {
+    setSheet(null);
+    setNotice('');
+    act.reset();
+    addLoad.reset();
+    addAdvance.reset();
+  };
+  const open = (next: TripAction | 'load' | 'advance') => {
+    setNotice('');
+    setSheet(next);
+  };
+  const failureText = (error: unknown): string | null => {
+    const classified = readClassified(error);
+    return classified && !shouldEndSession(classified) ? classified.message : null;
+  };
+  const confirmAction = (action: TripAction) => {
+    if (mutationRefusedOffline(online)) {
+      setNotice(t('ops.offline'));
+      return;
+    }
+    if (action === 'assign' && (vehicleId === '' || driverId === '')) {
+      setNotice(t('validation.required'));
+      return;
+    }
+    setNotice('');
+    sendOnce((done) => act.mutate(action, { onSettled: done }));
+  };
+  const action = sheet && sheet !== 'load' && sheet !== 'advance' && lifecycle.includes(sheet) ? sheet : null;
+  const toOptions = (rows: { id: number; label: string }[] | undefined) => (rows ?? []).map((item) => ({ id: String(item.id), label: item.label }));
+  const advanceKindLabel = t(advanceKind === 'additional' ? 'ops.additional' : 'ops.initial');
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 14 }}
+    <AppScreen
+      scroll
+      header={header}
+      footer={primary ? <AppButton label={t(actionLabelKey[primary])} trailing="›" onPress={() => open(primary)} /> : undefined}
+      refreshControl={<RefreshControl refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} tintColor={colors.primary} colors={[colors.primary]} />}
     >
-      <AppText weight="bold" style={{ fontSize: 28 }}>{textOf(record, 'trip_number') || `#${id}`}</AppText>
-      <StatusBadge label={t(statusKey[status] ?? 'ops.draft')} />
-      <AppText>{textOf(record, 'vehicle_registration_snapshot')}</AppText>
-      {role !== 'driver' ? <AppText muted>{textOf(record, 'driver_name_snapshot')}</AppText> : null}
-      <AppText>{[textOf(record, 'origin_name_snapshot'), textOf(record, 'destination_name_snapshot')].filter(Boolean).join(' → ')}</AppText>
-      {freight && role !== 'driver' ? <AppText>{t('ops.freight')} {formatInr(freight)}</AppText> : null}
-      {notice ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
-      {actionError && !shouldEndSession(actionError) ? <AppText style={{ color: colors.error }}>{actionError.message}</AppText> : null}
-
-      {manage && tripEditable(status) ? (
-        <AppButton label={t('masters.edit')} variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/edit`)} />
-      ) : null}
-      {actions.includes('assign') ? (
-        <View style={{ gap: 8 }}>
-          <AppText weight="semibold">{t('ops.assign')}</AppText>
-          <ChoiceChips value={vehicleId} onChange={setVehicleId} options={(options.data?.vehicles ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
-          <ChoiceChips value={driverId} onChange={setDriverId} options={(options.data?.drivers ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
+      <AppCard style={{ gap: space.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <AppText variant="heading" style={{ flex: 1 }}>{route || t('ops.noRoute')}</AppText>
+          <StatusBadge label={statusLabelKey ? t(statusLabelKey) : status} tone={tripStatusTone(status)} />
         </View>
-      ) : null}
-      {actions.includes('start') || actions.includes('complete') ? (
-        <AppInput label={actions.includes('start') ? t('ops.odometerStart') : t('ops.odometerEnd')} value={odometer} onChangeText={setOdometer} keyboardType="decimal-pad" />
-      ) : null}
-      {actions.includes('cancel') || actions.includes('verify') ? <AppInput label={t('ops.reason')} value={reason} onChangeText={setReason} /> : null}
-      {actions.map((action) => (
-        <AppButton
-          key={action}
-          label={t(actionLabel(action))}
-          disabled={act.isPending}
-          onPress={() => {
-            if (mutationRefusedOffline(online)) {
-              setNotice(t('ops.offline'));
-              return;
-            }
-            act.mutate(action);
-          }}
+        <FactRows
+          facts={[
+            { label: t('ops.vehicle'), value: textOf(record, 'vehicle_registration_snapshot') },
+            { label: t('ops.driver'), value: role !== 'driver' ? textOf(record, 'driver_name_snapshot') : '' },
+            { label: t('ops.party'), value: role !== 'driver' ? textOf(record, 'party_name_snapshot') : '' },
+            { label: t('ops.startDate'), value: dateText(textOf(record, 'planned_start_date'), locale) },
+            { label: t('ops.endDate'), value: dateText(textOf(record, 'planned_end_date'), locale) },
+            { label: t('ops.freight'), value: freight && role !== 'driver' ? formatInr(freight) : '' },
+            { label: t('ops.odometerStart'), value: textOf(record, 'odometer_start') },
+            { label: t('ops.odometerEnd'), value: textOf(record, 'odometer_end') },
+          ]}
         />
-      ))}
+        {manage && editable ? (
+          <AppButton label={t('ops.editTrip')} variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/edit`)} />
+        ) : null}
+      </AppCard>
+      {notice && sheet === null ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
 
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.loads')}</AppText>
-      <AppText muted>{t('ops.parentExpense')}</AppText>
-      {loads.map((load) => {
-        const amount = textOf(load, 'freight_amount');
-        return (
-          <View key={String(load.id)} style={{ backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 4 }}>
-            <AppText weight="semibold">{textOf(load, 'sequence')}. {textOf(load, 'origin_name_snapshot')} → {textOf(load, 'destination_name_snapshot')}</AppText>
-            {textOf(load, 'is_empty_travel') === 'true' ? <AppText muted>{t('ops.emptyTravel')}</AppText> : null}
-            {amount && role !== 'driver' ? <AppText>{formatInr(amount)}</AppText> : null}
-          </View>
-        );
-      })}
-      {tripEditable(status) ? (
-        <View style={{ gap: 8 }}>
-          <AppInput label={t('ops.sequence')} value={sequence} onChangeText={setSequence} keyboardType="number-pad" />
-          <AppInput label={t('ops.origin')} value={originName} onChangeText={setOriginName} />
-          <AppInput label={t('ops.destination')} value={destinationName} onChangeText={setDestinationName} />
-          {role !== 'driver' ? <AppInput label={t('ops.freight')} value={loadFreight} onChangeText={setLoadFreight} keyboardType="decimal-pad" /> : null}
-          <ChoiceChips value={emptyTravel} onChange={setEmptyTravel} options={[{ id: '0', label: t('ops.loaded') }, { id: '1', label: t('ops.emptyTravel') }]} />
-          <AppButton label={t('ops.addLoad')} disabled={addLoad.isPending} onPress={() => {
-            if (mutationRefusedOffline(online)) {
-              setNotice(t('ops.offline'));
-              return;
-            }
-            addLoad.mutate();
-          }} />
-          {readClassified(addLoad.error) && !shouldEndSession(readClassified(addLoad.error) as NonNullable<ReturnType<typeof readClassified>>) ? (
-            <AppText style={{ color: colors.error }}>{readClassified(addLoad.error)?.message}</AppText>
-          ) : null}
-        </View>
-      ) : null}
+      <SectionHeader title={t('ops.loads')} subtitle={t('ops.parentExpense')} />
+      {loads.length === 0 ? <AppText muted>{t('ops.noLoads')}</AppText> : (
+        <ListGroup>
+          {loads.map((load) => {
+            const amount = textOf(load, 'freight_amount');
+            return (
+              <ListItem
+                key={String(load.id)}
+                icon="route"
+                title={`${textOf(load, 'sequence')}. ${textOf(load, 'origin_name_snapshot')} → ${textOf(load, 'destination_name_snapshot')}`}
+                subtitle={textOf(load, 'is_empty_travel') === 'true' ? t('ops.emptyTravel') : undefined}
+                right={amount && role !== 'driver' ? <AppText weight="semibold" tabular>{formatInr(amount)}</AppText> : undefined}
+              />
+            );
+          })}
+        </ListGroup>
+      )}
+      {editable ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => open('load')} /> : null}
 
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.history')}</AppText>
-      {(history.data ?? []).length === 0 ? <AppText muted>{t('ops.noHistory')}</AppText> : history.data?.map((row) => (
-        <AppText key={String(row.id)}>{textOf(row, 'from_status') || '—'} → {textOf(row, 'to_status')}</AppText>
-      ))}
-
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.mileage')}</AppText>
-      <AppText muted>{t('ops.mileageNote')}</AppText>
-      {MILEAGE_METHODS.map((method) => (
-        <View key={method} style={{ gap: 6 }}>
-          <AppButton
-            label={t(methodKey[method])}
-            variant="secondary"
-            onPress={() => {
-              void api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/fuel-mileage/preview?method=${method}` }).then((response) => {
-                const preview = asRecord(response.data.mileage_preview);
-                if (preview) {
-                  setMileage((current) => ({ ...current, [method]: preview }));
-                }
-              });
-            }}
-          />
-          {mileage[method] ? <MileageFacts record={mileage[method]} /> : null}
-        </View>
-      ))}
-
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.quote')}</AppText>
-      <AppText muted>{textOf(quote ?? {}, 'additive_to_monthly_salary') === 'true' ? t('ops.allowanceNote') : t('ops.wageNote')}</AppText>
-      <AppInput label={t('ops.departure')} value={departure} onChangeText={setDeparture} placeholder={t('ops.dateHint')} autoCapitalize="none" />
-      <AppInput label={t('ops.returnDate')} value={returnDate} onChangeText={setReturnDate} placeholder={t('ops.dateHint')} autoCapitalize="none" />
-      <AppButton label={t('ops.quote')} variant="secondary" onPress={() => {
-        const body = compensationQuoteBody({ driverId: textOf(record, 'driver_id'), departure, returnDate });
-        if (mutationRefusedOffline(online)) {
-          setNotice(t('ops.offline'));
-          return;
-        }
-        if (!body) {
-          setNotice(t('validation.required'));
-          return;
-        }
-        void api.request<Record<string, unknown>>({ method: 'POST', path: '/driver-compensation/quote', body }).then((response) => {
-          setQuote(asRecord(response.data.compensation_quote));
-        }).catch((error: unknown) => {
-          const classified = readClassified(error);
-          if (classified && !shouldEndSession(classified)) {
-            setNotice(classified.message);
-          }
-        });
-      }} />
-      {quote ? (
-        <View style={{ gap: 4 }}>
-          <AppText>{t('ops.days')} {textOf(quote, 'days')}</AppText>
-          <AppText>{t('ops.rate')} {formatInr(textOf(quote, 'rate'))}</AppText>
-          <AppText>{t('ops.amount')} {formatInr(textOf(quote, 'amount'))}</AppText>
-        </View>
-      ) : null}
-
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.advances')}</AppText>
-      {role === 'driver' || !commercial ? <AppText muted>{t('ops.driverAdvanceHidden')}</AppText> : (
-        <View style={{ gap: 8 }}>
-          <AppText muted>{t('ops.notExpense')}</AppText>
-          {(advances.data ?? []).map((row) => (
-            <AppText key={String(row.id)}>{t(textOf(row, 'advance_kind') === 'additional' ? 'ops.additional' : 'ops.initial')} {formatInr(textOf(row, 'amount'))}</AppText>
-          ))}
-          {settlement.data ? (
-            <View style={{ gap: 4 }}>
-              <AppText>{t('ops.advanceTotal')} {formatInr(textOf(settlement.data, 'total_advance_amount'))}</AppText>
-              <AppText>{t('ops.approvedExpenses')} {formatInr(textOf(settlement.data, 'total_actual_expense_amount'))}</AppText>
-              <AppText>{t('ops.reimbursable')} {formatInr(textOf(settlement.data, 'reimbursement_payable_amount'))}</AppText>
-              <AppText>{t('ops.recoverable')} {formatInr(textOf(settlement.data, 'outstanding_amount'))}</AppText>
-            </View>
-          ) : null}
-          {manage ? (
-            <View style={{ gap: 8 }}>
-              <ChoiceChips value={advanceKind} onChange={setAdvanceKind} options={[{ id: 'initial', label: t('ops.initial') }, { id: 'additional', label: t('ops.additional') }]} />
-              <AppInput label={t('ops.advanceAmount')} value={advanceAmount} onChangeText={setAdvanceAmount} keyboardType="decimal-pad" />
-              <AppInput label={t('ops.advanceDate')} value={advanceDate} onChangeText={setAdvanceDate} placeholder={t('ops.dateHint')} autoCapitalize="none" />
-              <AppButton label={t('ops.save')} disabled={addAdvance.isPending} onPress={() => {
-                if (mutationRefusedOffline(online)) {
-                  setNotice(t('ops.offline'));
-                  return;
-                }
-                addAdvance.mutate();
-              }} />
-            </View>
-          ) : null}
+      {role === 'driver' ? (
+        <TileGrid
+          columns={2}
+          tiles={[
+            { key: 'diesel', label: t('ops.addDiesel'), image: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) },
+            { key: 'expense', label: t('ops.addExpense'), image: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) },
+          ]}
+        />
+      ) : (
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <AppButton label={t('ops.addDiesel')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} />
+          <AppButton label={t('ops.addExpense')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} />
         </View>
       )}
 
-      <AppText weight="bold" style={{ fontSize: 20 }}>{t('ops.report')}</AppText>
-      {!profit ? <AppText muted>{t('ops.reportHidden')}</AppText> : reportTotals ? (
-        <View style={{ gap: 4 }}>
-          <AppText muted>{t('ops.countedOnce')}</AppText>
-          {Object.entries(reportTotals).map(([key, value]) => (
-            <AppText key={key}>{key}: {typeof value === 'string' ? value : String(value)}</AppText>
+      {others.length > 0 ? (
+        <>
+          <SectionHeader title={t('ops.actions')} />
+          {others.map((item) => (
+            <AppButton key={item} label={t(actionLabelKey[item])} variant={item === 'cancel' ? 'dangerSoft' : 'secondary'} onPress={() => open(item)} />
           ))}
-        </View>
-      ) : <AppText muted>{t('ops.emptyBody')}</AppText>}
+        </>
+      ) : null}
 
-      <AppButton label={t('ops.addDiesel')} variant="secondary" onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} />
-      <AppButton label={t('ops.addExpense')} variant="secondary" onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} />
-    </ScrollView>
+      {/* A driver has no advance or profit figures, so those sections are left out for them. */}
+      {role === 'driver' ? null : (
+        <>
+          <SectionHeader title={t('ops.advances')} />
+          <AppCard style={{ gap: space.md }}>
+            {!commercial ? <AppText muted>{t('ops.driverAdvanceHidden')}</AppText> : (
+              <>
+                <AppText variant="caption" muted>{t('ops.notExpense')}</AppText>
+                {(advances.data ?? []).map((row) => (
+                  <FactRows key={String(row.id)} facts={[{ label: t(textOf(row, 'advance_kind') === 'additional' ? 'ops.additional' : 'ops.initial'), value: formatInr(textOf(row, 'amount')) }]} />
+                ))}
+                {settlement.data ? (
+                  <FactRows
+                    facts={[
+                      { label: t('ops.advanceTotal'), value: formatInr(textOf(settlement.data, 'total_advance_amount')) },
+                      { label: t('ops.approvedExpenses'), value: formatInr(textOf(settlement.data, 'total_actual_expense_amount')) },
+                      { label: t('ops.reimbursable'), value: formatInr(textOf(settlement.data, 'reimbursement_payable_amount')) },
+                      { label: t('ops.recoverable'), value: formatInr(textOf(settlement.data, 'outstanding_amount')) },
+                    ]}
+                  />
+                ) : null}
+                {advances.isError || settlement.isError ? <ErrorState onRetry={() => { void advances.refetch(); void settlement.refetch(); }} /> : null}
+                {manage ? <AppButton label={t('ops.recordAdvance')} variant="secondary" onPress={() => open('advance')} /> : null}
+              </>
+            )}
+          </AppCard>
+        </>
+      )}
+
+      <SectionHeader title={t('ops.history')} />
+      <AppCard style={{ gap: space.sm }}>
+        {(history.data ?? []).length === 0 ? <AppText muted>{t('ops.noHistory')}</AppText> : history.data?.map((row) => (
+          <AppText key={String(row.id)}>{statusText(textOf(row, 'from_status'))} → {statusText(textOf(row, 'to_status'))}</AppText>
+        ))}
+      </AppCard>
+
+      <SectionHeader title={t('ops.mileage')} subtitle={t('ops.mileageNote')} />
+      <AppCard style={{ gap: space.md }}>
+        {MILEAGE_METHODS.map((method) => (
+          <View key={method} style={{ gap: space.sm }}>
+            <AppButton
+              label={t(methodKey[method])}
+              variant="secondary"
+              onPress={() => {
+                void api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/fuel-mileage/preview?method=${method}` }).then((response) => {
+                  const preview = asRecord(response.data.mileage_preview);
+                  if (preview) {
+                    setMileage((current) => ({ ...current, [method]: preview }));
+                  }
+                }).catch((error: unknown) => {
+                  const message = failureText(error);
+                  if (message) {
+                    setNotice(message);
+                  }
+                });
+              }}
+            />
+            {mileage[method] ? <MileageFacts record={mileage[method]} method={method} /> : null}
+          </View>
+        ))}
+      </AppCard>
+
+      <SectionHeader title={t('ops.quote')} subtitle={textOf(quote ?? {}, 'additive_to_monthly_salary') === 'true' ? t('ops.allowanceNote') : t('ops.wageNote')} />
+      <AppCard style={{ gap: space.md }}>
+        <DateField label={t('ops.departure')} value={departure} onChange={setDeparture} />
+        <DateField label={t('ops.returnDate')} value={returnDate} onChange={setReturnDate} />
+        <AppButton label={t('ops.quote')} variant="secondary" onPress={() => {
+          const quoteBody = compensationQuoteBody({ driverId: textOf(record, 'driver_id'), departure, returnDate });
+          if (mutationRefusedOffline(online)) {
+            setNotice(t('ops.offline'));
+            return;
+          }
+          if (!quoteBody) {
+            setNotice(t('validation.required'));
+            return;
+          }
+          setNotice('');
+          void api.request<Record<string, unknown>>({ method: 'POST', path: '/driver-compensation/quote', body: quoteBody }).then((response) => {
+            setQuote(asRecord(response.data.compensation_quote));
+          }).catch((error: unknown) => {
+            const message = failureText(error);
+            if (message) {
+              setNotice(message);
+            }
+          });
+        }} />
+        {notice && sheet === null ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
+        {quote ? (
+          <FactRows
+            facts={[
+              { label: t('ops.days'), value: textOf(quote, 'days') },
+              { label: t('ops.rate'), value: formatInr(textOf(quote, 'rate')) },
+              { label: t('ops.amount'), value: formatInr(textOf(quote, 'amount')) },
+            ]}
+          />
+        ) : null}
+      </AppCard>
+
+      {role === 'driver' ? null : (
+        <>
+          <SectionHeader title={t('ops.report')} />
+          <AppCard style={{ gap: space.md }}>
+            {!profit ? <AppText muted>{t('ops.reportHidden')}</AppText> : reportTotals ? (
+              <>
+                <AppText variant="caption" muted>{t('ops.countedOnce')}</AppText>
+                <FactRows facts={Object.entries(reportTotals).map(([key, value]) => reportFact(key, value, t))} />
+              </>
+            ) : <AppText muted>{t('ops.emptyBody')}</AppText>}
+          </AppCard>
+        </>
+      )}
+
+      <TripActionSheet
+        action={action}
+        tripNumber={header.title}
+        odometer={odometer}
+        onOdometer={setOdometer}
+        reason={reason}
+        onReason={setReason}
+        showReason={lifecycle.includes('cancel') || lifecycle.includes('verify')}
+        vehicleId={vehicleId}
+        onVehicle={setVehicleId}
+        driverId={driverId}
+        onDriver={setDriverId}
+        vehicles={toOptions(options.data?.vehicles)}
+        drivers={toOptions(options.data?.drivers)}
+        facts={[
+          { label: t('ops.vehicle'), value: textOf(record, 'vehicle_registration_snapshot') },
+          { label: t('driver.route'), value: route },
+          { label: t('ops.loads'), value: String(loads.length) },
+        ]}
+        pending={act.isPending}
+        error={notice || failureText(act.error)}
+        onConfirm={() => { if (action) confirmAction(action); }}
+        onClose={close}
+      />
+
+      <BottomSheet
+        visible={sheet === 'load' && editable}
+        title={t('ops.addLoad')}
+        onClose={close}
+        footer={
+          <>
+            {notice || failureText(addLoad.error) ? <AppText style={{ color: colors.error }}>{notice || failureText(addLoad.error)}</AppText> : null}
+            <AppButton label={t('ops.addLoad')} loading={addLoad.isPending} onPress={() => {
+              if (mutationRefusedOffline(online)) {
+                setNotice(t('ops.offline'));
+                return;
+              }
+              setNotice('');
+              sendOnce((done) => addLoad.mutate(undefined, { onSettled: done }));
+            }} />
+          </>
+        }
+      >
+        <AppInput label={t('ops.sequence')} value={sequence} onChangeText={setSequence} keyboardType="number-pad" />
+        <AppInput label={t('ops.origin')} value={originName} onChangeText={setOriginName} />
+        <AppInput label={t('ops.destination')} value={destinationName} onChangeText={setDestinationName} />
+        {role !== 'driver' ? <AppInput label={t('ops.freight')} value={loadFreight} onChangeText={setLoadFreight} keyboardType="decimal-pad" /> : null}
+        <FilterBar value={emptyTravel} onChange={setEmptyTravel} options={[{ id: '0', label: t('ops.loaded') }, { id: '1', label: t('ops.emptyTravel') }]} />
+      </BottomSheet>
+
+      <BottomSheet
+        visible={sheet === 'advance' && manage && commercial}
+        title={t('ops.recordAdvance')}
+        onClose={close}
+        footer={
+          <>
+            {notice || failureText(addAdvance.error) ? <AppText style={{ color: colors.error }}>{notice || failureText(addAdvance.error)}</AppText> : null}
+            <AppButton label={t('ops.saveAdvance')} loading={addAdvance.isPending} onPress={() => {
+              if (mutationRefusedOffline(online)) {
+                setNotice(t('ops.offline'));
+                return;
+              }
+              if (advanceAmount.trim() === '' || advanceDate.trim() === '') {
+                setNotice(t('validation.required'));
+                return;
+              }
+              setNotice('');
+              setConfirmingAdvance(true);
+            }} />
+          </>
+        }
+      >
+        <FilterBar value={advanceKind} onChange={setAdvanceKind} options={[{ id: 'initial', label: t('ops.initial') }, { id: 'additional', label: t('ops.additional') }]} />
+        <AppInput label={t('ops.advanceAmount')} value={advanceAmount} onChangeText={setAdvanceAmount} keyboardType="decimal-pad" />
+        <DateField label={t('ops.advanceDate')} value={advanceDate} onChange={setAdvanceDate} />
+        <ConfirmationDialog
+          visible={confirmingAdvance}
+          title={t('ops.advanceConfirmTitle')}
+          body={t('ops.notExpense')}
+          rows={[
+            { label: t('ops.advanceType'), value: advanceKindLabel },
+            { label: t('ops.amount'), value: `₹${advanceAmount.trim()}` },
+            { label: t('ops.advanceDate'), value: dateText(advanceDate, locale) },
+            {
+              label: t('ops.driver'),
+              value: textOf(record, 'driver_name_snapshot')
+                || toOptions(options.data?.drivers).find((item) => item.id === textOf(record, 'driver_id'))?.label
+                || '—',
+            },
+          ]}
+          confirmLabel={t('ops.saveAdvance')}
+          onCancel={() => setConfirmingAdvance(false)}
+          onConfirm={() => {
+            setConfirmingAdvance(false);
+            if (!addAdvance.isPending) {
+              addAdvance.mutate();
+            }
+          }}
+        />
+      </BottomSheet>
+    </AppScreen>
   );
+
+  function statusText(value: string): string {
+    const key = tripStatusLabelKey(value);
+    return key ? t(key) : value || '—';
+  }
 }
 
-function actionLabel(action: string): 'ops.assign' | 'ops.start' | 'ops.complete' | 'ops.verify' | 'ops.cancelTrip' {
-  if (action === 'start') return 'ops.start';
-  if (action === 'complete') return 'ops.complete';
-  if (action === 'verify') return 'ops.verify';
-  if (action === 'cancel') return 'ops.cancelTrip';
-  return 'ops.assign';
+function dateText(value: string, locale: 'en' | 'hi' | 'gu'): string {
+  return value ? formatBusinessDate(value, locale) : '';
 }
 
-function MileageFacts({ record }: { record: Record<string, unknown> }) {
+const reportKeys = {
+  freight_entry_count: 'ops.reportFreightEntries',
+  known_freight_subtotal: 'ops.reportKnownFreight',
+  total_freight_amount: 'ops.reportTotalFreight',
+  missing_freight_count: 'ops.reportMissingFreight',
+  actual_expense_amount: 'ops.reportActualExpense',
+  diesel_amount: 'ops.reportDiesel',
+  total_expense_amount: 'ops.reportTotalExpense',
+  driver_advance_amount: 'ops.reportAdvance',
+  contribution_amount: 'ops.reportContribution',
+  profitability_complete: 'ops.reportComplete',
+  advance_excluded_from_contribution: 'ops.reportAdvanceExcluded',
+  shared_expenses_counted_once: 'ops.reportSharedOnce',
+} as const;
+
+/** A known total gets its own words. An unknown one keeps the server's key, so nothing is hidden. */
+function reportFact(key: string, value: unknown, t: TFunction): { label: string; value: string } {
+  const known = Object.prototype.hasOwnProperty.call(reportKeys, key) ? reportKeys[key as keyof typeof reportKeys] : null;
+  const text = value === true
+    ? t('ops.yes')
+    : value === false
+      ? t('ops.no')
+      : value === null || value === undefined
+        ? '—'
+        : key.endsWith('_amount') || key.endsWith('_subtotal')
+          ? formatInr(String(value))
+          : String(value);
+  return { label: known ? t(known) : key.replaceAll('_', ' '), value: text };
+}
+
+function MileageFacts({ record, method }: { record: Record<string, unknown>; method: MileageMethod }) {
   const { t } = useTranslation();
   const estimated = record.is_estimated === true;
   const status = textOf(record, 'calculation_status');
   return (
-    <View style={{ gap: 4 }}>
-      <AppText>{estimated ? t('ops.estimated') : t('ops.actual')}</AppText>
-      <AppText>{textOf(record, 'measurement_method')}</AppText>
-      {status ? <AppText muted>{status}</AppText> : null}
-      {textOf(record, 'km_per_litre') ? <AppText>{textOf(record, 'km_per_litre')}</AppText> : <AppText muted>{t('ops.missing')}</AppText>}
-      {textOf(record, 'message') ? <AppText muted>{textOf(record, 'message')}</AppText> : null}
+    <View style={{ gap: space.xs }}>
+      <AppText weight="semibold">{estimated ? t('ops.estimated') : t('ops.actual')} · {t(methodKey[method])}</AppText>
+      {status ? <AppText variant="caption" muted>{status.replaceAll('_', ' ')}</AppText> : null}
+      {textOf(record, 'km_per_litre') ? <AppText tabular>{textOf(record, 'km_per_litre')} km/L</AppText> : <AppText muted>{t('ops.missing')}</AppText>}
+      {textOf(record, 'message') ? <AppText variant="caption" muted>{textOf(record, 'message')}</AppText> : null}
     </View>
   );
 }

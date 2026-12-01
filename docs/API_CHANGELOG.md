@@ -1,5 +1,25 @@
 # API Changelog
 
+## 0.23.10 — 2026-11-29 (platform report exports)
+
+`GET /platform/reports` returns company growth, subscription lifecycle, contracted MRR, outstanding SaaS invoices, plan usage, upcoming expirations, and aggregate fleet, trip, and support counts. `GET /platform/reports/export` downloads that report as Excel or PDF. Tenant ledgers are not included. `GET /platform/audit-events` accepts `from`, `to`, and `actor`.
+
+## 0.23.9 — 2026-11-29 (in-app notifications and support tickets)
+
+Platform notifications are stored in the app. `GET /platform/notifications` lists them with an unread count. Read state is per platform user. Mark one read or mark all read. The subscription command writes expiry reminders from the saved reminder days. Invoice issue writes a payment-pending notification. Subscription status changes write a lifecycle notification. Email, SMS, and push are not sent.
+
+Company owners and office staff open and reply to tickets at `/support/tickets`. Another company's ticket is not visible. Drivers are refused. Super admin and support list, search, reply, set priority and status, and resolve. Support remains read-only on every other platform write.
+
+## 0.23.8 — 2026-11-29 (feature catalog edits and platform settings)
+
+`POST /platform/saas/features` updates an engineering-defined code. An unknown code is rejected. Availability stays the catalog value, and a saved description, category, sort order, or active flag is not reset by the next read. Existing subscription snapshots are not rewritten. An inactive feature cannot be newly granted. A subscription that already includes it still reports that code.
+
+`GET` and `PUT /platform/settings` store the default currency, timezone, and reminder days. Currency must be INR. Live gateway, proration, grace, repeat trial, and automatic renewal charges cannot be turned on.
+
+## 0.23.7 — 2026-11-29 (dashboard growth, revenue, and plan usage)
+
+`GET /platform/dashboard` adds company creation by month, paid invoice totals by month, contracted MRR by plan, and current plan subscription and resource usage. The date range applies to company growth and paid invoice totals. Contracted MRR stays the current active price snapshot. Invoice PDFs use the plan version stored on the invoice.
+
 ## 0.23.6 — 2026-11-29 (platform invoice directory and PDF)
 
 `GET /platform/saas/invoices` and `GET /platform/saas/payments` page across companies. Search matches the invoice number, payment reference, company name, or company code. Status filters the page. Paid, pending, and outstanding totals are grouped by currency and ignore the current page. `GET /platform/saas/invoices/{invoice}/pdf` downloads that invoice. A manual payment still uses the invoice total, and a pending attempt blocks another payment.

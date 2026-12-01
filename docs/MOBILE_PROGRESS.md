@@ -1,5 +1,17 @@
 # Mobile progress
 
+## Premium UI rollout UI-09, driver · 29 November 2026 — at the approval gate
+
+UI-08 was approved. Driver home, trips, trip, diesel, expense and receipt screens now use the approved design. Jest 432 passed across 18 suites; TypeScript and ESLint passed. Android emulator against the isolated server only. iOS is unverified. No visual baseline. File upload (U-01) was fixed afterwards: Jest 437 passed across 19 suites; receipts, a vehicle document and a FASTag statement uploaded on the Android emulator. **Open fault:** the server lets a driver read another driver's trip mileage preview (S-01). Programme record: [UI progress](mobile-audit/UI_PROGRESS.md), [verification](mobile-audit/UI_VERIFICATION.md).
+
+## Premium UI rollout UI-08, owner and staff · 29 November 2026 — at the approval gate
+
+The UI-07 pilot was approved. Master, document, diesel, expense, accounts, staff home, subscription and state screens now use the approved design. Accounting entry forms and statement rows wait for corrections A3 to A5. Jest 421 passed across 17 suites; TypeScript and ESLint passed. Android emulator against the isolated server only. iOS is unverified. No visual baseline. Programme record: [UI progress](mobile-audit/UI_PROGRESS.md), [verification](mobile-audit/UI_VERIFICATION.md).
+
+## Premium UI pilot UI-03 to UI-07 · 29 November 2026 — at the approval gate
+
+Shared header, container, back behaviour and navigation stack across the app; redesigned login, dashboard, trip list, trip details, create trip, bottom navigation, profile and settings. Jest 409 passed across 16 suites; TypeScript and ESLint passed. Android emulator against the isolated server only. iOS is unverified. No visual baseline. Programme record: [UI progress](mobile-audit/UI_PROGRESS.md), [verification](mobile-audit/UI_VERIFICATION.md).
+
 ## Driver Security Preflight · 28 November 2026
 
 On Android, the driver saw their own expense and historical diesel. The office expense and the revoked expense detail were denied. Mobile Jest passed 74 tests across 9 suites. TypeScript and ESLint passed. [Verification](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)

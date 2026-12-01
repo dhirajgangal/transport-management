@@ -2,6 +2,7 @@
 
 namespace App\Domain\SaaS\Services;
 
+use App\Domain\Platform\Services\PlatformNotificationService;
 use App\Domain\SaaS\Enums\BillingInterval;
 use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Exceptions\SaaSException;
@@ -20,6 +21,7 @@ final class SubscriptionLifecycleService
     public function __construct(
         private readonly PlanService $plans,
         private readonly AuditLogger $auditLogger,
+        private readonly PlatformNotificationService $notifications,
     ) {}
 
     public function enableEnforcement(Company $company, User $actor): Company
@@ -482,5 +484,6 @@ final class SubscriptionLifecycleService
             'actor_user_id' => $actor?->id,
             'occurred_at' => now(),
         ]);
+        $this->notifications->subscriptionChanged($sub, $type, $to);
     }
 }

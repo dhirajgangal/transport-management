@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { approveFastagLink, fastagReconciliationScope, suggestFastagLink } from '@/features/accounting/guardedActions';
 import { useMutationGuard } from '@/session/useMutationGuard';
@@ -17,7 +15,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export default function FastagReconciliationRoute() {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const online = useConnectivityStore((state) => state.online);
   const permissions = useSessionStore((state) => state.active?.permissions ?? []);
@@ -28,24 +25,22 @@ export default function FastagReconciliationRoute() {
   const linkId = link?.generation === guard.generation ? link.id : '';
   const canReconcile = permissions.includes('fastag.manage');
   return (
-    <View style={{ flex: 1 }}>
-      <RecordList
+    <RecordList
         title={t('accounts.reconciliation')}
         path="/accounting/fastag/reconciliation"
         collection="staged_transactions"
         allowed={hasPermission(permissions, 'fastag.read', 'fastag.manage')}
         subtitle={t('accounts.reconcileNote')}
-      />
-      {canReconcile ? (
-        <View style={{ paddingHorizontal: 18, paddingBottom: 12 + insets.bottom, gap: 8, backgroundColor: colors.background }}>
+      footer={canReconcile ? (
+        <>
           {guard.error || notice ? <AppText style={{ color: colors.error }}>{guard.error ?? notice}</AppText> : null}
           <AppInput label={t('accounts.targetId')} value={stagedId} onChangeText={(value) => { setStagedId(value); setLink(undefined); }} editable={!guard.submitting} keyboardType="number-pad" />
           <AppButton disabled={guard.submitting} accessibilityState={{ busy: guard.submitting }} label={t(guard.submitting ? 'common.loading' : 'accounts.suggest')} onPress={() => { void suggest(); }} />
           <AppText muted>{linkId ? `${t('accounts.targetId')} ${linkId}` : t('accounts.reconcileNote')}</AppText>
           <AppButton label={t('accounts.approveLink')} variant="secondary" disabled={linkId === '' || guard.submitting} accessibilityState={{ busy: guard.submitting }} onPress={() => { void approve(); }} />
-        </View>
-      ) : null}
-    </View>
+        </>
+      ) : undefined}
+    />
   );
 
   async function suggest(): Promise<void> {

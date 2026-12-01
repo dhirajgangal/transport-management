@@ -1,28 +1,83 @@
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
-import { BrandMark } from '@/components/BrandMark';
 import { IconButton } from '@/components/IconButton';
+import { KitIcon, type KitIconName } from '@/components/KitIcon';
+import { useTheme } from '@/theme/ThemeProvider';
+import { layout, radius, space, touchTarget } from '@/theme/tokens';
 
-export function AppHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export type HeaderAction = { key: string; icon: KitIconName; label: string; onPress: () => void };
+
+export type AppHeaderProps = {
+  title: string;
+  subtitle?: string;
+  /** `false` on root screens, which have nowhere to go back to. */
+  back?: boolean;
+  /** Used when there is no history, for example after a deep link. */
+  fallback?: Href;
+  /** Decorative context tile, shown when there are no actions. */
+  icon?: KitIconName;
+  actions?: HeaderAction[];
+};
+
+/**
+ * The one header. Header back, Android back and the iOS gesture all pop the same stack, so a screen's
+ * unsaved-changes guard covers each of them.
+ */
+export function AppHeader({ title, subtitle, back = true, fallback = '/', icon = 'truck', actions }: AppHeaderProps) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {router.canGoBack() ? (
-        <IconButton label={t('common.back')} glyph="‹" onPress={() => router.back()} />
-      ) : (
-        <View style={{ width: 48 }} />
-      )}
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText weight="bold" style={{ fontSize: 22 }}>
+    <View
+      style={{
+        minHeight: layout.headerHeight,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        paddingHorizontal: layout.screenPadding,
+        paddingTop: space.sm,
+        paddingBottom: space.md,
+      }}
+    >
+      {back ? (
+        <IconButton
+          label={t('common.back')}
+          glyph="back"
+          onPress={() => {
+            if (router.canGoBack?.() === false) {
+              router.replace(fallback);
+              return;
+            }
+            router.back();
+          }}
+        />
+      ) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="title" accessibilityRole="header" numberOfLines={2}>
           {title}
         </AppText>
-        {subtitle ? <AppText muted style={{ fontSize: 13 }}>{subtitle}</AppText> : null}
+        {subtitle ? (
+          <AppText variant="caption" muted numberOfLines={2}>
+            {subtitle}
+          </AppText>
+        ) : null}
       </View>
-      <BrandMark size={42} />
+      {actions && actions.length > 0 ? (
+        actions.slice(0, 2).map((action) => (
+          <IconButton key={action.key} label={action.label} icon={action.icon} onPress={action.onPress} />
+        ))
+      ) : (
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={{ width: touchTarget, height: touchTarget, borderRadius: radius.tile, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <KitIcon name={icon} size={20} color={colors.primaryText} />
+        </View>
+      )}
     </View>
   );
 }

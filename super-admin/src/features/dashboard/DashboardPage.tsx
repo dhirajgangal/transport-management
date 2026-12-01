@@ -1,6 +1,6 @@
 import { Building2, CalendarClock, CircleDollarSign, LineChart } from 'lucide-react'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { fetchHealth } from '@/api/health'
@@ -26,6 +26,16 @@ function moneyLabel(rows: MoneyAmount[]): string | null {
   return rows.map((row) => `${row.currency} ${row.amount}`).join(' · ')
 }
 
+function amountOf(rows: MoneyAmount[] | undefined): number {
+  const row = rows?.find((item) => item.currency === 'INR') ?? rows?.[0]
+  return row ? Number(row.amount) : 0
+}
+
+function moneyOf(rows: MoneyAmount[] | undefined): string {
+  if (!rows || rows.length === 0) return '0.00'
+  return rows.map((row) => `${row.currency} ${row.amount}`).join(' · ')
+}
+
 function GrowthBars({ points }: { points: DashboardPayload['growth']['points'] }) {
   const max = Math.max(...points.map((point) => point.count), 1)
   return (
@@ -46,13 +56,14 @@ function LifecycleDonut({ subscriptions }: { subscriptions: DashboardPayload['su
   const parts = [
     ['active', subscriptions.active],
     ['trial', subscriptions.trial],
+    ['expired', subscriptions.expired],
+    ['cancelled', subscriptions.cancelled],
     ['pending_payment', subscriptions.pending_payment],
     ['past_due', subscriptions.past_due],
-    ['expired', subscriptions.expired],
     ['suspended', subscriptions.suspended],
-    ['cancelled', subscriptions.cancelled],
     ['none', subscriptions.none],
   ] as const
+  const required = new Set(['active', 'trial', 'expired', 'cancelled'])
   const total = parts.reduce((sum, [, value]) => sum + value, 0)
   if (total === 0) return <p className="py-8 text-sm text-[var(--muted)]">{t('dashboard.chartMissing')}</p>
   let cursor = 0
@@ -67,7 +78,7 @@ function LifecycleDonut({ subscriptions }: { subscriptions: DashboardPayload['su
         <div className="grid h-16 w-16 place-items-center rounded-full bg-[var(--surface)] text-sm font-semibold">{total}</div>
       </div>
       <ul className="min-w-0 space-y-1 text-xs">
-        {parts.filter(([, value]) => value > 0).map(([key, value]) => (
+        {parts.filter(([key, value]) => value > 0 || required.has(key)).map(([key, value]) => (
           <li key={key} className="flex justify-between gap-3">
             <span>{t(`dashboard.bucket.${key}`)}</span>
             <span className="tabular-nums">{value}</span>
@@ -93,6 +104,7 @@ export function DashboardPage() {
   const dashboard = useQuery({
     queryKey: ['platform-dashboard', from, to],
     queryFn: async ({ signal }) => (await platformDashboard({ from: from || undefined, to: to || undefined }, signal)) ?? null,
+    placeholderData: keepPreviousData,
   })
   const payload = dashboard.data?.data
   const revenue = payload ? moneyLabel(payload.revenue.contracted_mrr) : null
@@ -136,7 +148,7 @@ export function DashboardPage() {
       <KpiGrid>
         <CompactKpiCard
           label={t('dashboard.companies')}
-          hint={t('dashboard.companiesHint')}
+          hint={payload ? t('dashboard.companiesNew', { count: payload.companies.new_in_period }) : t('dashboard.companiesHint')}
           icon={<Building2 size={16} />}
           value={payload ? payload.companies.total : companies.isLoading ? <Skeleton className="h-7 w-12" /> : companies.isError ? t('common.unavailable') : <span>{companies.data?.meta.total}</span>}
         />
@@ -174,11 +186,22 @@ export function DashboardPage() {
         />
       ) : null}
       <div className="mb-4 grid gap-3.5 xl:grid-cols-[1.4fr_0.8fr]">
-        <DashboardChartCard title={t('dashboard.chartTitle')} aside={health.data ? t(`status.${health.data.data.status}`) : undefined}>
-          {payload && payload.growth.has_activity ? <GrowthBars points={payload.growth.points} /> : <UnavailableChart />}
+        <DashboardChartCard title={t('dashboard.companyGrowth')} aside={health.data ? t(`status.${health.data.data.status}`) : undefined}>
+          {payload?.company_growth ? <GrowthBars points={payload.company_growth.points} /> : payload && payload.growth.has_activity ? <GrowthBars points={payload.growth.points} /> : <UnavailableChart />}
         </DashboardChartCard>
         <DashboardChartCard title={payload ? t('dashboard.lifecycleCurrent') : t('dashboard.lifecycle')} aside={payload ? t('dashboard.currentSubscription') : t('common.unavailable')}>
           {payload ? <LifecycleDonut subscriptions={payload.subscriptions} /> : <p className="py-8 text-sm text-[var(--muted)]">{t('dashboard.subscriptionsMissing')}</p>}
+        </DashboardChartCard>
+      </div>
+      <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
+        <DashboardChartCard title={t('dashboard.revenueChart')} aside={t('dashboard.revenueChartHint')}>
+          {payload?.revenue.paid_by_month ? <GrowthBars points={payload.revenue.paid_by_month.points.map((point) => ({ month: point.month, count: amountOf(point.amounts) }))} /> : <UnavailableChart />}
+          {payload?.revenue.paid_by_month ? <p className="mt-2 text-xs text-[var(--muted)]">{payload.revenue.paid_by_month.points.map((point) => `${point.month} ${moneyOf(point.amounts)}`).join(' · ')}</p> : null}
+        </DashboardChartCard>
+        <DashboardChartCard title={t('dashboard.mrrChart')} aside={t('dashboard.mrrHint')}>
+          {payload?.revenue.mrr_by_plan && payload.revenue.mrr_by_plan.length > 0 ? (
+            <GrowthBars points={payload.revenue.mrr_by_plan.map((row) => ({ month: row.plan_name || t('common.unavailable'), count: amountOf(row.amounts) }))} />
+          ) : <p className="py-8 text-sm text-[var(--muted)]">{t('dashboard.noRecurring')}</p>}
         </DashboardChartCard>
       </div>
       <DataTableCard title={payload ? t('dashboard.expirations') : t('dashboard.renewals')} note={payload ? t('dashboard.expirationNote') : t('dashboard.renewalsNote')}>

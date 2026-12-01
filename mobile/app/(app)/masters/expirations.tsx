@@ -1,27 +1,31 @@
-import { FlatList, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api/runtime';
 import type { ClassifiedError } from '@/api/errors';
-import { AppText } from '@/components/AppText';
+import { AppScreen } from '@/components/AppScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { LoadingState } from '@/components/LoadingState';
+import { GroupedRow, ListItem } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
+import { StatusBadge } from '@/components/StatusBadge';
 import { asRecord } from '@/features/masters/contract';
+import { readableDate } from '@/features/masters/presentation';
+import { valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
+import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { layout } from '@/theme/tokens';
 
 export default function ExpirationsRoute() {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, authenticated } = useTenantScope();
   const query = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'document-expirations'),
@@ -33,39 +37,41 @@ export default function ExpirationsRoute() {
     retry: false,
   });
   const error = query.error as ClassifiedError | null;
+  const rows = (query.data ?? []).map(asRecord).filter((row): row is Record<string, unknown> => row !== null);
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top + 12, paddingHorizontal: 18 }}>
-      <AppText weight="bold" style={{ fontSize: 28 }}>{t('masters.expirations')}</AppText>
-      <AppText muted>{t('masters.expirationsSubtitle')}</AppText>
-      {query.isLoading ? <LoadingState /> : null}
-      {error?.kind === 'forbidden' ? <PermissionDeniedState onBack={() => router.back()} /> : null}
-      {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => void query.refetch()} /> : null}
-      {query.isSuccess ? (
-        <FlatList
-          data={query.data}
-          keyExtractor={(item, index) => {
-            const row = asRecord(item);
-            return `${row?.scope ?? 'doc'}-${row?.id ?? index}`;
-          }}
-          ListEmptyComponent={<EmptyState title={t('masters.emptyTitle')} body={t('masters.noExpiry')} />}
-          renderItem={({ item }) => {
-            const row = asRecord(item);
-            if (!row) {
-              return null;
-            }
-            const vehicle = asRecord(row.vehicle);
-            const driver = asRecord(row.driver);
-            const name = typeof vehicle?.registration_number === 'string' ? vehicle.registration_number : typeof driver?.name === 'string' ? driver.name : '';
-            return (
-              <View style={{ marginTop: 12, backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 4 }}>
-                <AppText weight="semibold">{String(row.document_type ?? '')}</AppText>
-                <AppText muted>{name}</AppText>
-                <AppText>{String(row.expires_on ?? '')}{row.is_expired === true ? ` • ${t('masters.ended')}` : ''}</AppText>
-              </View>
-            );
-          }}
-        />
-      ) : null}
-    </View>
+    <AppScreen padded={false} header={{ title: t('masters.expirations'), subtitle: t('masters.expirationsSubtitle'), fallback: '/(app)/more', icon: 'document' }}>
+      <FlatList
+        data={rows}
+        // Vehicle and driver documents are numbered separately.
+        keyExtractor={(row, index) => `${String(row.scope ?? 'doc')}-${String(row.id ?? index)}`}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        contentContainerStyle={{ padding: layout.screenPadding }}
+        ListHeaderComponent={
+          <View style={{ gap: layout.stackGap }}>
+            {query.isLoading ? <SkeletonLoader /> : null}
+            {error?.kind === 'forbidden' ? <PermissionDeniedState onBack={() => router.back()} /> : null}
+            {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => void query.refetch()} /> : null}
+            {query.isSuccess && rows.length === 0 ? <EmptyState title={t('masters.emptyTitle')} body={t('masters.noExpiry')} /> : null}
+          </View>
+        }
+        renderItem={({ item, index }) => {
+          const vehicle = asRecord(item.vehicle);
+          const driver = asRecord(item.driver);
+          const name = typeof vehicle?.registration_number === 'string' ? vehicle.registration_number : typeof driver?.name === 'string' ? driver.name : '';
+          const expires = typeof item.expires_on === 'string' ? readableDate(item.expires_on, locale) : '';
+          const expired = item.is_expired === true;
+          return (
+            <GroupedRow index={index} count={rows.length}>
+              <ListItem
+                icon="document"
+                title={valueLabel(t, String(item.document_type ?? ''))}
+                subtitle={[name, expires].filter(Boolean).join(' · ') || undefined}
+                right={<StatusBadge label={t(expired ? 'masters.expired' : 'masters.expiring')} tone={expired ? 'error' : 'warning'} />}
+              />
+            </GroupedRow>
+          );
+        }}
+      />
+    </AppScreen>
   );
 }

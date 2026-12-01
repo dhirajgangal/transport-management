@@ -1,22 +1,23 @@
-import { Redirect, Tabs } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { Redirect, Stack } from 'expo-router';
 import { View } from 'react-native';
 
-import { BottomTabBar } from '@/components/BottomTabBar';
 import { LoadingState } from '@/components/LoadingState';
-import { OfflineBanner } from '@/components/OfflineBanner';
-import { reachableTabOptions, screensBeyondTabBar, tabIcon, tabsForRole, type AppTab } from '@/navigation/shell';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export default function AppTabs() {
-  const { t } = useTranslation();
+/** A deep link opens with the tabs underneath, so back always has somewhere correct to go. */
+export const unstable_settings = { anchor: '(tabs)' };
+
+/**
+ * The signed-in stack. The tab screens sit at the bottom; every other screen is pushed above them,
+ * without the tab bar, and returns to wherever it was opened from.
+ */
+export default function SignedInStack() {
   const { colors } = useTheme();
   const active = useSessionStore((state) => state.active);
   const booting = useSessionStore((state) => state.booting);
   const destination = useSessionStore((state) => state.destination);
   const coherent = useSessionStore((state) => state.sessionCoherent);
-  const allowed = new Set(tabsForRole(active?.role ?? ''));
   if (!booting && destination === 'expired') {
     return <Redirect href="/expired" />;
   }
@@ -25,32 +26,7 @@ export default function AppTabs() {
   }
   return (
     <>
-      <OfflineBanner />
-      <Tabs
-        screenOptions={{ headerShown: false }}
-        tabBar={({ state, navigateToTab }) => (
-          <BottomTabBar
-            active={state.routes[state.index]?.key ?? ''}
-            tabs={state.routes
-              .filter((route) => allowed.has(route.name as AppTab))
-              .map((route) => ({
-                id: route.key,
-                label: t(labelKey(route.name)),
-                icon: tabIcon(route.name as AppTab),
-              }))}
-            onChange={(id) => navigateToTab(id)}
-          />
-        )}
-      >
-        <Tabs.Screen name="home" />
-        <Tabs.Screen name="vehicles" />
-        <Tabs.Screen name="trips" />
-        <Tabs.Screen name="accounts" />
-        <Tabs.Screen name="more" />
-        {screensBeyondTabBar.map((name) => (
-          <Tabs.Screen key={name} name={name} options={reachableTabOptions()} />
-        ))}
-      </Tabs>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
       {coherent ? null : (
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, backgroundColor: colors.background }}>
           <LoadingState />
@@ -58,20 +34,4 @@ export default function AppTabs() {
       )}
     </>
   );
-}
-
-function labelKey(name: string): 'nav.home' | 'nav.vehicles' | 'nav.trips' | 'nav.accounts' | 'nav.more' {
-  if (name === 'vehicles') {
-    return 'nav.vehicles';
-  }
-  if (name === 'trips') {
-    return 'nav.trips';
-  }
-  if (name === 'accounts') {
-    return 'nav.accounts';
-  }
-  if (name === 'more') {
-    return 'nav.more';
-  }
-  return 'nav.home';
 }

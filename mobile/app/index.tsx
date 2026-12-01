@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
-import { BrandMark } from '@/components/BrandMark';
 import { LoadingState } from '@/components/LoadingState';
 import { useSessionStore } from '@/stores/sessionStore';
+
+const truck = require('../assets/kit/highway-truck.png') as number;
 
 export default function Index() {
   const { t } = useTranslation();
@@ -23,7 +25,7 @@ export default function Index() {
     return (
       <AppScreen>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-          <BrandMark size={72} />
+          <Image source={truck} contentFit="contain" accessible={false} style={{ width: '100%', height: 180 }} />
           <AppText weight="bold" style={{ fontSize: 32, textAlign: 'center' }}>
             {t('welcome.title')}
           </AppText>

@@ -28,6 +28,11 @@ const SubscriptionDetailPage = lazy(() => import('@/features/subscriptions/Subsc
 const BillingIndexPage = lazy(() => import('@/features/billing/BillingIndexPage').then((module) => ({ default: module.BillingIndexPage })))
 const BillingPage = lazy(() => import('@/features/billing/BillingPage').then((module) => ({ default: module.BillingPage })))
 const InvoiceDetailPage = lazy(() => import('@/features/billing/InvoiceDetailPage').then((module) => ({ default: module.InvoiceDetailPage })))
+const ReportsPage = lazy(() => import('@/features/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })))
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage').then((module) => ({ default: module.NotificationsPage })))
+const SupportTicketsPage = lazy(() => import('@/features/support/SupportTicketsPage').then((module) => ({ default: module.SupportTicketsPage })))
+const TicketDetailPage = lazy(() => import('@/features/support/TicketDetailPage').then((module) => ({ default: module.TicketDetailPage })))
 const AuditLogPage = lazy(() => import('@/features/audit/AuditLogPage').then((module) => ({ default: module.AuditLogPage })))
 const AuditEventPage = lazy(() => import('@/features/audit/AuditEventPage').then((module) => ({ default: module.AuditEventPage })))
 function Page({ children }: { children: ReactNode }) {
@@ -56,6 +61,11 @@ export const router = createBrowserRouter([
           { path: 'plans/:planId', element: <Page><PlanDetailPage /></Page> },
           { path: 'features', element: <Page><FeatureCatalogPage /></Page> },
           { path: 'billing', element: <Page><BillingIndexPage /></Page> },
+          { path: 'reports', element: <Page><ReportsPage /></Page> },
+          { path: 'settings', element: <Page><SettingsPage /></Page> },
+          { path: 'notifications', element: <Page><NotificationsPage /></Page> },
+          { path: 'support', element: <Page><SupportTicketsPage /></Page> },
+          { path: 'support/:ticketId', element: <Page><TicketDetailPage /></Page> },
           { path: 'subscriptions', element: <Page><SubscriptionListPage /></Page> },
           { path: 'subscriptions/new', element: <Page><SubscriptionCreatePage /></Page> },
           { path: 'subscriptions/:companyId', element: <Page><SubscriptionDetailPage /></Page> },

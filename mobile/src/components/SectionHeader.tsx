@@ -1,14 +1,30 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { useTheme } from '@/theme/ThemeProvider';
+import { space, touchTarget } from '@/theme/tokens';
 
-export function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export function SectionHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: { label: string; onPress: () => void };
+}) {
+  const { colors } = useTheme();
   return (
-    <View style={{ gap: 4, paddingVertical: 8 }}>
-      <AppText weight="bold" style={{ fontSize: 20 }}>
-        {title}
-      </AppText>
-      {subtitle ? <AppText muted>{subtitle}</AppText> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        <AppText variant="heading" accessibilityRole="header">{title}</AppText>
+        {subtitle ? <AppText variant="caption" muted>{subtitle}</AppText> : null}
+      </View>
+      {action ? (
+        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={8} style={{ minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.md }}>
+          <AppText variant="label" numberOfLines={1} style={{ color: colors.primaryText }}>{action.label}</AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

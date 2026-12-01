@@ -1,33 +1,39 @@
+import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
+import { showSuccess } from '@/components/Toast';
+import { AppButton } from '@/components/AppButton';
+import { AppScreen } from '@/components/AppScreen';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ClassifiedError } from '@/api/errors';
+import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
+import { DateField } from '@/components/DateField';
+import { InfoNote } from '@/components/InfoNote';
+import { SelectInput } from '@/components/SelectInput';
 import { ErrorState } from '@/components/ErrorState';
-import { KitIcon } from '@/components/KitIcon';
-import { LoadingState } from '@/components/LoadingState';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SubscriptionBlockedState } from '@/components/SubscriptionBlockedState';
 import type { FieldDef, MasterDefinition } from '@/features/masters/catalog';
 import { visibleFields } from '@/features/masters/catalog';
 import { canManageMasters, compactPayload, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
 import { loadDropdowns, loadMasterRecord, submitMaster } from '@/features/masters/masterApi';
+import { isDateField } from '@/features/masters/presentation';
+import { useSendOnce } from '@/features/shared/useSendOnce';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, touchTarget } from '@/theme/tokens';
+import { layout } from '@/theme/tokens';
 
 export function MasterForm({ definition, id }: { definition: MasterDefinition; id: number | null }) {
   const mode = id === null ? 'create' : 'edit';
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
@@ -50,7 +56,10 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const values = draft ?? (existing.data ? initialValues(existing.data, fields) : {});
+  const guard = useUnsavedGuard(draft !== null);
+  const stored = existing.data ? initialValues(existing.data, fields) : {};
+  const values = draft ?? stored;
+  const sendOnce = useSendOnce();
 
   const mutation = useMutation({
     mutationFn: (body: Record<string, string>) => submitMaster(definition, mode, id, body),
@@ -59,7 +68,8 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
       if (id !== null) {
         await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id) });
       }
-      router.back();
+      showSuccess(t('common.saved'));
+      guard.leave(() => router.back());
     },
     onError: (error: ClassifiedError) => {
       const next: Record<string, string> = {};
@@ -74,40 +84,60 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
     },
   });
 
+  const header = {
+    title: mode === 'create' ? t(definition.formTitleKey) : t('masters.edit'),
+    subtitle: t(definition.subtitleKey),
+    fallback: '/(app)/home' as const,
+    icon: definition.icon,
+  };
   if (!roleMayOpenMaster(role, definition.kind) || !manage) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <PermissionDeniedState onBack={() => router.back()} />
-      </View>
+      </AppScreen>
     );
   }
   if (id !== null && existing.isLoading) {
-    return <LoadingState />;
+    return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
   }
   if (id !== null && existing.isError) {
-    return <ErrorState onRetry={() => void existing.refetch()} />;
+    return <AppScreen header={header}><ErrorState onRetry={() => void existing.refetch()} /></AppScreen>;
   }
 
   const failure = mutation.error as ClassifiedError | null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 + insets.bottom, gap: 16 }}>
-        <View style={{ backgroundColor: colors.card, paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
-            <AppText weight="bold" style={{ color: colors.primary, fontSize: 20 }}>{'‹'}</AppText>
-          </Pressable>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText weight="bold" numberOfLines={1} style={{ fontSize: 22 }}>
-              {mode === 'create' ? t(definition.formTitleKey) : t('masters.edit')}
-            </AppText>
-            <AppText muted numberOfLines={1}>{t(definition.subtitleKey)}</AppText>
-          </View>
-          <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
-            <KitIcon name={definition.icon} size={22} color={colors.primary} />
-          </View>
-        </View>
-        <View style={{ marginHorizontal: 18, backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14 }}>
+    <AppScreen
+      scroll
+      header={header}
+      footer={
+        <>
+          {localError ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{localError}</AppText> : null}
+          <AppButton
+            label={t('masters.save')}
+            trailing="›"
+            loading={mutation.isPending}
+            onPress={() => {
+                if (masterMutationBlocked(online)) {
+                  setLocalError(t('masters.offline'));
+                  return;
+                }
+                const missing = fields.find((field) => field.required && (values[field.key] ?? '').trim() === '');
+                if (missing) {
+                  setFieldErrors({ [missing.key]: t('validation.required') });
+                  // The field may be off screen, so the footer names it too.
+                  setLocalError(`${t(missing.labelKey)}: ${t('validation.required')}`);
+                  return;
+                }
+                setFieldErrors({});
+                setLocalError(null);
+                sendOnce((done) => mutation.mutate(compactPayload(values), { onSettled: done }));
+              }}
+          />
+        </>
+      }
+    >
+        <AppCard style={{ gap: layout.stackGap }}>
           {fields.map((field) => (
             <FieldInput
               key={field.key}
@@ -115,40 +145,17 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
               value={values[field.key] ?? ''}
               error={fieldErrors[field.key]}
               choices={field.optionsFrom ? options.data?.[field.optionsFrom] ?? [] : []}
+              // An emptied field is left out of the request, so a stored value cannot be cleared here.
+              clearable={!field.required && !stored[field.key]}
               onChange={(next) => setDraft({ ...values, [field.key]: next })}
             />
           ))}
-        </View>
-        {definition.kind === 'partners' ? <AppText muted style={{ paddingHorizontal: 18 }}>{t('masters.partnerLogin')}</AppText> : null}
-        {definition.kind === 'drivers' ? <AppText muted style={{ paddingHorizontal: 18 }}>{t('masters.compensationNote')}</AppText> : null}
-        {localError ? <AppText style={{ color: colors.error, paddingHorizontal: 18 }}>{localError}</AppText> : null}
-        {failure?.kind === 'subscription' ? <View style={{ paddingHorizontal: 18 }}><SubscriptionBlockedState /></View> : null}
-      </ScrollView>
-      <View style={{ paddingHorizontal: 18, paddingBottom: Math.max(insets.bottom, 12) }}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={mutation.isPending}
-          onPress={() => {
-            if (masterMutationBlocked(online)) {
-              setLocalError(t('masters.offline'));
-              return;
-            }
-            const missing = fields.find((field) => field.required && (values[field.key] ?? '').trim() === '');
-            if (missing) {
-              setFieldErrors({ [missing.key]: t('validation.required') });
-              return;
-            }
-            setFieldErrors({});
-            setLocalError(null);
-            mutation.mutate(compactPayload(values));
-          }}
-          style={{ minHeight: touchTarget, borderRadius: radius.button, backgroundColor: colors.primary, opacity: mutation.isPending ? 0.5 : 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
-        >
-          <AppText weight="semibold" style={{ color: '#FFFFFF', fontSize: 16 }}>{t('masters.save')}</AppText>
-          <AppText style={{ color: '#FFFFFF' }}>{'›'}</AppText>
-        </Pressable>
-      </View>
-    </View>
+        </AppCard>
+        {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
+        {definition.kind === 'drivers' ? <InfoNote text={t('masters.compensationNote')} /> : null}
+        {failure?.kind === 'subscription' ? <SubscriptionBlockedState /> : null}
+      {guard.dialog}
+    </AppScreen>
   );
 }
 
@@ -166,45 +173,41 @@ function FieldInput({
   value,
   error,
   choices,
+  clearable,
   onChange,
 }: {
   field: FieldDef;
   value: string;
   error?: string;
   choices: { id: number; label: string }[];
+  clearable: boolean;
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
-  const options = field.options ?? choices.map((choice) => ({ value: String(choice.id), labelKey: choice.label }));
+  const label = t(field.labelKey);
   if (field.options || field.optionsFrom) {
-    return (
-      <View style={{ gap: 8 }}>
-        <AppText weight="semibold">{t(field.labelKey)}</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {options.map((option) => {
-            const selected = value === option.value;
-            const label = field.options ? t(option.labelKey) : option.labelKey;
-            return (
-              <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => onChange(selected ? '' : option.value)} style={{ minHeight: touchTarget, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? colors.primary : colors.soft }}>
-                <AppText weight="semibold" style={{ color: selected ? '#FFFFFF' : colors.text }}>{label}</AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-        {choices.length === 0 && field.optionsFrom ? <AppText muted>{t('masters.notLoaded')}</AppText> : null}
-        {error ? <AppText style={{ color: colors.error }}>{error}</AppText> : null}
-      </View>
-    );
+    const options = field.options
+      ? field.options.map((option) => ({ id: option.value, label: t(option.labelKey) }))
+      : choices.map((choice) => ({ id: String(choice.id), label: choice.label }));
+    return <SelectInput label={label} value={value} error={error} clearable={clearable} options={options} onChange={onChange} />;
+  }
+  if (isDateField(field.key)) {
+    return <DateField label={label} value={value} error={error} clearable={clearable} onChange={onChange} />;
   }
   return (
     <AppInput
-      label={t(field.labelKey)}
+      label={label}
       value={value}
       error={error}
       onChangeText={onChange}
-      keyboardType={field.decimal ? 'decimal-pad' : 'default'}
-      placeholder={field.key.endsWith('_on') || field.key.endsWith('_date') || field.key === 'joined_on' || field.key === 'effective_at' ? t('masters.dateHint') : undefined}
+      keyboardType={field.decimal ? 'decimal-pad' : keyboardFor(field.key)}
+      autoCapitalize={field.key === 'email' ? 'none' : field.key === 'registration_number' || field.key === 'gstin' ? 'characters' : undefined}
     />
   );
+}
+
+function keyboardFor(key: string): 'default' | 'phone-pad' | 'email-address' | 'number-pad' {
+  if (key === 'mobile') return 'phone-pad';
+  if (key === 'email') return 'email-address';
+  return key === 'pin_code' || key === 'payment_terms_days' || key === 'manufacturing_year' ? 'number-pad' : 'default';
 }

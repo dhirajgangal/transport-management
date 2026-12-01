@@ -2,6 +2,7 @@
 
 namespace App\Domain\SaaS\Services;
 
+use App\Domain\Platform\Services\PlatformNotificationService;
 use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasInvoiceLine;
@@ -20,6 +21,7 @@ final class BillingService
         private readonly PaymentProviderContract $provider,
         private readonly SubscriptionLifecycleService $lifecycle,
         private readonly AuditLogger $auditLogger,
+        private readonly PlatformNotificationService $notifications,
     ) {}
 
     public function issueInvoiceForSubscription(SaasSubscription $subscription, User $actor): SaasInvoice
@@ -57,6 +59,7 @@ final class BillingService
                 'line_total' => $amount,
             ]);
             $this->auditLogger->log('saas.invoice.issued', $actor, $subscription->company_id, $invoice);
+            $this->notifications->paymentPending($invoice);
 
             return $invoice->fresh(['lines']);
         });

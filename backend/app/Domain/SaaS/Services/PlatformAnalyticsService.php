@@ -2,19 +2,25 @@
 
 namespace App\Domain\SaaS\Services;
 
+use App\Domain\Fleet\Models\Driver;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Platform\Models\SupportTicket;
 use App\Domain\SaaS\Enums\BillingInterval;
 use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasPaymentAttempt;
 use App\Domain\SaaS\Models\SaasSubscription;
+use App\Domain\Shared\Models\Attachment;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Enums\CompanyStatus;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Models\CompanyMembership;
+use App\Domain\Trips\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,7 +56,9 @@ final class PlatformAnalyticsService
                 'reason' => 'automatic_renewal_charges_enabled is false',
             ],
             'growth' => $growth,
-            'revenue' => $this->revenue(),
+            'company_growth' => $this->companyGrowth($from, $to),
+            'plans' => $this->planUsage(),
+            'revenue' => $this->revenue($from, $to),
             'runtime' => [
                 'live_gateway_enabled' => (bool) config('saas.live_gateway_enabled'),
                 'automatic_renewal_charges_enabled' => (bool) config('saas.automatic_renewal_charges_enabled'),
@@ -346,11 +354,134 @@ final class PlatformAnalyticsService
     /**
      * @return array<string, mixed>
      */
-    private function revenue(): array
+    /**
+     * @return array<string, mixed>
+     */
+    private function companyGrowth(Carbon $from, Carbon $to): array
+    {
+        $rows = Company::query()
+            ->whereBetween('created_at', [$from, $to])
+            ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as month_key, COUNT(*) as aggregate")
+            ->groupBy('month_key')
+            ->pluck('aggregate', 'month_key');
+
+        return $this->monthSeries($from, $to, $rows, 'companies_created_at');
+    }
+
+    /**
+     * @param  Collection<string, mixed>  $rows
+     * @return array<string, mixed>
+     */
+    private function monthSeries(Carbon $from, Carbon $to, $rows, string $basis): array
+    {
+        $points = [];
+        $cursor = $from->copy()->timezone('Asia/Kolkata')->startOfMonth();
+        $end = $to->copy()->timezone('Asia/Kolkata')->startOfMonth();
+        while ($cursor->lessThanOrEqualTo($end)) {
+            $key = $cursor->format('Y-m');
+            $points[] = ['month' => $key, 'count' => (int) ($rows[$key] ?? 0)];
+            $cursor->addMonth();
+        }
+
+        return [
+            'basis' => $basis,
+            'available' => true,
+            'has_activity' => collect($points)->contains(fn (array $point): bool => $point['count'] > 0),
+            'points' => $points,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function planUsage(): array
+    {
+        $subscriptions = $this->currentSubscriptions()
+            ->with('plan:id,name,code')
+            ->get([
+                'saas_subscriptions.company_id',
+                'saas_subscriptions.saas_plan_id',
+                'saas_subscriptions.status',
+                'saas_subscriptions.limits_snapshot',
+            ]);
+        if ($subscriptions->isEmpty()) {
+            return [];
+        }
+        $companyIds = $subscriptions->pluck('company_id')->unique()->all();
+        $usage = [
+            'vehicles' => $this->usageCounts(Vehicle::query()->withoutGlobalScope('company'), $companyIds),
+            'drivers' => $this->usageCounts(Driver::query()->withoutGlobalScope('company'), $companyIds),
+            'users' => $this->usageCounts(
+                CompanyMembership::query()->where('status', MembershipStatus::Active),
+                $companyIds,
+            ),
+            'storage_bytes' => $this->usageCounts(Attachment::query()->withoutGlobalScope('company'), $companyIds, 'size_bytes'),
+        ];
+        $plans = [];
+        foreach ($subscriptions as $subscription) {
+            $planId = (int) $subscription->saas_plan_id;
+            if (! isset($plans[$planId])) {
+                $plans[$planId] = [
+                    'plan_id' => $planId,
+                    'plan_name' => $subscription->plan?->name,
+                    'plan_code' => $subscription->plan?->code,
+                    'subscriptions' => 0,
+                    'active' => 0,
+                    'trial' => 0,
+                    'expired' => 0,
+                    'cancelled' => 0,
+                    'usage' => ['vehicles' => 0, 'drivers' => 0, 'users' => 0, 'storage_bytes' => 0],
+                    'limits' => ['vehicles' => 0, 'drivers' => 0, 'users' => 0, 'storage_bytes' => 0],
+                ];
+            }
+            $plans[$planId]['subscriptions']++;
+            $bucket = match ($subscription->status) {
+                SubscriptionStatus::Active => 'active',
+                SubscriptionStatus::TrialActive => 'trial',
+                SubscriptionStatus::TrialExpired, SubscriptionStatus::Expired => 'expired',
+                SubscriptionStatus::Cancelled => 'cancelled',
+                default => null,
+            };
+            if ($bucket !== null) {
+                $plans[$planId][$bucket]++;
+            }
+            $companyId = (int) $subscription->company_id;
+            foreach (['vehicles', 'drivers', 'users', 'storage_bytes'] as $resource) {
+                $plans[$planId]['usage'][$resource] += (int) ($usage[$resource][$companyId] ?? 0);
+                $limit = is_array($subscription->limits_snapshot) ? ($subscription->limits_snapshot[$resource] ?? null) : null;
+                $plans[$planId]['limits'][$resource] = $limit === null
+                    ? null
+                    : ($plans[$planId]['limits'][$resource] === null ? null : (int) $plans[$planId]['limits'][$resource] + (int) $limit);
+            }
+        }
+
+        return array_values($plans);
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  list<int>  $companyIds
+     * @return Collection<int|string, mixed>
+     */
+    private function usageCounts(Builder $query, array $companyIds, string $column = '*'): Collection
+    {
+        $aggregate = $column === '*' ? 'COUNT(*)' : 'SUM('.$column.')';
+
+        return $query->whereIn('company_id', $companyIds)
+            ->selectRaw('company_id, '.$aggregate.' as aggregate')
+            ->groupBy('company_id')
+            ->pluck('aggregate', 'company_id');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function revenue(Carbon $from, Carbon $to): array
     {
         $active = $this->currentSubscriptions()
+            ->with('plan:id,name')
             ->where('saas_subscriptions.status', SubscriptionStatus::Active->value)
-            ->get(['saas_subscriptions.currency', 'saas_subscriptions.price_snapshot', 'saas_subscriptions.billing_interval']);
+            ->get(['saas_subscriptions.saas_plan_id', 'saas_subscriptions.currency', 'saas_subscriptions.price_snapshot', 'saas_subscriptions.billing_interval']);
 
         $mrr = [];
         $excluded = 0;
@@ -379,7 +510,67 @@ final class PlatformAnalyticsService
             'synthetic_payments' => $this->paymentTotals(verifiedOnly: false, synthetic: true),
             'pending_invoices' => $this->invoiceTotals(['draft', 'issued']),
             'outstanding_invoices' => $this->invoiceTotals(['issued']),
+            'paid_by_month' => $this->paidByMonth($from, $to),
+            'mrr_by_plan' => $this->mrrByPlan($active),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paidByMonth(Carbon $from, Carbon $to): array
+    {
+        $invoices = SaasInvoice::query()->withoutGlobalScope('company')
+            ->where('status', 'paid')
+            ->whereBetween('paid_at', [$from, $to])
+            ->get(['currency', 'total', 'paid_at']);
+        $cursor = $from->copy()->timezone('Asia/Kolkata')->startOfMonth();
+        $end = $to->copy()->timezone('Asia/Kolkata')->startOfMonth();
+        $points = [];
+        while ($cursor->lessThanOrEqualTo($end)) {
+            $key = $cursor->format('Y-m');
+            $amounts = [];
+            foreach ($invoices as $invoice) {
+                if ($invoice->paid_at?->timezone('Asia/Kolkata')->format('Y-m') !== $key) {
+                    continue;
+                }
+                $currency = (string) $invoice->currency;
+                $amounts[$currency] = Money::add($amounts[$currency] ?? '0.00', (string) $invoice->total);
+            }
+            $points[] = ['month' => $key, 'amounts' => $this->moneyRows($amounts)];
+            $cursor->addMonth();
+        }
+
+        return [
+            'basis' => 'paid_invoice_totals',
+            'points' => $points,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, SaasSubscription>  $active
+     * @return list<array<string, mixed>>
+     */
+    private function mrrByPlan($active): array
+    {
+        $plans = [];
+        foreach ($active as $row) {
+            $interval = $row->billing_interval instanceof BillingInterval ? $row->billing_interval->value : $row->billing_interval;
+            if ($row->price_snapshot === null || $interval === null) {
+                continue;
+            }
+            $amount = $interval === 'yearly'
+                ? Money::divide((string) $row->price_snapshot, '12')
+                : Money::normalize((string) $row->price_snapshot);
+            $name = (string) ($row->plan?->name ?? '');
+            $plans[$name][$row->currency] = Money::add($plans[$name][$row->currency] ?? '0.00', $amount);
+        }
+        $rows = [];
+        foreach ($plans as $name => $amounts) {
+            $rows[] = ['plan_name' => $name, 'amounts' => $this->moneyRows($amounts)];
+        }
+
+        return $rows;
     }
 
     /**
@@ -441,5 +632,64 @@ final class PlatformAnalyticsService
         }
 
         return $this->moneyRows($amounts);
+    }
+
+    /**
+     * Platform aggregates only. Trip and fleet rows are counts, not tenant money.
+     *
+     * @return array<string, mixed>
+     */
+    public function reports(Carbon $from, Carbon $to): array
+    {
+        $dashboard = $this->dashboard($from, $to);
+
+        return [
+            'period' => $dashboard['period'],
+            'companies' => $dashboard['companies'],
+            'company_growth' => $dashboard['company_growth'],
+            'subscriptions' => $dashboard['subscriptions'],
+            'upcoming_period_expirations' => $dashboard['upcoming_period_expirations'],
+            'plans' => $dashboard['plans'],
+            'revenue' => [
+                'contracted_mrr' => $dashboard['revenue']['contracted_mrr'],
+                'outstanding_invoices' => $dashboard['revenue']['outstanding_invoices'],
+                'pending_invoices' => $dashboard['revenue']['pending_invoices'],
+                'paid_by_month' => $dashboard['revenue']['paid_by_month'],
+                'mrr_by_plan' => $dashboard['revenue']['mrr_by_plan'],
+            ],
+            'operations' => $this->operations($from, $to),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function operations(Carbon $from, Carbon $to): array
+    {
+        $trips = Trip::query()->withoutGlobalScope('company')
+            ->whereBetween('created_at', [$from, $to])
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->get();
+        $tickets = SupportTicket::query()
+            ->whereBetween('created_at', [$from, $to])
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->get();
+
+        return [
+            'fleet' => [
+                'vehicles' => Vehicle::query()->withoutGlobalScope('company')->count(),
+                'drivers' => Driver::query()->withoutGlobalScope('company')->count(),
+            ],
+            'trips' => $trips->map(fn ($row): array => [
+                'status' => (string) ($row->getAttributes()['status'] ?? ''),
+                'count' => (int) ($row->getAttributes()['aggregate'] ?? 0),
+            ])->values()->all(),
+            'support' => $tickets->map(fn ($row): array => [
+                'status' => (string) ($row->getAttributes()['status'] ?? ''),
+                'count' => (int) ($row->getAttributes()['aggregate'] ?? 0),
+            ])->values()->all(),
+        ];
     }
 }

@@ -61,16 +61,16 @@ const groups: { label: string; items: NavItem[] }[] = [
       { to: '/profile', label: 'nav.profile', state: 'ready' },
       { to: '/later/fleet-analytics', label: 'nav.fleetAnalytics', state: 'phase8' },
       { to: '/blocked/integration-health', label: 'nav.integrationHealth', state: 'blocked' },
-      { to: '/later/reports', label: 'nav.reports', state: 'phase8' },
+      { to: '/reports', label: 'nav.reports', state: 'ready' },
     ],
   },
   {
     label: 'common.service',
     items: [
-      { to: '/blocked/support-access', label: 'nav.supportAccess', state: 'blocked' },
-      { to: '/later/notifications', label: 'nav.notifications', state: 'phase8' },
+      { to: '/support', label: 'nav.supportAccess', state: 'ready' },
+      { to: '/notifications', label: 'nav.notifications', state: 'ready' },
       { to: '/audit', label: 'nav.audit', state: 'ready' },
-      { to: '/later/settings', label: 'nav.settings', state: 'phase8' },
+      { to: '/settings', label: 'nav.settings', state: 'ready' },
       { to: '/blocked/fastag-providers', label: 'nav.fastagProviders', state: 'blocked' },
       { to: '/blocked/gps-retention', label: 'nav.gpsRetention', state: 'blocked' },
     ],
@@ -91,12 +91,13 @@ const icons: Record<string, LucideIcon> = {
   '/profile': UserRound,
   '/later/fleet-analytics': Truck,
   '/blocked/integration-health': HeartPulse,
+  '/reports': FileBarChart,
   '/later/reports': FileBarChart,
-  '/blocked/support-access': LifeBuoy,
-  '/later/notifications': Bell,
+  '/support': LifeBuoy,
+  '/notifications': Bell,
   '/audit': Shield,
   '/later/audit': Shield,
-  '/later/settings': Settings,
+  '/settings': Settings,
   '/blocked/fastag-providers': Radio,
   '/blocked/gps-retention': Activity,
 }
@@ -106,9 +107,13 @@ const crumbs: Record<string, string> = {
   '/companies': 'nav.companies',
   '/plans': 'nav.plans',
   '/features': 'nav.features',
+  '/settings': 'nav.settings',
+  '/notifications': 'nav.notifications',
+  '/support': 'nav.supportAccess',
   '/profile': 'nav.profile',
   '/subscriptions': 'nav.subscriptions',
   '/billing': 'nav.billing',
+  '/reports': 'nav.reports',
   '/audit': 'nav.audit',
   '/users': 'nav.usersRoles',
 }
@@ -311,7 +316,7 @@ export function AppShell() {
               <Search size={15} aria-hidden="true" />
               {t('common.find')}
             </span>
-            <NotificationBell label={t('common.notificationsOff')} />
+            <NotificationBell />
             <select
               data-testid="theme-switch"
               aria-label={t('common.theme')}

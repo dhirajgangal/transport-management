@@ -174,6 +174,67 @@ class PlatformAnalyticsTest extends TestCase
         $this->getJson('/api/v1/platform/dashboard')->assertForbidden();
     }
 
+    public function test_dashboard_reports_filter_by_date_and_invoice_pdf_keeps_plan_snapshot(): void
+    {
+        $admin = $this->loginPlatformAdmin();
+        $original = $this->seedSaasPlan($admin, 'SNAP');
+        $replacement = $this->seedSaasPlan($admin, 'NOW');
+        $company = Company::factory()->create(['name' => 'Snapshot Haul', 'status' => CompanyStatus::Active]);
+        $subscription = SaasSubscription::query()->create([
+            'company_id' => $company->id,
+            'saas_plan_id' => $replacement['plan']->id,
+            'saas_plan_version_id' => $replacement['version_id'],
+            'status' => SubscriptionStatus::Active,
+            'billing_interval' => 'monthly',
+            'currency' => 'INR',
+            'price_snapshot' => '10.00',
+            'started_at' => now(),
+        ]);
+        $invoice = SaasInvoice::query()->create([
+            'company_id' => $company->id,
+            'saas_subscription_id' => $subscription->id,
+            'invoice_number' => 'INV-SNAP',
+            'currency' => 'INR',
+            'subtotal' => '100.00',
+            'tax_total' => '0.00',
+            'total' => '100.00',
+            'status' => 'paid',
+            'paid_at' => now(),
+            'price_snapshot' => [
+                'amount' => '100.00',
+                'currency' => 'INR',
+                'billing_interval' => 'yearly',
+                'plan_version_id' => $original['version_id'],
+            ],
+        ]);
+
+        $dashboard = $this->getJson('/api/v1/platform/dashboard?from=2020-01-01&to=2020-01-31')->assertOk();
+        $this->assertSame(0, $dashboard->json('data.company_growth.points.0.count'));
+        $this->assertSame([], $dashboard->json('data.revenue.paid_by_month.points.0.amounts'));
+        $current = $this->getJson('/api/v1/platform/dashboard')->assertOk();
+        $this->assertGreaterThan(0, collect($current->json('data.company_growth.points'))->sum('count'));
+        $this->assertSame('100.00', collect($current->json('data.revenue.paid_by_month.points'))->flatMap(fn (array $point) => $point['amounts'])->firstWhere('currency', 'INR')['amount']);
+        $plan = collect($current->json('data.plans'))->firstWhere('plan_id', $replacement['plan']->id);
+        $this->assertSame(1, $plan['active']);
+
+        $pdf = $this->get('/api/v1/platform/saas/invoices/'.$invoice->id.'/pdf')->assertOk();
+        $pdf->assertHeader('content-type', 'application/pdf');
+        $text = $this->pdfPageText($pdf->getContent());
+        $this->assertStringContainsString('Test SNAP', $text);
+        $this->assertStringNotContainsString('Test NOW', $text);
+        $this->assertStringContainsString('yearly', $text);
+    }
+
+    private function pdfPageText(string $pdf): string
+    {
+        $start = strpos($pdf, "stream\n");
+        $end = strpos($pdf, 'endstream', (int) $start);
+        $raw = substr($pdf, (int) $start + 7, (int) $end - ((int) $start + 7));
+        $text = gzuncompress(rtrim($raw, "\r\n"));
+
+        return str_replace("\0", '', $text === false ? '' : $text);
+    }
+
     private function subscription(
         Company $company,
         int $planId,

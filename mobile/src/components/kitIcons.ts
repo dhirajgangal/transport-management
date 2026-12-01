@@ -109,7 +109,7 @@ export const kitIcons = {
   },
   "lock": {
     "view": "0 0 24 24",
-    "d": "M8 10V6a4 4 0 0 1 8 0v4m-4 4v3"
+    "d": "M7 10h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM8 10V6a4 4 0 0 1 8 0v4m-4 4v3"
   },
   "shield": {
     "view": "0 0 24 24",

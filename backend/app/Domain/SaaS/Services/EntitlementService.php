@@ -134,10 +134,7 @@ final class EntitlementService
     {
         $catalog = SaasFeature::query()->where('code', $featureCode)->first();
         if ($catalog !== null) {
-            if (! $catalog->is_active) {
-                return null;
-            }
-
+            // Inactive blocks new plan grants. A subscription that already has the code keeps it.
             return $catalog->availability;
         }
 

@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import { Bell, CalendarRange, ChevronLeft, ChevronRight, MoreHorizontal, Search, SlidersHorizontal } from 'lucide-react'
+import { notificationUnread } from '@/api/inbox'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -248,11 +250,15 @@ export function NavChevron() {
   return <ChevronRight aria-hidden="true" size={14} className="ml-auto shrink-0 opacity-70" />
 }
 
-export function NotificationBell({ label }: { label: string }) {
+export function NotificationBell() {
+  const { t } = useTranslation()
+  const unread = useQuery({ queryKey: ['platform-notification-count'], queryFn: ({ signal }) => notificationUnread(signal) })
+  const count = unread.data?.data.unread_count ?? 0
   return (
-    <button type="button" disabled title={label} aria-label={label} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-[var(--muted)] opacity-70">
+    <Link to="/notifications" aria-label={t('notifications.title')} className="relative grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)]">
       <Bell size={15} />
-    </button>
+      {count > 0 ? <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#1264E8] px-1 text-[10px] text-white">{count}</span> : null}
+    </Link>
   )
 }
 

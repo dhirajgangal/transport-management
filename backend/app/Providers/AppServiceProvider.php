@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Platform\Services\PlatformSettingsService;
 use App\Domain\SaaS\Payments\PaymentProviderContract;
 use App\Domain\SaaS\Payments\TestPaymentProvider;
 use App\Domain\Tenancy\Models\Company;
@@ -43,5 +44,6 @@ class AppServiceProvider extends ServiceProvider
         if (in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             DB::statement('SET SESSION default_storage_engine = InnoDB');
         }
+        app(PlatformSettingsService::class)->apply();
     }
 }

@@ -1,24 +1,8 @@
 import type { KitIconName } from '@/components/KitIcon';
+import { canManagePartyLedger } from '@/features/accounting/contract';
+import { canEnterDiesel, canEnterExpenses, canManageTrips } from '@/features/operations/contract';
 
 export type AppTab = 'home' | 'vehicles' | 'trips' | 'accounts' | 'more';
-
-/** Authenticated screens that are not tab-bar items. They must stay declared without `href: null`. */
-export const screensBeyondTabBar = [
-  'drivers',
-  'diesel',
-  'expenses',
-  'parties',
-  'fuel',
-  'partners',
-  'masters',
-  'profile',
-  'finance',
-] as const;
-
-/** Expo Router redirects a tab with `href: null` back to Home. These screens stay reachable. */
-export function reachableTabOptions(): Record<string, never> {
-  return {};
-}
 
 export type ModuleId = 'vehicles' | 'drivers' | 'trips' | 'diesel' | 'expenses' | 'parties' | 'fuel';
 
@@ -63,7 +47,7 @@ export function tabsForRole(role: string): AppTab[] {
   return ['more'];
 }
 
-export function tabIcon(tab: AppTab): KitIconName {
+export function tabIcon(tab: AppTab, role = ''): KitIconName {
   if (tab === 'home') {
     return 'home';
   }
@@ -76,5 +60,29 @@ export function tabIcon(tab: AppTab): KitIconName {
   if (tab === 'accounts') {
     return 'reports';
   }
-  return 'settings';
+  return role === 'driver' ? 'profile' : 'settings';
+}
+
+/** A driver's last tab holds only their own profile and settings, so it is named for that. */
+export function tabLabelKey(tab: AppTab, role: string): 'nav.home' | 'nav.vehicles' | 'nav.trips' | 'nav.accounts' | 'nav.more' | 'nav.profile' {
+  if (tab === 'more') {
+    return role === 'driver' ? 'nav.profile' : 'nav.more';
+  }
+  return `nav.${tab}`;
+}
+
+export type QuickAction = {
+  id: 'trip' | 'diesel' | 'expense' | 'receipt';
+  href: '/(app)/trips/new' | '/(app)/diesel/new' | '/(app)/expenses/new' | '/(app)/accounts/entry?kind=receipt';
+};
+
+/** The four entry shortcuts of the reference, each shown only with the permission its form requires. */
+export function quickActionsFor(permissions: string[]): QuickAction[] {
+  const actions: (QuickAction & { allowed: boolean })[] = [
+    { id: 'trip', href: '/(app)/trips/new', allowed: canManageTrips(permissions) },
+    { id: 'diesel', href: '/(app)/diesel/new', allowed: canEnterDiesel(permissions) },
+    { id: 'expense', href: '/(app)/expenses/new', allowed: canEnterExpenses(permissions) },
+    { id: 'receipt', href: '/(app)/accounts/entry?kind=receipt', allowed: canManagePartyLedger(permissions) },
+  ];
+  return actions.filter((action) => action.allowed).map(({ id, href }) => ({ id, href }));
 }

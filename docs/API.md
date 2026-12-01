@@ -5,7 +5,7 @@
 An active linked driver profile is required. The standard and driver-prefixed lists return an empty page for an unlinked driver. Expenses require driver authorship and current parent-trip assignment. Diesel requires driver attribution and a vehicle assignment covering the fill timestamp. Trip-linked diesel also requires matching trip and vehicle authorization. Historical diesel is readable. Creates and edits require current assignment authorization. In-company detail denials return 403. Linked users requesting an ID outside the active company receive 404. [Driver Security Preflight](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
 
 Base URL (local): `http://127.0.0.1:8000/api/v1`  
-Contract: `docs/openapi.yaml` (OpenAPI 3.1) — **0.23.6** (platform invoice and payment directory, currency totals, invoice PDF; see the changelog)  
+Contract: `docs/openapi.yaml` (OpenAPI 3.1) — **0.23.10** (platform report exports; see the changelog)  
 Changelog: `docs/API_CHANGELOG.md`
 
 ## Conventions

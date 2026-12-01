@@ -1,22 +1,32 @@
-import { FlatList, Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
+import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { LoadingState } from '@/components/LoadingState';
+import { InfoNote } from '@/components/InfoNote';
+import { GroupedRow, ListItem } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
+import { StatusBadge } from '@/components/StatusBadge';
 import { loadRows } from '@/features/accounting/accountingApi';
+import { readableDate } from '@/features/masters/presentation';
 import { textOf } from '@/features/operations/contract';
+import { statusTone, valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
+import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
+
+const NAME_KEYS = ['name', 'journal_number', 'code', 'lender_name', 'provider_name', 'original_filename'] as const;
+const DATE_KEYS = ['accounting_date', 'receipt_date', 'payment_date', 'expense_date'] as const;
 
 export function RecordList({
   title,
@@ -27,6 +37,7 @@ export function RecordList({
   detailHref,
   moneyKey,
   subtitle,
+  footer,
 }: {
   title: string;
   path: string;
@@ -35,12 +46,15 @@ export function RecordList({
   createHref?: string;
   detailHref?: (id: number) => string;
   moneyKey?: string;
+  /** A rule or caveat about this list, shown above it. */
   subtitle?: string;
+  /** Extra controls pinned under the list. */
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, authenticated } = useTenantScope();
   const list = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'accounting-list', path),
@@ -48,43 +62,60 @@ export function RecordList({
     queryFn: ({ signal }) => loadRows(path, collection, signal),
     retry: false,
   });
+  const header = { title, fallback: '/(app)/accounts' as const, icon: 'reports' as const };
   if (!allowed) {
-    return <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}><PermissionDeniedState onBack={() => router.back()} /></View>;
+    return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
   const items = list.data ?? [];
+  const openNew = createHref ? () => router.push(createHref as '/(app)/accounts/chart') : undefined;
+  const controls = footer || openNew ? (
+    <>
+      {footer}
+      {openNew ? <AppButton label={t('masters.add')} trailing="›" onPress={openNew} /> : null}
+    </>
+  ) : undefined;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <AppScreen header={header} padded={false} footer={controls}>
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
-          <View style={{ gap: 8 }}>
-            <AppText weight="bold" style={{ fontSize: 28 }}>{title}</AppText>
-            {subtitle ? <AppText muted>{subtitle}</AppText> : null}
-            {list.isLoading ? <LoadingState /> : null}
+          <View style={{ gap: layout.stackGap, paddingBottom: subtitle || list.isLoading || list.isError || (list.isSuccess && items.length === 0) ? space.md : 0 }}>
+            {subtitle ? <InfoNote text={subtitle} /> : null}
+            {list.isLoading ? <SkeletonLoader /> : null}
             {list.isError ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
-            {!list.isLoading && items.length === 0 && !list.isError ? <EmptyState title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
+            {list.isSuccess && items.length === 0 ? <EmptyState title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
+          const name = NAME_KEYS.map((key) => textOf(item, key)).find(Boolean) || `#${String(item.id)}`;
+          const date = DATE_KEYS.map((key) => textOf(item, key)).find(Boolean) ?? '';
+          const kinds = [textOf(item, 'classification'), textOf(item, 'account_type')].filter(Boolean).map((value) => valueLabel(t, value));
+          const details = [...kinds, date ? readableDate(date, locale) : '', textOf(item, 'description')].filter(Boolean).join(' · ');
           const money = moneyKey ? textOf(item, moneyKey) : '';
-          const body = (
-            <View style={{ backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 4 }}>
-              <AppText weight="semibold">{textOf(item, 'name') || textOf(item, 'code') || textOf(item, 'lender_name') || textOf(item, 'provider_name') || textOf(item, 'original_filename') || `#${String(item.id)}`}</AppText>
-              {textOf(item, 'classification') ? <AppText muted>{textOf(item, 'classification')}</AppText> : null}
-              {textOf(item, 'account_type') ? <AppText muted>{textOf(item, 'account_type')}</AppText> : null}
-              {textOf(item, 'status') ? <AppText muted>{textOf(item, 'status')}</AppText> : null}
-              {money ? <AppText>{formatInr(money)}</AppText> : null}
-            </View>
+          const status = textOf(item, 'status');
+          const badge = status ? <StatusBadge label={valueLabel(t, status)} tone={statusTone(status)} /> : null;
+          return (
+            <GroupedRow index={index} count={items.length}>
+              <ListItem
+                icon="document"
+                title={name}
+                subtitle={details || undefined}
+                right={money || badge ? (
+                  <View style={{ alignItems: 'flex-end', gap: space.xs }}>
+                    {money ? <AppText weight="semibold" tabular>{formatInr(money)}</AppText> : null}
+                    {badge}
+                  </View>
+                ) : undefined}
+                onPress={detailHref ? () => router.push(detailHref(Number(item.id)) as '/(app)/accounts/chart') : undefined}
+              />
+            </GroupedRow>
           );
-          if (!detailHref) {
-            return body;
-          }
-          return <Pressable accessibilityRole="button" onPress={() => router.push(detailHref(Number(item.id)) as '/(app)/accounts/chart')}>{body}</Pressable>;
         }}
       />
-      {createHref ? <View style={{ padding: 18 }}><AppButton label={t('masters.add')} onPress={() => router.push(createHref as '/(app)/accounts/chart')} /></View> : null}
-    </View>
+    </AppScreen>
   );
 }

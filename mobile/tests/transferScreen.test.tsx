@@ -19,7 +19,7 @@ const mockValues = new Map<string, string>();
 const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
 const mockFetch = jest.fn();
 
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, usePreventRemove: () => jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/config/env', () => ({ apiBaseUrl: 'http://api.test' }));
 jest.mock('@/security/secureStore', () => ({ secureStore: { get: jest.fn(), set: jest.fn(), remove: jest.fn() } }));
@@ -248,6 +248,14 @@ describe('transfer form', () => {
     expect(field('Amount').props.value).toBe('');
     expect(button('Save')).toBeEnabled();
     expect(calls).toHaveLength(0);
+  });
+
+  it('names the source and destination choices', async () => {
+    await openForm();
+    expect(screen.getByText('From')).toBeOnTheScreen();
+    expect(screen.getByText('To')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'From: QA bank' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'To: QA bank' })).toBeOnTheScreen();
   });
 
   it.each([

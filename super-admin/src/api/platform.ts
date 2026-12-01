@@ -133,6 +133,19 @@ export type DashboardPayload = {
   }
   automatic_renewals: { available: false; reason: string }
   growth: { basis: string; available: boolean; has_activity: boolean; points: Array<{ month: string; count: number }> }
+  company_growth?: { basis: string; available: boolean; has_activity: boolean; points: Array<{ month: string; count: number }> }
+  plans?: Array<{
+    plan_id: number
+    plan_name: string | null
+    plan_code: string | null
+    subscriptions: number
+    active: number
+    trial: number
+    expired: number
+    cancelled: number
+    usage: { vehicles: number; drivers: number; users: number; storage_bytes: number }
+    limits: { vehicles: number | null; drivers: number | null; users: number | null; storage_bytes: number | null }
+  }>
   revenue: {
     definition: string
     excluded_unpriced_active: number
@@ -142,6 +155,8 @@ export type DashboardPayload = {
     synthetic_payments: MoneyAmount[]
     pending_invoices: MoneyAmount[]
     outstanding_invoices: MoneyAmount[]
+    paid_by_month?: { basis: string; points: Array<{ month: string; amounts: MoneyAmount[] }> }
+    mrr_by_plan?: Array<{ plan_name: string; amounts: MoneyAmount[] }>
   }
   runtime: { live_gateway_enabled: boolean; automatic_renewal_charges_enabled: boolean; test_provider: string }
 }
@@ -177,12 +192,42 @@ export type CompanySummary = {
 
 type CompanyStatus = 'trial' | 'active' | 'suspended' | 'expired'
 
+export type PlatformReport = {
+  period: DashboardPayload['period']
+  companies: DashboardPayload['companies']
+  company_growth: NonNullable<DashboardPayload['company_growth']>
+  subscriptions: DashboardPayload['subscriptions']
+  upcoming_period_expirations: DashboardPayload['upcoming_period_expirations']
+  plans: NonNullable<DashboardPayload['plans']>
+  revenue: Pick<DashboardPayload['revenue'], 'contracted_mrr' | 'outstanding_invoices' | 'pending_invoices' | 'paid_by_month' | 'mrr_by_plan'>
+  operations: {
+    fleet: { vehicles: number; drivers: number }
+    trips: Array<{ status: string; count: number }>
+    support: Array<{ status: string; count: number }>
+  }
+}
+
 export function platformDashboard(range: { from?: string; to?: string }, signal?: AbortSignal) {
   const params = new URLSearchParams()
   if (range.from) params.set('from', range.from)
   if (range.to) params.set('to', range.to)
   const query = params.toString()
   return apiFetch<Envelope<DashboardPayload>>(`/api/v1/platform/dashboard${query ? `?${query}` : ''}`, { signal })
+}
+
+export function platformReports(range: { from?: string; to?: string }, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (range.from) params.set('from', range.from)
+  if (range.to) params.set('to', range.to)
+  const query = params.toString()
+  return apiFetch<Envelope<PlatformReport>>(`/api/v1/platform/reports${query ? `?${query}` : ''}`, { signal })
+}
+
+export function downloadPlatformReport(format: 'xlsx' | 'pdf', range: { from?: string; to?: string }) {
+  const params = new URLSearchParams({ format })
+  if (range.from) params.set('from', range.from)
+  if (range.to) params.set('to', range.to)
+  return apiDownload(`/api/v1/platform/reports/export?${params.toString()}`)
 }
 
 export function companyStatusCounts(signal?: AbortSignal) {
@@ -249,12 +294,15 @@ export function latestInvoicePayment(payments: PaymentRow[] | undefined, invoice
   return payments?.find((attempt) => attempt.saas_invoice_id === invoiceId)
 }
 
-export function listAuditEvents(query: { page?: number; companyId?: string; action?: string }, signal?: AbortSignal) {
+export function listAuditEvents(query: { page?: number; companyId?: string; action?: string; from?: string; to?: string; actor?: string }, signal?: AbortSignal) {
   const params = new URLSearchParams()
   if (query.page) params.set('page', String(query.page))
   params.set('per_page', '25')
   if (query.companyId) params.set('company_id', query.companyId)
   if (query.action) params.set('action', query.action)
+  if (query.from) params.set('from', query.from)
+  if (query.to) params.set('to', query.to)
+  if (query.actor) params.set('actor', query.actor)
   return apiFetch<Envelope<{ audit_events: AuditEventRow[] }>>(`/api/v1/platform/audit-events?${params.toString()}`, { signal })
 }
 
@@ -376,6 +424,25 @@ export async function downloadInvoicePdf(invoiceId: number, invoiceNumber: strin
   link.download = `${invoiceNumber}.pdf`
   link.click()
   URL.revokeObjectURL(url)
+}
+
+export type PlatformSettings = {
+  default_currency: string
+  default_timezone: string
+  reminder_days: number[]
+  live_gateway_enabled: boolean
+  proration_enabled: boolean
+  grace_period_enabled: boolean
+  repeat_trial_allowed: boolean
+  automatic_renewal_charges_enabled: boolean
+}
+
+export function platformSettings(signal?: AbortSignal) {
+  return apiFetch<Envelope<{ settings: PlatformSettings }>>('/api/v1/platform/settings', { signal })
+}
+
+export function savePlatformSettings(body: PlatformSettings) {
+  return apiFetch<Envelope<{ settings: PlatformSettings }>>('/api/v1/platform/settings', { method: 'PUT', json: body })
 }
 
 export function enableEnforcement(companyId: number) {

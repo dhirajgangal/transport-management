@@ -1,33 +1,47 @@
-import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { getSubscriptionCurrent } from '@/api/auth';
 import { api } from '@/api/runtime';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { AppScreen } from '@/components/AppScreen';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { FinancialSummaryCard } from '@/components/FinancialSummaryCard';
+import { ListGroup, ListItem } from '@/components/ListItem';
+import { SectionHeader } from '@/components/SectionHeader';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
+import { StatisticCard, useCountUp } from '@/components/StatisticCard';
 import { loadObject } from '@/features/accounting/accountingApi';
 import { canReadAccounting, reportOutstanding } from '@/features/accounting/contract';
+import { valueLabel } from '@/features/shared/labels';
+import { DriverHome } from '@/features/home/DriverHome';
+import { entryActionArtwork, entryActionLabelKey } from '@/features/home/entryActions';
+import { TileGrid } from '@/features/home/QuickActions';
 import { readPageMeta } from '@/features/masters/contract';
-import { textOf } from '@/features/operations/contract';
-import { loadRecentTrips } from '@/features/operations/operationsApi';
-import { AppText } from '@/components/AppText';
-import { KitIcon, type KitIconName } from '@/components/KitIcon';
-import { modulesForRole, type ModuleLink } from '@/navigation/shell';
+import { canManageTrips, textOf } from '@/features/operations/contract';
+import { loadRecentTrips, loadTrips } from '@/features/operations/operationsApi';
+import { TripRow } from '@/features/operations/TripRow';
+import { modulesForRole, quickActionsFor } from '@/navigation/shell';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
+/** One home route: a driver works from their trip, the business roles from the company's figures. */
 export function OwnerDashboard() {
+  const { role } = useTenantScope();
+  return role === 'driver' ? <DriverHome /> : <BusinessHome />;
+}
+
+function BusinessHome() {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const user = useSessionStore((state) => state.user);
@@ -65,9 +79,17 @@ export function OwnerDashboard() {
     retry: false,
   });
   const recent = useQuery({
-    queryKey: tenantKey({ userId, companyId }, 'dashboard-recent-trips', role),
+    queryKey: tenantKey({ userId, companyId }, 'trips', 'home-recent', role),
     enabled: authenticated,
     queryFn: ({ signal }) => loadRecentTrips(role, signal),
+    retry: false,
+  });
+  // Staff start from the completed trips that are waiting to be verified.
+  const verifier = authenticated && role === 'office_staff' && canManageTrips(permissions);
+  const toVerify = useQuery({
+    queryKey: tenantKey({ userId, companyId }, 'trips', 'home-to-verify', role),
+    enabled: verifier,
+    queryFn: ({ signal }) => loadTrips({ page: 1, status: 'completed', role }, signal),
     retry: false,
   });
   const receivables = useQuery({
@@ -80,235 +102,124 @@ export function OwnerDashboard() {
     },
     retry: false,
   });
-  const refreshing = vehicles.isRefetching || operations.isRefetching || subscription.isRefetching || recent.isRefetching || receivables.isRefetching;
+  const refreshing = vehicles.isRefetching || operations.isRefetching || subscription.isRefetching || recent.isRefetching || receivables.isRefetching || toVerify.isRefetching;
+  const unavailable = t('dashboard.unavailableValue');
+  const vehicleCount = useCountUp(vehicles.isError ? null : vehicles.data);
+  const tripCount = useCountUp(operations.isError ? null : operations.data);
+  const accountingAllowed = canReadAccounting(permissions);
+  const outstandingKnown = accountingAllowed && !receivables.isError && !receivables.isLoading;
+  const quick = quickActionsFor(permissions);
+  const trips = recent.data?.items ?? [];
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void vehicles.refetch(); void operations.refetch(); void subscription.refetch(); void recent.refetch(); void receivables.refetch(); }} tintColor={colors.primary} />}
-      contentContainerStyle={{ paddingBottom: 28 + insets.bottom, gap: 16 }}
+    <AppScreen
+      scroll
+      edges={['top']}
+      header={{
+        title: t('home.greeting', { name: user?.name ?? '' }),
+        subtitle: `${active?.company.name ?? ''} • ${month}`,
+        back: false,
+        icon: 'truck',
+        actions: [{ key: 'vehicles', icon: 'truck', label: t('modules.vehicles'), onPress: () => router.push('/(app)/vehicles') }],
+      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            // `refetch` ignores `enabled`, so only the queries this role may run are repeated.
+            void recent.refetch();
+            if (owner) { void vehicles.refetch(); void operations.refetch(); void subscription.refetch(); }
+            if (owner && accountingAllowed) { void receivables.refetch(); }
+            if (verifier) { void toVerify.refetch(); }
+          }}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
     >
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.line,
-          paddingHorizontal: 18,
-          paddingTop: 8,
-          paddingBottom: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <IconTile name="truck" />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <AppText weight="bold" numberOfLines={1} style={{ fontSize: 22 }}>
-            {t('home.greeting', { name: user?.name ?? '' })}
-          </AppText>
-          <AppText muted numberOfLines={1}>
-            {active?.company.name} • {month}
-          </AppText>
-        </View>
-        {role === 'driver' ? (
-          <View style={{ width: 48 }} />
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('modules.vehicles')} onPress={() => router.push('/(app)/vehicles')}>
-            <IconTile name="truck" />
-          </Pressable>
-        )}
-      </View>
-
-      <View style={{ paddingHorizontal: 18, gap: 16 }}>
-        {owner ? <IncomeCard /> : null}
-        {owner ? (
-          <View style={{ gap: 12 }}>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <StatTile label={t('dashboard.totalVehicles')} value={countText(vehicles.data, vehicles.isError || vehicles.isLoading, t('dashboard.unavailableValue'))} />
-              <StatTile label={t('dashboard.runningTrips')} value={countText(operations.data, operations.isError || operations.isLoading, t('dashboard.unavailableValue'))} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <StatTile label={t('dashboard.preliminary')} note={t('dashboard.notFinal')} value={t('dashboard.unavailableValue')} />
-              <StatTile label={t('dashboard.outstanding')} note={t('accounts.recognisedOnly')} value={receivables.isError || receivables.isLoading ? t('dashboard.unavailableValue') : formatInr(receivables.data ?? null)} />
-            </View>
-          </View>
-        ) : null}
-
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText weight="bold" style={{ fontSize: 18 }}>
-            {t('dashboard.modules')}
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {modules.map((item) => (
-            <ModuleTile key={item.id} item={item} onPress={() => router.push(item.href)} />
-          ))}
-        </View>
-
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText weight="bold" style={{ fontSize: 18 }}>
-            {t('dashboard.today')}
-          </AppText>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/trips')}>
-            <AppText weight="semibold" style={{ color: colors.primary }}>
-              {t('dashboard.seeAll')}
-            </AppText>
-          </Pressable>
-        </View>
-        {(recent.data?.items.length ?? 0) === 0 ? (
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: colors.line,
-              padding: 16,
-              flexDirection: 'row',
-              gap: 12,
-              alignItems: 'center',
-            }}
+      {owner ? (
+        <>
+          <AnimatedPressable
+            scale="card"
+            disabled={!accountingAllowed}
+            accessibilityLabel={`${t('dashboard.outstanding')} ${outstandingKnown ? formatInr(receivables.data ?? null) : t('dashboard.figureUnavailable')}`}
+            onPress={() => router.push('/(app)/accounts')}
           >
-            <IconTile name="trip" />
-            <AppText muted style={{ flex: 1 }}>
-              {recent.isLoading || recent.isError ? t('dashboard.figureUnavailable') : t('dashboard.noWork')}
-            </AppText>
+            <FinancialSummaryCard
+              label={t('dashboard.outstanding')}
+              value={outstandingKnown ? formatInr(receivables.data ?? null) : unavailable}
+              note={outstandingKnown ? t('accounts.recognisedOnly') : t('dashboard.figureUnavailable')}
+            />
+          </AnimatedPressable>
+          <View style={{ flexDirection: 'row', gap: layout.stackGap }}>
+            <StatisticCard label={t('dashboard.totalVehicles')} value={countText(vehicleCount, unavailable)} onPress={() => router.push('/(app)/vehicles')} />
+            <StatisticCard label={t('dashboard.runningTrips')} value={countText(tripCount, unavailable)} onPress={() => router.push('/(app)/trips')} />
           </View>
-        ) : recent.data?.items.map((item) => (
-          <Pressable
-            key={String(item.id)}
-            accessibilityRole="button"
-            onPress={() => router.push(`/(app)/trips/${String(item.id)}`)}
-            style={{
-              backgroundColor: colors.card,
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: colors.line,
-              padding: 16,
-              flexDirection: 'row',
-              gap: 12,
-              alignItems: 'center',
-            }}
-          >
-            <IconTile name="trip" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText weight="semibold">{textOf(item, 'trip_number') || `#${String(item.id)}`}</AppText>
-              <AppText muted>{textOf(item, 'status')}</AppText>
-            </View>
-          </Pressable>
-        ))}
-
-        {owner ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/subscription')}>
-            <View style={{ backgroundColor: colors.soft, borderRadius: radius.input, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-              <KitIcon name="subscription" size={18} color={colors.primary} />
-              <AppText style={{ flex: 1 }}>
-                {t('dashboard.plan')}
-                {' • '}
-                {subscription.data?.status ?? t('dashboard.figureUnavailable')}
-              </AppText>
-            </View>
-          </Pressable>
-        ) : null}
-        <AppText muted style={{ textAlign: 'center', fontSize: 11 }}>
-          {t('dashboard.footer')}
-        </AppText>
-      </View>
-    </ScrollView>
-  );
-}
-
-function countText(value: number | null | undefined, unavailable: boolean, fallback: string): string {
-  if (unavailable || value === null || value === undefined) {
-    return fallback;
-  }
-  return String(value);
-}
-
-function IncomeCard() {
-  const { t } = useTranslation();
-  const [width, setWidth] = useState(0);
-  return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height: 168, borderRadius: 22, overflow: 'hidden' }}>
-      {width > 0 ? (
-        <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={width} height={168}>
-          <Defs>
-            <LinearGradient id="income" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor="#1264E8" />
-              <Stop offset="1" stopColor="#38BDF8" />
-            </LinearGradient>
-          </Defs>
-          <Rect width={width} height={168} rx={22} fill="url(#income)" />
-        </Svg>
+          <View style={{ flexDirection: 'row', gap: layout.stackGap }}>
+            <StatisticCard label={t('dashboard.recognisedIncome')} value={unavailable} note={t('dashboard.figureUnavailable')} />
+            <StatisticCard label={t('dashboard.preliminary')} value={unavailable} note={t('dashboard.notFinal')} />
+          </View>
+        </>
       ) : null}
-      <View style={{ flex: 1, padding: 18, justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-          <AppText style={{ color: '#F0F6FF', flex: 1 }}>{t('dashboard.recognisedIncome')}</AppText>
-          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-            <KitIcon name="analytics" size={18} color="#FFFFFF" />
-          </View>
-        </View>
-        <AppText weight="bold" style={{ color: '#FFFFFF', fontSize: 32 }}>
-          {t('dashboard.unavailableValue')}
-        </AppText>
-        <AppText style={{ color: '#E5EFFC' }}>{t('dashboard.figureUnavailable')}</AppText>
+
+      {verifier ? (
+        <>
+          <FinancialSummaryCard
+            artwork={false}
+            label={t('dashboard.toVerify')}
+            value={typeof toVerify.data?.total === 'number' ? String(toVerify.data.total) : unavailable}
+            note={toVerify.isError ? t('dashboard.figureUnavailable') : undefined}
+          />
+          {(toVerify.data?.items.length ?? 0) > 0 ? (
+            <ListGroup>
+              {(toVerify.data?.items ?? []).slice(0, 5).map((item) => (
+                <TripRow key={textOf(item, 'id')} trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
+              ))}
+            </ListGroup>
+          ) : null}
+        </>
+      ) : null}
+
+      {quick.length > 0 ? (
+        <>
+          <SectionHeader title={t('dashboard.modules')} />
+          <TileGrid
+            tiles={quick.map((item) => ({ key: item.id, label: t(entryActionLabelKey[item.id]), image: entryActionArtwork[item.id], onPress: () => router.push(item.href) }))}
+          />
+        </>
+      ) : null}
+
+      <SectionHeader title={t('dashboard.today')} action={{ label: t('dashboard.seeAll'), onPress: () => router.push('/(app)/trips') }} />
+      {recent.isLoading ? <SkeletonLoader rows={3} /> : null}
+      {recent.isError ? <ErrorState onRetry={() => { void recent.refetch(); }} /> : null}
+      {recent.isSuccess && trips.length === 0 ? <EmptyState icon="trip" title={t('ops.emptyTitle')} body={t('dashboard.noWork')} /> : null}
+      {trips.length > 0 ? (
+        <ListGroup>
+          {trips.map((item) => (
+            <TripRow key={textOf(item, 'id')} trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
+          ))}
+        </ListGroup>
+      ) : null}
+
+      <SectionHeader title={t('dashboard.allModules')} />
+      <View style={{ marginBottom: space.xs }}>
+        <TileGrid tiles={modules.map((item) => ({ key: item.id, label: t(`modules.${item.id}`), icon: item.icon, onPress: () => router.push(item.href) }))} />
       </View>
-    </View>
+
+      {owner ? (
+        <ListGroup>
+          <ListItem
+            icon="subscription"
+            title={t('dashboard.plan')}
+            subtitle={subscription.data?.status ? valueLabel(t, subscription.data.status) : t('dashboard.figureUnavailable')}
+            onPress={() => router.push('/subscription')}
+          />
+        </ListGroup>
+      ) : null}
+    </AppScreen>
   );
 }
 
-function StatTile({ label, note, value }: { label: string; note?: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: colors.card,
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.line,
-        padding: 14,
-        gap: 6,
-        minHeight: 92,
-      }}
-    >
-      <AppText muted>{label}</AppText>
-      <AppText weight="bold" style={{ fontSize: 22 }}>
-        {value}
-      </AppText>
-      {note ? <AppText muted style={{ fontSize: 12 }}>{note}</AppText> : null}
-    </View>
-  );
-}
-
-function ModuleTile({ item, onPress }: { item: ModuleLink; onPress: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t(`modules.${item.id}`)}
-      onPress={onPress}
-      style={{ width: '25%', alignItems: 'center', gap: 8, paddingVertical: 8, minHeight: 88 }}
-    >
-      <IconTile name={item.icon} />
-      <AppText style={{ textAlign: 'center', fontSize: 12 }}>{t(`modules.${item.id}`)}</AppText>
-    </Pressable>
-  );
-}
-
-function IconTile({ name }: { name: KitIconName }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        backgroundColor: colors.soft,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <KitIcon name={name} size={22} color={colors.primary} />
-    </View>
-  );
+function countText(value: number | null, fallback: string): string {
+  return value === null ? fallback : String(value);
 }

@@ -10,7 +10,7 @@ export function LoadingState({ label }: { label?: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
       <ActivityIndicator color={colors.primary} size="large" />
-      <AppText>{label ?? t('common.loading')}</AppText>
+      <AppText style={{ alignSelf: 'stretch', textAlign: 'center' }}>{label ?? t('common.loading')}</AppText>
     </View>
   );
 }

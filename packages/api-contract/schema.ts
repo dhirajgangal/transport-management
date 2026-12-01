@@ -554,6 +554,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform aggregate reports
+         * @description Company growth, subscription lifecycle, SaaS MRR and outstanding invoices, plan usage, expirations, and fleet, trip, and support counts. Tenant ledgers are not included.
+         */
+        get: operations["getPlatformReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the platform report
+         * @description Excel or PDF of the same aggregates. No tenant financial lines.
+         */
+        get: operations["getPlatformReportsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/dashboard": {
         parameters: {
             query?: never;
@@ -5198,6 +5238,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Company support tickets
+         * @description Tenant session. Owner and office staff see only their company. Drivers are refused.
+         */
+        get: operations["getSupportTickets"];
+        put?: never;
+        /**
+         * Open a company support ticket
+         * @description Tenant session. Creates an in-app platform notification. No email, SMS, or push.
+         */
+        post: operations["postSupportTickets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{ticket}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company support ticket */
+        get: operations["getSupportTicketsByTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{ticket}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reply to a company support ticket */
+        post: operations["postSupportTicketsByTicketReplies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform notifications
+         * @description In-app alerts for platform admins. Email, SMS, and push are not sent.
+         */
+        get: operations["getPlatformNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread platform notification count */
+        get: operations["getPlatformNotificationsUnreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark every platform notification read
+         * @description Read state is per platform user. Support may mark notifications read.
+         */
+        post: operations["postPlatformNotificationsReadAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/notifications/{notification}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one platform notification read */
+        post: operations["postPlatformNotificationsByNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All company support tickets */
+        get: operations["getPlatformSupportTickets"];
+        put?: never;
+        /**
+         * Open a support ticket for a company
+         * @description Super admin and support may write tickets. Other platform writes stay read-only for support.
+         */
+        post: operations["postPlatformSupportTickets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/support/tickets/{ticket}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Support ticket */
+        get: operations["getPlatformSupportTicketsByTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update ticket priority, status, or resolution */
+        patch: operations["patchPlatformSupportTicketsByTicket"];
+        trace?: never;
+    };
+    "/platform/support/tickets/{ticket}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Platform reply */
+        post: operations["postPlatformSupportTicketsByTicketReplies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform settings
+         * @description Platform session. Currency, timezone, and reminder days. Live gateway, proration, grace, repeat trial, and automatic renewal charges stay off.
+         */
+        get: operations["getPlatformSettings"];
+        /**
+         * Save platform settings
+         * @description Platform session. Currency must be INR. Enabling the live gateway or proration is rejected.
+         */
+        put: operations["putPlatformSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/saas/features": {
         parameters: {
             query?: never;
@@ -5213,7 +5465,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert feature
-         * @description Platform session (cookie + CSRF) and platform middleware. Upsert feature.
+         * @description Platform session. Updates an engineering-defined feature code. Unknown codes are rejected. Availability stays the catalog value. Existing subscription snapshots are not rewritten.
          */
         post: operations["postPlatformSaasFeatures"];
         delete?: never;
@@ -6776,6 +7028,107 @@ export interface components {
                 };
             };
         };
+        SupportTicketCreate: {
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            priority?: "low" | "normal" | "high";
+        };
+        SupportTicketUpdate: {
+            /** @enum {string} */
+            priority?: "low" | "normal" | "high";
+            /** @enum {string} */
+            status?: "open" | "pending" | "resolved";
+            resolution?: string | null;
+        };
+        SupportTicket: {
+            id: number;
+            number: string;
+            subject: string;
+            priority: string;
+            status: string;
+            resolution?: string | null;
+            company?: Record<string, never> | null;
+            updated_at?: string | null;
+            messages?: Record<string, never>[];
+        };
+        SupportTicketListResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                tickets: components["schemas"]["SupportTicket"][];
+            };
+        };
+        SupportTicketResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                ticket: components["schemas"]["SupportTicket"];
+            };
+        };
+        PlatformNotification: {
+            id: number;
+            type: string;
+            title: string;
+            body?: string;
+            audience?: string;
+            read: boolean;
+            created_at?: string | null;
+        };
+        PlatformNotificationListResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                notifications: components["schemas"]["PlatformNotification"][];
+            };
+            meta: {
+                unread_count?: number;
+            };
+        };
+        UnreadCountResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                unread_count: number;
+            };
+        };
+        PlatformReportResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                period?: Record<string, never>;
+                companies?: Record<string, never>;
+                company_growth?: Record<string, never>;
+                subscriptions?: Record<string, never>;
+                plans?: Record<string, never>[];
+                revenue?: Record<string, never>;
+                operations?: Record<string, never>;
+                upcoming_period_expirations?: Record<string, never>;
+            };
+        };
+        PlatformSettings: {
+            /** @enum {string} */
+            default_currency?: "INR";
+            default_timezone?: string;
+            reminder_days?: number[];
+            /** @constant */
+            live_gateway_enabled?: false;
+            /** @constant */
+            proration_enabled?: false;
+            /** @constant */
+            grace_period_enabled?: false;
+            /** @constant */
+            repeat_trial_allowed?: false;
+            /** @constant */
+            automatic_renewal_charges_enabled?: false;
+        };
+        PlatformSettingsResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                settings: components["schemas"]["PlatformSettings"];
+            };
+        };
         /** @description FeatureCatalogService::list. operational is false when availability is planned or the row is inactive. */
         SaasFeature: {
             code: string;
@@ -6785,6 +7138,7 @@ export interface components {
             /** @enum {string} */
             availability: "planned" | "implemented" | "available";
             is_active: boolean;
+            sort_order?: number;
             operational: boolean;
         };
         SaasFeatureListResponse: {
@@ -7237,7 +7591,26 @@ export interface components {
                     synthetic_payments: components["schemas"]["MoneyByCurrency"][];
                     pending_invoices?: components["schemas"]["MoneyByCurrency"][];
                     outstanding_invoices?: components["schemas"]["MoneyByCurrency"][];
+                    paid_by_month?: {
+                        basis?: string;
+                        points?: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                    mrr_by_plan?: {
+                        [key: string]: unknown;
+                    }[];
                 };
+                company_growth?: {
+                    basis?: string;
+                    has_activity?: boolean;
+                    points?: {
+                        [key: string]: unknown;
+                    }[];
+                };
+                plans?: {
+                    [key: string]: unknown;
+                }[];
                 runtime: {
                     live_gateway_enabled?: boolean;
                     automatic_renewal_charges_enabled?: boolean;
@@ -8551,6 +8924,10 @@ export interface operations {
             query?: {
                 company_id?: number;
                 action?: string;
+                from?: string;
+                to?: string;
+                /** @description Actor user id, or a name fragment. */
+                actor?: string;
                 per_page?: number;
                 page?: number;
             };
@@ -8629,6 +9006,69 @@ export interface operations {
             };
             /** @description Missing event */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformReports: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aggregates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformReportResponse"];
+                };
+            };
+            /** @description Invalid date range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformReportsExport: {
+        parameters: {
+            query: {
+                format: "xlsx" | "pdf";
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description xlsx or pdf file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid format or date range */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20721,6 +21161,478 @@ export interface operations {
                 };
             };
             /** @description Validation, conflict or blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSupportTickets: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "all" | "open" | "pending" | "resolved";
+                page?: number;
+                per_page?: number;
+            };
+            header: {
+                "X-Company-Id": number;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tickets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketListResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postSupportTickets: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Company-Id": number;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketCreate"];
+            };
+        };
+        responses: {
+            /** @description Created ticket */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSupportTicketsByTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Company-Id": number;
+            };
+            path: {
+                ticket: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+            /** @description Not in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postSupportTicketsByTicketReplies: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Company-Id": number;
+            };
+            path: {
+                ticket: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ticket with replies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+            /** @description Not in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformNotifications: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "all" | "read" | "unread";
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications and unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformNotificationListResponse"];
+                };
+            };
+        };
+    };
+    getPlatformNotificationsUnreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    postPlatformNotificationsReadAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Count is zero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    postPlatformNotificationsByNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated unread count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+            /** @description Missing notification */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformSupportTickets: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "all" | "open" | "pending" | "resolved";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tickets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketListResponse"];
+                };
+            };
+        };
+    };
+    postPlatformSupportTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketCreate"] & {
+                    company_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created ticket */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformSupportTicketsByTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+        };
+    };
+    patchPlatformSupportTicketsByTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+            /** @description Resolution required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    postPlatformSupportTicketsByTicketReplies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ticket with replies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketResponse"];
+                };
+            };
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current platform settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettingsResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettingsResponse"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Invalid or locked setting */
             422: {
                 headers: {
                     [name: string]: unknown;

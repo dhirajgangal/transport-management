@@ -13,13 +13,13 @@ export default function FinanceRoute() {
   const role = useSessionStore((state) => state.active?.role ?? '');
   if (!canAccessArea(role, 'owner')) {
     return (
-      <AppScreen edges={['top']}>
+      <AppScreen header={{ title: t('profile.finance'), fallback: '/(app)/more' }}>
         <PermissionDeniedState onBack={() => router.back()} />
       </AppScreen>
     );
   }
   return (
-    <AppScreen edges={['top']}>
+    <AppScreen header={{ title: t('profile.finance'), fallback: '/(app)/more' }}>
       <EmptyState title={t('home.unavailableTitle')} body={t('home.unavailableBody')} />
     </AppScreen>
   );

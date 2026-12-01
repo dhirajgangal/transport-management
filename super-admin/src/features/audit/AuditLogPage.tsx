@@ -6,10 +6,7 @@ import { ApiRequestError } from '@/api/errors'
 import { listAuditEvents } from '@/api/platform'
 import {
   DataTableCard,
-  DateRangeFilter,
-  FilterButton,
   PlatformPageHeader,
-  SearchField,
   TablePagination,
   TableRowActions,
   TableToolbar,
@@ -24,12 +21,15 @@ export function AuditLogPage() {
   const [page, setPage] = useState(1)
   const [companyId, setCompanyId] = useState('')
   const [action, setAction] = useState('')
-  const [submitted, setSubmitted] = useState({ companyId: '', action: '' })
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [actor, setActor] = useState('')
+  const [submitted, setSubmitted] = useState({ companyId: '', action: '', from: '', to: '', actor: '' })
   // The API casts company_id to an integer, so text such as "abc" would silently search company 0.
   const companyInvalid = companyId.trim() !== '' && !/^[1-9]\d{0,18}$/.test(companyId.trim())
   const audit = useQuery({
-    queryKey: ['platform-audit', page, submitted.companyId, submitted.action],
-    queryFn: ({ signal }) => listAuditEvents({ page, companyId: submitted.companyId, action: submitted.action }, signal),
+    queryKey: ['platform-audit', page, submitted],
+    queryFn: ({ signal }) => listAuditEvents({ page, companyId: submitted.companyId, action: submitted.action, from: submitted.from, to: submitted.to, actor: submitted.actor }, signal),
   })
   const total = audit.data?.meta?.total ?? 0
   const perPage = audit.data?.meta?.per_page ?? 25
@@ -62,7 +62,7 @@ export function AuditLogPage() {
                 event.preventDefault()
                 if (companyInvalid) return
                 setPage(1)
-                setSubmitted({ companyId: companyId.trim(), action: action.trim() })
+                setSubmitted({ companyId: companyId.trim(), action: action.trim(), from: dateFrom, to: dateTo, actor: actor.trim() })
               }}
             >
               <label className="text-sm">
@@ -73,12 +73,12 @@ export function AuditLogPage() {
                 <span className="sr-only">{t('saas.actionFilter')}</span>
                 <TextField aria-label={t('saas.actionFilter')} placeholder={t('saas.actionFilter')} value={action} onChange={(event) => setAction(event.target.value)} />
               </label>
+              <TextField aria-label={t('reports.actor')} placeholder={t('reports.actor')} value={actor} onChange={(event) => setActor(event.target.value)} />
+              <input aria-label={t('dashboard.rangeFrom')} className="rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[13px]" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+              <input aria-label={t('dashboard.rangeTo')} className="rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[13px]" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
               <Button type="submit" disabled={companyInvalid}>{t('common.filters')}</Button>
               <span id="audit-company-error" className="basis-full"><FieldError>{companyInvalid ? t('saas.companyIdInvalid') : undefined}</FieldError></span>
             </form>
-            <SearchField label={t('common.search')} value="" onChange={() => undefined} disabled />
-            <DateRangeFilter label={t('common.dateRange')} reason={t('saas.dateOff')} />
-            <FilterButton label={t('common.filters')} reason={t('saas.filtersOff')} />
           </TableToolbar>
         )}
         footer={(

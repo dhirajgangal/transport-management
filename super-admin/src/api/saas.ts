@@ -30,3 +30,15 @@ export function createPlanVersion(planId: number, body: SaasPlanVersionInput) {
 export function listFeatures(signal?: AbortSignal) {
   return apiFetch<SaasFeatureListResponse>('/api/v1/platform/saas/features', { signal })
 }
+
+export function saveFeature(body: {
+  code: string
+  name: string
+  description?: string | null
+  module_group?: string | null
+  availability: string
+  is_active: boolean
+  sort_order: number
+}) {
+  return apiFetch<SaasFeatureListResponse>('/api/v1/platform/saas/features', { method: 'POST', json: body })
+}

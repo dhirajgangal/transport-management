@@ -13,7 +13,6 @@ export default function JournalsRoute() {
       path="/accounting/journal-entries?per_page=50"
       collection="journal_entries"
       allowed={canReadAccounting(permissions)}
-      subtitle={t('accounts.confirmBody')}
     />
   );
 }

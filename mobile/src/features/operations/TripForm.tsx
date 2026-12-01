@@ -1,21 +1,27 @@
 import { useOperationRequest } from '@/session/useOperationRequest';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { shouldEndSession } from '@/api/errors';
 import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
+import { AppCard } from '@/components/AppCard';
+import { AppScreen } from '@/components/AppScreen';
+import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { DateField } from '@/components/DateField';
+import { EmptyState } from '@/components/EmptyState';
+import { ErrorState } from '@/components/ErrorState';
+import { SectionHeader } from '@/components/SectionHeader';
+import { SelectInput } from '@/components/SelectInput';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
+import { showSuccess } from '@/components/Toast';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
-import { LoadingState } from '@/components/LoadingState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SubscriptionBlockedState } from '@/components/SubscriptionBlockedState';
 import { loadDropdowns } from '@/features/masters/masterApi';
-import { ChoiceChips } from '@/features/operations/ChoiceChips';
 import {
   canManageTrips,
   correctionReasonRequired,
@@ -25,16 +31,17 @@ import {
   tripEditable,
 } from '@/features/operations/contract';
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
+import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
+import { space } from '@/theme/tokens';
 
 export function TripForm({ id }: { id: number | null }) {
   const mode = id === null ? 'create' : 'edit';
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const client = useQueryClient();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
@@ -82,6 +89,16 @@ export function TripForm({ id }: { id: number | null }) {
     setNotes(textOf(seeded, 'notes'));
   }
 
+  const [confirmingDraft, setConfirmingDraft] = useState(false);
+  const sending = useRef(false);
+  const initial = (key: string) => (seeded ? textOf(seeded, key) : '');
+  const editedExisting = mode === 'edit' && seededId !== null && (
+    partyId !== initial('party_id') || originId !== initial('origin_location_id') || destinationId !== initial('destination_location_id')
+    || startDate !== initial('planned_start_date') || endDate !== initial('planned_end_date') || freight !== initial('freight_amount')
+    || loading !== initial('loading_details') || unloading !== initial('unloading_details') || notes !== initial('notes') || reason !== ''
+  );
+  const entered = [vehicleId, driverId, partyId, originId, destinationId, startDate, endDate, freight.trim(), loading, unloading, notes].some((value) => value !== '');
+  const guard = useUnsavedGuard(mode === 'create' ? entered : editedExisting);
   const save = useMutation({
     mutationFn: async () => {
       const body: Record<string, string> = {};
@@ -116,83 +133,130 @@ export function TripForm({ id }: { id: number | null }) {
       startNewOperation();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
-      router.back();
+      showSuccess(t('ops.tripSaved'));
+      guard.leave(() => router.back());
+    },
+    onSettled: () => {
+      sending.current = false;
     },
   });
 
+  const header = {
+    title: mode === 'create' ? t('ops.addTrip') : t('ops.editTrip'),
+    subtitle: mode === 'edit' && existing.data ? textOf(existing.data, 'trip_number') || undefined : undefined,
+    fallback: '/(app)/trips' as const,
+    icon: 'trip' as const,
+  };
   if (!manage) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <PermissionDeniedState onBack={() => router.back()} />
-      </View>
+      </AppScreen>
     );
+  }
+  if (mode === 'edit' && existing.isLoading) {
+    return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
+  }
+  if (mode === 'edit' && existing.isError) {
+    return <AppScreen header={header}><ErrorState onRetry={() => { void existing.refetch(); }} /></AppScreen>;
   }
   if (mode === 'edit' && existing.data && !tripEditable(status)) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12, gap: 12 }}>
-        <AppText weight="bold" style={{ fontSize: 22 }}>{t('ops.verifiedLocked')}</AppText>
-        <AppButton label={t('common.back')} variant="secondary" onPress={() => router.back()} />
-      </View>
+      <AppScreen header={header}>
+        <EmptyState icon="trip" title={t('ops.verifiedLocked')} body={textOf(existing.data, 'trip_number')} />
+      </AppScreen>
     );
   }
 
   const classified = readClassified(save.error);
   const subscription = classified?.kind === 'subscription';
   const fieldError = (key: string) => classified?.fieldErrors?.[key]?.[0];
+  const toOptions = (rows: { id: number; label: string }[] | undefined) => (rows ?? []).map((item) => ({ id: String(item.id), label: item.label }));
+  const places = toOptions(options.data?.locations);
+  const message = localError
+    || (save.error instanceof Error && save.error.message === 'both' ? t('ops.assignBoth') : '')
+    || (classified && !shouldEndSession(classified) ? classified.message : '');
+
+  const send = () => {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    save.mutate();
+  };
+  const submit = () => {
+    setLocalError('');
+    if (mutationRefusedOffline(online)) {
+      setLocalError(t('ops.offline'));
+      return;
+    }
+    if (mode === 'create' && tripCreateAssignment(vehicleId, driverId) === 'both') {
+      setLocalError(t('ops.assignBoth'));
+      return;
+    }
+    // The server accepts a blank draft, so ask before creating one by accident.
+    if (mode === 'create' && !entered) {
+      setConfirmingDraft(true);
+      return;
+    }
+    send();
+  };
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 14 }}
+    <AppScreen
+      scroll
+      header={header}
+      footer={
+        <>
+          {message ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{message}</AppText> : null}
+          <AppButton label={t('ops.save')} trailing="›" loading={save.isPending} onPress={submit} />
+        </>
+      }
     >
-      <AppText weight="bold" style={{ fontSize: 28 }}>{mode === 'create' ? t('ops.addTrip') : t('masters.edit')}</AppText>
-      {mode === 'edit' && existing.isLoading ? <LoadingState /> : null}
       {subscription ? <SubscriptionBlockedState /> : null}
-      {localError || (save.error instanceof Error && save.error.message === 'both') ? <AppText style={{ color: colors.error }}>{t('ops.assignBoth')}</AppText> : null}
-      {classified && !shouldEndSession(classified) && classified.message ? <AppText style={{ color: colors.error }}>{classified.message}</AppText> : null}
+      {options.isError ? <ErrorState onRetry={() => { void options.refetch(); }} /> : null}
       {mode === 'create' ? (
         <>
-          <AppText weight="semibold">{t('ops.vehicle')}</AppText>
-          <ChoiceChips value={vehicleId} onChange={setVehicleId} options={(options.data?.vehicles ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
-          <AppText weight="semibold">{t('ops.driver')}</AppText>
-          <ChoiceChips value={driverId} onChange={setDriverId} options={(options.data?.drivers ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
+          <SectionHeader title={t('ops.assignment')} subtitle={t('ops.assignBoth')} />
+          <AppCard style={{ gap: space.lg }}>
+            <SelectInput label={t('ops.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(options.data?.vehicles)} />
+            <SelectInput label={t('ops.driver')} value={driverId} onChange={setDriverId} options={toOptions(options.data?.drivers)} />
+          </AppCard>
         </>
       ) : null}
-      <AppText weight="semibold">{t('ops.party')}</AppText>
-      <ChoiceChips value={partyId} onChange={setPartyId} options={(options.data?.parties ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
-      <AppText weight="semibold">{t('ops.origin')}</AppText>
-      <ChoiceChips value={originId} onChange={setOriginId} options={(options.data?.locations ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
-      <AppText weight="semibold">{t('ops.destination')}</AppText>
-      <ChoiceChips value={destinationId} onChange={setDestinationId} options={(options.data?.locations ?? []).map((item) => ({ id: String(item.id), label: item.label }))} />
-      <AppInput label={t('ops.startDate')} value={startDate} onChangeText={setStartDate} placeholder={t('ops.dateHint')} autoCapitalize="none" error={fieldError('planned_start_date')} />
-      <AppInput label={t('ops.endDate')} value={endDate} onChangeText={setEndDate} placeholder={t('ops.dateHint')} autoCapitalize="none" />
-      {role !== 'driver' ? (
-        <AppInput label={t('ops.freight')} value={freight} onChangeText={setFreight} keyboardType="decimal-pad" autoCapitalize="none" error={fieldError('freight_amount')} />
-      ) : null}
-      <AppInput label={t('ops.loading')} value={loading} onChangeText={setLoading} />
-      <AppInput label={t('ops.unloading')} value={unloading} onChangeText={setUnloading} />
-      <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} />
-      {mode === 'edit' && correctionReasonRequired(status) ? (
-        <AppInput label={t('ops.correction')} value={reason} onChangeText={setReason} error={fieldError('correction_reason')} />
-      ) : null}
-      <AppButton
-        label={t('ops.save')}
-        disabled={save.isPending}
-        onPress={() => {
-          setLocalError('');
-          if (mutationRefusedOffline(online)) {
-            setLocalError(t('ops.offline'));
-            return;
-          }
-          if (mode === 'create' && tripCreateAssignment(vehicleId, driverId) === 'both') {
-            setLocalError(t('ops.assignBoth'));
-            return;
-          }
-          save.mutate();
+      <SectionHeader title={t('ops.routeSection')} />
+      <AppCard style={{ gap: space.lg }}>
+        <SelectInput label={t('ops.party')} value={partyId} onChange={setPartyId} options={toOptions(options.data?.parties)} />
+        <SelectInput label={t('ops.origin')} value={originId} onChange={setOriginId} options={places} />
+        <SelectInput label={t('ops.destination')} value={destinationId} onChange={setDestinationId} options={places} />
+        <DateField label={t('ops.startDate')} value={startDate} onChange={setStartDate} error={fieldError('planned_start_date')} />
+        <DateField label={t('ops.endDate')} value={endDate} onChange={setEndDate} error={fieldError('planned_end_date')} />
+        {role !== 'driver' ? (
+          <AppInput label={t('ops.freight')} value={freight} onChangeText={setFreight} keyboardType="decimal-pad" autoCapitalize="none" error={fieldError('freight_amount')} />
+        ) : null}
+      </AppCard>
+      <SectionHeader title={t('ops.detailsSection')} />
+      <AppCard style={{ gap: space.lg }}>
+        <AppInput label={t('ops.loading')} value={loading} onChangeText={setLoading} />
+        <AppInput label={t('ops.unloading')} value={unloading} onChangeText={setUnloading} />
+        <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} multiline />
+        {mode === 'edit' && correctionReasonRequired(status) ? (
+          <AppInput label={t('ops.correction')} value={reason} onChangeText={setReason} error={fieldError('correction_reason')} />
+        ) : null}
+      </AppCard>
+      <ConfirmationDialog
+        visible={confirmingDraft}
+        title={t('ops.emptyDraftTitle')}
+        body={t('ops.emptyDraftBody')}
+        confirmLabel={t('ops.saveDraft')}
+        cancelLabel={t('common.keepEditing')}
+        onCancel={() => setConfirmingDraft(false)}
+        onConfirm={() => {
+          setConfirmingDraft(false);
+          send();
         }}
       />
-      {localError ? <AppText style={{ color: colors.error }}>{localError}</AppText> : null}
-    </ScrollView>
+      {guard.dialog}
+    </AppScreen>
   );
 }

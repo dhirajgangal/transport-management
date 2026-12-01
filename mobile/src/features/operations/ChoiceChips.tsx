@@ -8,10 +8,13 @@ export function ChoiceChips({
   options,
   value,
   onChange,
+  group,
 }: {
   options: { id: string; label: string }[];
   value: string;
   onChange: (id: string) => void;
+  /** Names the group for screen readers when two groups offer the same choices. */
+  group?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -23,6 +26,7 @@ export function ChoiceChips({
             key={option.id}
             accessibilityRole="button"
             accessibilityState={{ selected }}
+            accessibilityLabel={group ? `${group}: ${option.label}` : undefined}
             onPress={() => onChange(option.id)}
             style={{
               minHeight: touchTarget,

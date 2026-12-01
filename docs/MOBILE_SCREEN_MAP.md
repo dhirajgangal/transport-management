@@ -20,3 +20,14 @@
 | `/subscription-restricted` | `company:feature-locked` | Entitlement denial copy. No upgrade charge. Live payment stays unavailable. |
 
 Driver navigation does not include owner finance. Hidden tabs are not the security boundary: `/(app)/finance` checks the role and the API remains authoritative.
+
+## UI pilot, 29 November 2026
+
+`home`, `vehicles`, `trips`, `accounts` and `more` are tabs in `app/(app)/(tabs)/`. Every other signed-in route is pushed above them. This supersedes the Profile row above for routing.
+
+| Route | V2.1 reference | What is shown |
+|-------|----------------|---------------|
+| `/(app)/more` | none (hub) | Account card, business and account rows, log out. A driver sees their profile here |
+| `/(app)/profile` | `shared:profile` | Account card, personal information, password and devices (unavailable), log out |
+| `/(app)/settings` | `shared:settings` | Language, appearance, notifications and help (unavailable) |
+| `/(app)/masters` | `company:masters` | Categories, vehicle types, locations, routes, materials |

@@ -42,6 +42,8 @@ erDiagram
 | `saas_subscriptions` (+ events) | **Phase 6** | Company subscription lifecycle |
 | `saas_invoices` / lines / payment attempts / provider events | **Phase 6** | Platform billing |
 | `saas_usage_locks` | **Phase 6** | Quota concurrency locks |
+| `platform_notifications` / `platform_notification_reads` | **Phase 6** | In-app platform alerts and per-user read state |
+| `support_tickets` / `support_ticket_messages` | **Phase 6** | Company support tickets and replies |
 | `gps_tracking_consents` | **Phase 6.1** | Informed location consent |
 | `gps_tracking_sessions` | **Phase 6.1** | Tracking session lifecycle |
 | `gps_location_points` | **Phase 6.1** | Historical GPS points (client UUID) |

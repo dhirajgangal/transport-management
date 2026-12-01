@@ -20,6 +20,7 @@ import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { LoadingState } from '@/components/LoadingState';
+import { ToastHost } from '@/components/Toast';
 import { openAppDatabase } from '@/database/client';
 
 void SplashScreen.preventAutoHideAsync();
@@ -103,6 +104,7 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <ThemeProvider preference={theme}>
             <Stack screenOptions={{ headerShown: false }} />
+            <ToastHost />
           </ThemeProvider>
         </SafeAreaProvider>
       </QueryClientProvider>

@@ -16,7 +16,7 @@ final class FeatureCatalogService
     public function seedDefaults(): void
     {
         foreach (FeatureCatalogDefinition::defaults() as $row) {
-            SaasFeature::query()->updateOrCreate(
+            SaasFeature::query()->firstOrCreate(
                 ['code' => $row['code']],
                 [
                     'name' => $row['name'],
@@ -44,6 +44,7 @@ final class FeatureCatalogService
                 'module_group' => $f->module_group,
                 'availability' => $f->availability->value,
                 'is_active' => $f->is_active,
+                'sort_order' => $f->sort_order,
                 'operational' => $f->availability !== FeatureAvailability::Planned && $f->is_active,
             ])
             ->all();
@@ -54,20 +55,35 @@ final class FeatureCatalogService
      */
     public function upsert(array $data, User $actor): SaasFeature
     {
-        $availability = FeatureAvailability::from((string) $data['availability']);
-        $this->assertCatalogAvailabilityLocked((string) $data['code'], $availability);
-        $feature = SaasFeature::query()->updateOrCreate(
-            ['code' => $data['code']],
-            [
-                'name' => $data['name'],
-                'description' => $data['description'] ?? null,
-                'module_group' => $data['module_group'] ?? null,
-                'availability' => $availability,
-                'is_active' => (bool) ($data['is_active'] ?? true),
-                'sort_order' => (int) ($data['sort_order'] ?? 100),
-                'meta' => $data['meta'] ?? null,
-            ],
-        );
+        $code = (string) $data['code'];
+        $defined = $this->defined($code);
+        if ($defined === null) {
+            throw new SaaSException("Unknown feature code: {$code}", 'saas_feature_unknown', 422, ['feature_code' => $code]);
+        }
+        $availability = FeatureAvailability::from($defined['availability']);
+        if (isset($data['availability']) && (string) $data['availability'] !== $availability->value) {
+            throw new SaaSException(
+                "Feature {$code} keeps its engineering availability.",
+                'saas_feature_not_operational',
+                422,
+                ['feature_code' => $code, 'availability' => $availability->value],
+            );
+        }
+        $existing = SaasFeature::query()->where('code', $code)->first();
+        $attributes = [
+            'name' => $data['name'],
+            'description' => array_key_exists('description', $data) ? $data['description'] : $existing?->description,
+            'module_group' => array_key_exists('module_group', $data) ? $data['module_group'] : $existing?->module_group,
+            'availability' => $availability,
+            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : ($existing?->is_active ?? true),
+            'sort_order' => (int) ($data['sort_order'] ?? $existing?->sort_order ?? $defined['sort_order']),
+        ];
+        $feature = $existing ?? new SaasFeature(['code' => $code]);
+        $feature->fill($attributes);
+        if (array_key_exists('meta', $data)) {
+            $feature->meta = $data['meta'];
+        }
+        $feature->save();
         $this->auditLogger->log('saas.feature.upserted', $actor, null, $feature);
 
         return $feature;
@@ -108,29 +124,23 @@ final class FeatureCatalogService
     }
 
     /**
-     * Catalog-planned codes stay planned. A database edit must not make a live product out of them.
+     * @return array{code: string, name: string, module_group: string, availability: string, sort_order: int}|null
      */
-    private function assertCatalogAvailabilityLocked(string $code, FeatureAvailability $requested): void
-    {
-        $catalog = $this->catalogAvailability($code);
-        if ($catalog === FeatureAvailability::Planned && $requested !== FeatureAvailability::Planned) {
-            throw new SaaSException(
-                "Feature {$code} is planned and cannot be marked operational.",
-                'saas_feature_not_operational',
-                422,
-                ['feature_code' => $code, 'availability' => 'planned', 'source' => 'catalog'],
-            );
-        }
-    }
-
-    private function catalogAvailability(string $code): ?FeatureAvailability
+    private function defined(string $code): ?array
     {
         foreach (FeatureCatalogDefinition::defaults() as $row) {
             if ($row['code'] === $code) {
-                return FeatureAvailability::from($row['availability']);
+                return $row;
             }
         }
 
         return null;
+    }
+
+    private function catalogAvailability(string $code): ?FeatureAvailability
+    {
+        $row = $this->defined($code);
+
+        return $row === null ? null : FeatureAvailability::from($row['availability']);
     }
 }

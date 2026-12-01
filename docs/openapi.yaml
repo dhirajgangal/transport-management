@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.6
+  version: 0.23.10
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -815,6 +815,16 @@ paths:
           in: query
           schema:
             type: string
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: actor
+          in: query
+          schema: { type: string }
+          description: Actor user id, or a name fragment.
         - name: per_page
           in: query
           schema:
@@ -857,6 +867,33 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Platform access or MFA required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '404': { description: Missing event, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/reports:
+    get:
+      tags: [Platform]
+      operationId: getPlatformReports
+      summary: Platform aggregate reports
+      description: "Company growth, subscription lifecycle, SaaS MRR and outstanding invoices, plan usage, expirations, and fleet, trip, and support counts. Tenant ledgers are not included."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Aggregates, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformReportResponse' } } } }
+        '422': { description: Invalid date range, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/reports/export:
+    get:
+      tags: [Platform]
+      operationId: getPlatformReportsExport
+      summary: Download the platform report
+      description: "Excel or PDF of the same aggregates. No tenant financial lines."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: format, in: query, required: true, schema: { type: string, enum: [xlsx, pdf] } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: xlsx or pdf file }
+        '422': { description: Invalid format or date range, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /platform/dashboard:
     get:
       tags: [Platform]
@@ -6422,6 +6459,213 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /support/tickets:
+    get:
+      tags: [Support]
+      operationId: getSupportTickets
+      summary: Company support tickets
+      description: "Tenant session. Owner and office staff see only their company. Drivers are refused."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [all, open, pending, resolved] } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Tickets, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketListResponse' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    post:
+      tags: [Support]
+      operationId: postSupportTickets
+      summary: Open a company support ticket
+      description: "Tenant session. Creates an in-app platform notification. No email, SMS, or push."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportTicketCreate' }
+      responses:
+        '201': { description: Created ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: Invalid, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /support/tickets/{ticket}:
+    get:
+      tags: [Support]
+      operationId: getSupportTicketsByTicket
+      summary: Company support ticket
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
+        - { name: ticket, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+        '404': { description: Not in this company, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /support/tickets/{ticket}/replies:
+    post:
+      tags: [Support]
+      operationId: postSupportTicketsByTicketReplies
+      summary: Reply to a company support ticket
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
+        - { name: ticket, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 2000 } } }
+      responses:
+        '200': { description: Ticket with replies, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+        '404': { description: Not in this company, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/notifications:
+    get:
+      tags: [Platform]
+      operationId: getPlatformNotifications
+      summary: Platform notifications
+      description: "In-app alerts for platform admins. Email, SMS, and push are not sent."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [all, read, unread] } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Notifications and unread count, content: { application/json: { schema: { $ref: '#/components/schemas/PlatformNotificationListResponse' } } } }
+  /platform/notifications/unread-count:
+    get:
+      tags: [Platform]
+      operationId: getPlatformNotificationsUnreadCount
+      summary: Unread platform notification count
+      security: [{ sanctumCookie: [] }]
+      responses:
+        '200': { description: Count, content: { application/json: { schema: { $ref: '#/components/schemas/UnreadCountResponse' } } } }
+  /platform/notifications/read-all:
+    post:
+      tags: [Platform]
+      operationId: postPlatformNotificationsReadAll
+      summary: Mark every platform notification read
+      description: "Read state is per platform user. Support may mark notifications read."
+      security: [{ sanctumCookie: [] }]
+      responses:
+        '200': { description: Count is zero, content: { application/json: { schema: { $ref: '#/components/schemas/UnreadCountResponse' } } } }
+  /platform/notifications/{notification}/read:
+    post:
+      tags: [Platform]
+      operationId: postPlatformNotificationsByNotificationRead
+      summary: Mark one platform notification read
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Updated unread count, content: { application/json: { schema: { $ref: '#/components/schemas/UnreadCountResponse' } } } }
+        '404': { description: Missing notification, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/support/tickets:
+    get:
+      tags: [Platform]
+      operationId: getPlatformSupportTickets
+      summary: All company support tickets
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [all, open, pending, resolved] } }
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Tickets, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketListResponse' } } } }
+    post:
+      tags: [Platform]
+      operationId: postPlatformSupportTickets
+      summary: Open a support ticket for a company
+      description: "Super admin and support may write tickets. Other platform writes stay read-only for support."
+      security: [{ sanctumCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/SupportTicketCreate' }
+                - { type: object, required: [company_id], properties: { company_id: { type: integer } } }
+      responses:
+        '201': { description: Created ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/support/tickets/{ticket}:
+    get:
+      tags: [Platform]
+      operationId: getPlatformSupportTicketsByTicket
+      summary: Support ticket
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: ticket, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+    patch:
+      tags: [Platform]
+      operationId: patchPlatformSupportTicketsByTicket
+      summary: Update ticket priority, status, or resolution
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: ticket, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupportTicketUpdate' }
+      responses:
+        '200': { description: Updated ticket, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+        '422': { description: Resolution required, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/support/tickets/{ticket}/replies:
+    post:
+      tags: [Platform]
+      operationId: postPlatformSupportTicketsByTicketReplies
+      summary: Platform reply
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: ticket, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [body], properties: { body: { type: string } } }
+      responses:
+        '200': { description: Ticket with replies, content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketResponse' } } } }
+  /platform/settings:
+    get:
+      tags: [Platform]
+      operationId: getPlatformSettings
+      summary: Platform settings
+      description: "Platform session. Currency, timezone, and reminder days. Live gateway, proration, grace, repeat trial, and automatic renewal charges stay off."
+      security: [{ sanctumCookie: [] }]
+      responses:
+        '200':
+          description: Current platform settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettingsResponse' }
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '403': { description: Forbidden, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+    put:
+      tags: [Platform]
+      operationId: putPlatformSettings
+      summary: Save platform settings
+      description: "Platform session. Currency must be INR. Enabling the live gateway or proration is rejected."
+      security: [{ sanctumCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformSettings' }
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettingsResponse' }
+        '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: Invalid or locked setting, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /platform/saas/features:
     get:
       tags: [PlatformSaaS]
@@ -6442,7 +6686,7 @@ paths:
       tags: [PlatformSaaS]
       operationId: postPlatformSaasFeatures
       summary: "Upsert feature"
-      description: "Platform session (cookie + CSRF) and platform middleware. Upsert feature."
+      description: "Platform session. Updates an engineering-defined feature code. Unknown codes are rejected. Availability stays the catalog value. Existing subscription snapshots are not rewritten."
       security: [{ sanctumCookie: [] }]
       requestBody:
         required: true
@@ -8960,6 +9204,105 @@ components:
             details:
               type: object
               additionalProperties: true
+    SupportTicketCreate:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string, maxLength: 160 }
+        body: { type: string, maxLength: 2000 }
+        priority: { type: string, enum: [low, normal, high] }
+    SupportTicketUpdate:
+      type: object
+      properties:
+        priority: { type: string, enum: [low, normal, high] }
+        status: { type: string, enum: [open, pending, resolved] }
+        resolution: { type: [string, "null"], maxLength: 500 }
+    SupportTicket:
+      type: object
+      required: [id, number, subject, priority, status]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        subject: { type: string }
+        priority: { type: string }
+        status: { type: string }
+        resolution: { type: [string, "null"] }
+        company: { type: [object, "null"] }
+        updated_at: { type: [string, "null"] }
+        messages: { type: array, items: { type: object } }
+    SupportTicketListResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: object, required: [tickets], properties: { tickets: { type: array, items: { $ref: '#/components/schemas/SupportTicket' } } } }
+    SupportTicketResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: object, required: [ticket], properties: { ticket: { $ref: '#/components/schemas/SupportTicket' } } }
+    PlatformNotification:
+      type: object
+      required: [id, type, title, read]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        audience: { type: string }
+        read: { type: boolean }
+        created_at: { type: [string, "null"] }
+    PlatformNotificationListResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: object, required: [notifications], properties: { notifications: { type: array, items: { $ref: '#/components/schemas/PlatformNotification' } } } }
+        meta: { type: object, properties: { unread_count: { type: integer } } }
+    UnreadCountResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: object, required: [unread_count], properties: { unread_count: { type: integer } } }
+    PlatformReportResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            period: { type: object }
+            companies: { type: object }
+            company_growth: { type: object }
+            subscriptions: { type: object }
+            plans: { type: array, items: { type: object } }
+            revenue: { type: object }
+            operations: { type: object }
+            upcoming_period_expirations: { type: object }
+    PlatformSettings:
+      type: object
+      properties:
+        default_currency: { type: string, enum: [INR] }
+        default_timezone: { type: string }
+        reminder_days: { type: array, items: { type: integer, minimum: 1, maximum: 90 }, minItems: 1, maxItems: 5 }
+        live_gateway_enabled: { type: boolean, const: false }
+        proration_enabled: { type: boolean, const: false }
+        grace_period_enabled: { type: boolean, const: false }
+        repeat_trial_allowed: { type: boolean, const: false }
+        automatic_renewal_charges_enabled: { type: boolean, const: false }
+    PlatformSettingsResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [settings]
+          properties:
+            settings: { $ref: '#/components/schemas/PlatformSettings' }
     SaasFeature:
       type: object
       required: [code, name, availability, is_active, operational]
@@ -8971,6 +9314,7 @@ components:
         module_group: { type: [string, "null"] }
         availability: { type: string, enum: [planned, implemented, available] }
         is_active: { type: boolean }
+        sort_order: { type: integer }
         operational: { type: boolean }
     SaasFeatureListResponse:
       type: object
@@ -9523,6 +9867,21 @@ components:
                 synthetic_payments: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
                 pending_invoices: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
                 outstanding_invoices: { type: array, items: { $ref: '#/components/schemas/MoneyByCurrency' } }
+                paid_by_month:
+                  type: object
+                  properties:
+                    basis: { type: string }
+                    points: { type: array, items: { type: object, additionalProperties: true } }
+                mrr_by_plan: { type: array, items: { type: object, additionalProperties: true } }
+            company_growth:
+              type: object
+              properties:
+                basis: { type: string }
+                has_activity: { type: boolean }
+                points: { type: array, items: { type: object, additionalProperties: true } }
+            plans:
+              type: array
+              items: { type: object, additionalProperties: true }
             runtime:
               type: object
               properties:

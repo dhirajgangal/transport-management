@@ -1,6 +1,9 @@
+import { File } from 'expo-file-system';
+
 import { getActiveCompanyId } from '@/api/companyContext';
 import { apiBaseUrl } from '@/config/env';
 import { runAttachmentDownload, cancelStaleAttachmentDownloads } from '@/features/documents/attachmentLifecycle';
+import { copyPickedFile } from '@/features/documents/pickerOptions';
 import { readToken } from '@/security/memoryStore';
 import { secureStore } from '@/security/secureStore';
 
@@ -15,7 +18,7 @@ const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/p
 export async function pickPrivateDocument(): Promise<PickedDocument | null> {
   const picker = await import('expo-document-picker');
   const result = await picker.getDocumentAsync({
-    copyToCacheDirectory: true,
+    copyToCacheDirectory: copyPickedFile,
     multiple: false,
     type: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   });
@@ -30,9 +33,19 @@ export async function pickPrivateDocument(): Promise<PickedDocument | null> {
   return { uri: asset.uri, name: asset.name, mimeType };
 }
 
+/**
+ * The multipart form for an upload. Expo's `fetch` reads a file part through `bytes()` and rejects
+ * React Native's older `{ uri }` file object. The name and type become the part's file name and
+ * content type. The file is read only when the request is sent.
+ */
 export function documentForm(file: PickedDocument, fields: Record<string, string>): FormData {
   const form = new FormData();
-  form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+  const part = {
+    name: file.name,
+    type: file.mimeType,
+    bytes: async () => new File(file.uri).bytes(),
+  };
+  form.append('file', part as unknown as Blob);
   for (const [key, value] of Object.entries(fields)) {
     if (value.trim() !== '') {
       form.append(key, value.trim());

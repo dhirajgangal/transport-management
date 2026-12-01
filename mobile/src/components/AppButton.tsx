@@ -1,48 +1,76 @@
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { AnimatedPressable, type AnimatedPressableProps } from '@/components/AnimatedPressable';
 import { AppText } from '@/components/AppText';
+import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, touchTarget } from '@/theme/tokens';
+import { layout, radius, space } from '@/theme/tokens';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerSoft' | 'ghost';
 
 export function AppButton({
   label,
   variant = 'primary',
   trailing,
+  icon,
+  loading = false,
   style,
   disabled,
+  accessibilityState,
   ...props
-}: PressableProps & { label: string; variant?: 'primary' | 'secondary'; trailing?: string }) {
+}: Omit<AnimatedPressableProps, 'children'> & {
+  label: string;
+  variant?: ButtonVariant;
+  trailing?: string;
+  icon?: KitIconName;
+  /** Shows a spinner and blocks the button until the server answers. */
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { colors } = useTheme();
-  const buttonStyle: StyleProp<ViewStyle> = [
-    {
-      position: 'relative',
-      minHeight: touchTarget,
-      borderRadius: radius.button,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 16,
-      backgroundColor: variant === 'primary' ? colors.primary : colors.card,
-      borderWidth: variant === 'secondary' ? 1 : 0,
-      borderColor: colors.line,
-      opacity: disabled ? 0.5 : 1,
-    },
-    style as StyleProp<ViewStyle>,
-  ];
+  const filled = variant === 'primary' || variant === 'danger';
+  const textColor = filled ? colors.onPrimary : variant === 'dangerSoft' ? colors.error : colors.primaryText;
+  const background = variant === 'primary'
+    ? colors.primary
+    : variant === 'danger'
+      ? colors.danger
+      : variant === 'secondary' || variant === 'dangerSoft'
+        ? colors.soft
+        : 'transparent';
   return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={disabled}
-      style={buttonStyle}
+    <AnimatedPressable
+      // The decorative chevron is not part of the button's name.
+      accessibilityLabel={label}
+      // Both flags are always sent: an omitted flag would leave the previous state on the native view.
+      accessibilityState={{ ...accessibilityState, busy: loading || accessibilityState?.busy === true, disabled: Boolean(disabled) || loading }}
+      disabled={disabled || loading}
       {...props}
+      style={[
+        {
+          minHeight: layout.buttonHeight,
+          borderRadius: radius.button,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: trailing ? 40 : space.lg,
+          paddingVertical: space.sm,
+          backgroundColor: background,
+        },
+        style,
+      ]}
     >
-      <AppText weight="semibold" style={{ color: variant === 'primary' ? colors.onPrimary : colors.primary }}>
-        {label}
-      </AppText>
+      {/* Full width, so a translated label wraps inside the button and is never measured short. */}
+      <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+        {loading ? <ActivityIndicator size="small" color={textColor} /> : null}
+        {icon && !loading ? <KitIcon name={icon} size={18} color={textColor} /> : null}
+        <AppText variant="button" style={[{ color: textColor, textAlign: 'center' }, loading || icon ? null : { flex: 1 }]}>
+          {label}
+        </AppText>
+      </View>
       {trailing ? (
-        <AppText weight="semibold" style={{ position: 'absolute', right: 18, color: variant === 'primary' ? colors.onPrimary : colors.primary }}>
+        <AppText variant="button" accessible={false} style={{ position: 'absolute', right: 18, color: textColor }}>
           {trailing}
         </AppText>
       ) : null}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

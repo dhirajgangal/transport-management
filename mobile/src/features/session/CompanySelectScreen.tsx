@@ -1,20 +1,22 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View } from 'react-native';
+import { useCanGoBack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { AppButton } from '@/components/AppButton';
-import { AppCard } from '@/components/AppCard';
-import { AppHeader } from '@/components/AppHeader';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
-import { KitIcon, type KitIconName } from '@/components/KitIcon';
+import { type KitIconName } from '@/components/KitIcon';
+import { ListGroup, ListItem } from '@/components/ListItem';
+import { openFreshHome } from '@/navigation/reset';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
 
 export function CompanySelectScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const canGoBack = useCanGoBack();
   const { colors } = useTheme();
   const memberships = useSessionStore((state) => state.memberships);
   const active = useSessionStore((state) => state.active);
@@ -30,7 +32,11 @@ export function CompanySelectScreen() {
     void chooseCompany(selected)
       .then(() => {
         const destination = useSessionStore.getState().destination;
-        router.replace(destination === 'denied' ? '/denied' : '/(app)/home');
+        if (destination === 'denied') {
+          router.replace('/denied');
+          return;
+        }
+        openFreshHome(router);
       })
       .catch(() => {
         setPending(false);
@@ -40,51 +46,26 @@ export function CompanySelectScreen() {
   return (
     <AppScreen
       scroll
-      footer={
-        <View style={{ gap: 12 }}>
-          <AppButton label={t('common.continue')} trailing="›" disabled={selected === null || pending} onPress={confirm} />
-          <AppText muted style={{ textAlign: 'center', fontSize: 11 }}>{t('footer')}</AppText>
-        </View>
-      }
+      header={{ title: t('company.title'), subtitle: t('company.subtitle'), back: canGoBack }}
+      footer={<AppButton label={t('common.continue')} trailing="›" loading={pending} disabled={selected === null} onPress={confirm} />}
     >
-      <AppHeader title={t('company.title')} subtitle={t('company.subtitle')} />
       {memberships.length === 0 ? <AppText>{t('company.empty')}</AppText> : null}
       {memberships.length > 0 ? (
-        <AppCard style={{ padding: 0, overflow: 'hidden' }}>
-          {memberships.map((membership, index) => {
-            const chosen = selected === membership.company.id;
-            return (
-              <Pressable
-                key={membership.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chosen }}
-                onPress={() => setSelected(membership.company.id)}
-                style={{
-                  minHeight: 64,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  borderTopWidth: index === 0 ? 0 : 1,
-                  borderTopColor: colors.line,
-                }}
-              >
-                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
-                  <KitIcon name={iconFor(membership.role)} size={18} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText weight="semibold">{membership.company.name}</AppText>
-                  <AppText muted style={{ fontSize: 13 }}>{labelFor(membership.role, t)}</AppText>
-                </View>
-                {chosen ? <AppText weight="bold" style={{ color: colors.primary }}>✓</AppText> : null}
-              </Pressable>
-            );
-          })}
-        </AppCard>
+        <ListGroup>
+          {memberships.map((membership) => (
+            <ListItem
+              key={membership.id}
+              icon={iconFor(membership.role)}
+              title={membership.company.name}
+              subtitle={labelFor(membership.role, t)}
+              selected={selected === membership.company.id}
+              onPress={() => setSelected(membership.company.id)}
+            />
+          ))}
+        </ListGroup>
       ) : null}
-      <View style={{ backgroundColor: colors.soft, borderRadius: 14, padding: 14 }}>
-        <AppText style={{ color: colors.primaryText }}>{t('company.note')}</AppText>
+      <View style={{ backgroundColor: colors.soft, borderRadius: radius.tile, padding: space.md }}>
+        <AppText variant="caption" style={{ color: colors.primaryText }}>{t('company.note')}</AppText>
       </View>
     </AppScreen>
   );

@@ -14,7 +14,12 @@ export function KitIcon({
   const icon = kitIcons[name];
   return (
     <Svg width={size} height={size} viewBox={icon.view}>
-      <Path fill={color} d={icon.d} />
+      {/* The kit's 24-unit icons are line drawings; the others are filled shapes. */}
+      {icon.view === '0 0 24 24' ? (
+        <Path d={icon.d} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <Path fill={color} d={icon.d} />
+      )}
     </Svg>
   );
 }

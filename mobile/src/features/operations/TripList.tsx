@@ -1,39 +1,31 @@
-import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { useState } from 'react';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
-import { AppText } from '@/components/AppText';
+import { AppScreen } from '@/components/AppScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { LoadingState } from '@/components/LoadingState';
+import { FilterBar } from '@/components/FilterBar';
+import { GroupedRow } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
-import { StatusBadge } from '@/components/StatusBadge';
-import { ChoiceChips } from '@/features/operations/ChoiceChips';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { canManageTrips, canReadTrips, textOf, TRIP_STATUSES } from '@/features/operations/contract';
 import { loadTrips } from '@/features/operations/operationsApi';
+import { TripRow } from '@/features/operations/TripRow';
+import { tripStatusKey } from '@/features/operations/tripPresentation';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { layout, space } from '@/theme/tokens';
 
-const statusKey: Record<string, string> = {
-  draft: 'ops.draft',
-  assigned: 'ops.assigned',
-  in_progress: 'ops.inProgress',
-  completed: 'ops.completed',
-  verified: 'ops.verified',
-  cancelled: 'ops.cancelled',
-};
-
+/** The trip tab. The API has no trip search, so the screen offers status filters only. */
 export function TripList() {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const [status, setStatus] = useState('all');
@@ -48,74 +40,74 @@ export function TripList() {
     retry: false,
   });
 
+  const total = list.data?.pages[0]?.total;
+  const header = {
+    title: t(role === 'driver' ? 'driver.myTrips' : 'ops.tripsTitle'),
+    subtitle: typeof total === 'number' ? t('ops.tripCount', { count: total }) : undefined,
+    back: false,
+    icon: 'trip' as const,
+  };
+
   if (!allowed) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen edges={['top']} header={header}>
         <PermissionDeniedState onBack={() => router.back()} />
-      </View>
+      </AppScreen>
     );
   }
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const total = list.data?.pages[0]?.total;
   const error = list.error as ClassifiedError | null;
+  const openNew = () => router.push('/(app)/trips/new');
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <AppScreen
+      edges={['top']}
+      header={header}
+      padded={false}
+      footer={manage ? <AppButton label={t('ops.addTrip')} trailing="›" onPress={openNew} /> : undefined}
+    >
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} />}
-        contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, paddingBottom: 28 + insets.bottom, gap: 12 }}
+        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
-          <View style={{ gap: 12 }}>
-            <AppText weight="bold" style={{ fontSize: 28 }}>{t('ops.tripsTitle')}</AppText>
-            <AppText muted>{t('ops.noSearch')}</AppText>
-            {typeof total === 'number' ? <AppText muted>{String(total)}</AppText> : null}
-            <ChoiceChips
+          <View style={{ gap: layout.stackGap, paddingBottom: layout.stackGap }}>
+            <FilterBar
               value={status}
               onChange={setStatus}
               options={[
                 { id: 'all', label: t('ops.all') },
-                ...TRIP_STATUSES.map((item) => ({ id: item, label: t(statusKey[item] as 'ops.draft') })),
+                ...TRIP_STATUSES.map((item) => ({ id: item, label: t(tripStatusKey[item]) })),
               ]}
             />
             {error?.kind === 'forbidden' ? <PermissionDeniedState /> : null}
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
-            {list.isLoading ? <LoadingState /> : null}
-            {!list.isLoading && items.length === 0 && !error ? <EmptyState title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
+            {list.isLoading ? <SkeletonLoader /> : null}
+            {list.isSuccess && items.length === 0 ? (
+              <EmptyState
+                icon="trip"
+                title={t('ops.emptyTitle')}
+                body={t('ops.tripsEmptyBody')}
+                action={manage ? { label: t('ops.addTrip'), onPress: openNew } : undefined}
+              />
+            ) : null}
           </View>
         }
-        renderItem={({ item }) => {
-          const tripStatus = textOf(item, 'status');
-          const route = [textOf(item, 'origin_name_snapshot'), textOf(item, 'destination_name_snapshot')].filter(Boolean).join(' → ');
-          return (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push(`/(app)/trips/${String(item.id)}`)}
-              style={{ backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 8 }}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <AppText weight="bold" style={{ flex: 1 }}>{textOf(item, 'trip_number') || `#${String(item.id)}`}</AppText>
-                <StatusBadge label={t((statusKey[tripStatus] ?? 'ops.draft') as 'ops.draft')} />
-              </View>
-              <AppText muted>{textOf(item, 'vehicle_registration_snapshot') || t('ops.vehicle')}</AppText>
-              {route ? <AppText>{route}</AppText> : null}
-              {role !== 'driver' && textOf(item, 'driver_name_snapshot') ? <AppText muted>{textOf(item, 'driver_name_snapshot')}</AppText> : null}
-            </Pressable>
-          );
-        }}
+        renderItem={({ item, index }) => (
+          <GroupedRow index={index} count={items.length}>
+            <TripRow trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
+          </GroupedRow>
+        )}
         ListFooterComponent={
           list.hasNextPage ? (
-            <AppButton label={t('ops.loadMore')} variant="secondary" onPress={() => { void list.fetchNextPage(); }} />
+            <View style={{ paddingTop: space.md }}>
+              <AppButton label={t('ops.loadMore')} variant="secondary" loading={list.isFetchingNextPage} onPress={() => { void list.fetchNextPage(); }} />
+            </View>
           ) : undefined
         }
       />
-      {manage ? (
-        <View style={{ padding: 18, paddingBottom: 12 }}>
-          <AppButton label={t('ops.addTrip')} onPress={() => router.push('/(app)/trips/new')} />
-        </View>
-      ) : null}
-    </View>
+    </AppScreen>
   );
 }

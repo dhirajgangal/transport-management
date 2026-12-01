@@ -1,9 +1,10 @@
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { indicLineScale, typography, type TypeRole } from '@/theme/tokens';
 
-type Weight = 'regular' | 'semibold' | 'bold';
+export type Weight = 'regular' | 'semibold' | 'bold';
 
 const families: Record<string, Record<Weight, string>> = {
   en: {
@@ -23,19 +24,39 @@ const families: Record<string, Record<Weight, string>> = {
   },
 };
 
+export function fontFor(locale: string, weight: Weight): string {
+  return families[locale]?.[weight] ?? families.en[weight];
+}
+
+export function lineHeightFor(locale: string, lineHeight: number): number {
+  return locale === 'en' ? lineHeight : Math.round(lineHeight * indicLineScale);
+}
+
 export function AppText({
-  weight = 'regular',
+  variant = 'body',
+  weight,
   muted = false,
+  tabular = false,
   style,
   ...props
-}: TextProps & { weight?: Weight; muted?: boolean }) {
+}: TextProps & { variant?: TypeRole; weight?: Weight; muted?: boolean; tabular?: boolean }) {
   const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
-  const fontFamily = families[locale]?.[weight] ?? families.en[weight];
+  const role = typography[variant];
+  const override = StyleSheet.flatten(style) as TextStyle | undefined;
+  const fontSize = override?.fontSize ?? role.fontSize;
+  // A caller that changes only the size still gets a line tall enough for it.
+  const lineHeight = override?.lineHeight
+    ?? lineHeightFor(locale, override?.fontSize ? Math.round(override.fontSize * 1.4) : role.lineHeight);
   const textStyle: TextStyle = {
     color: muted ? colors.muted : colors.text,
-    fontFamily,
+    fontFamily: fontFor(locale, weight ?? role.weight),
+    fontSize,
     flexShrink: 1,
+    ...(tabular ? { fontVariant: ['tabular-nums'] } : null),
   };
-  return <Text {...props} style={[textStyle, style]} />;
+  // Android can measure a Hindi or Gujarati label that sizes to its own content slightly short and
+  // wrap its last word out of sight. Give such a label a stretched width or `numberOfLines={1}`.
+  // `textBreakStrategy="simple"` makes it worse: it cuts conjuncts off single words.
+  return <Text {...props} style={[textStyle, style, { lineHeight }]} />;
 }

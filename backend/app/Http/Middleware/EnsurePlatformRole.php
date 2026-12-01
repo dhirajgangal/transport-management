@@ -29,7 +29,12 @@ class EnsurePlatformRole
         // Exhaustive: adding a role to PlatformRole fails static analysis until its access is decided here.
         $allowed = match ($role) {
             PlatformRole::SuperAdmin => true,
-            PlatformRole::Support => $request->isMethodSafe(),
+            PlatformRole::Support => $request->isMethodSafe() || $request->is(
+                'api/v1/platform/support/tickets',
+                'api/v1/platform/support/tickets/*',
+                'api/v1/platform/notifications/read-all',
+                'api/v1/platform/notifications/*/read',
+            ),
         };
 
         return $allowed

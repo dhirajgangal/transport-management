@@ -1,21 +1,19 @@
 /// <reference types="jest" />
-import { modulesForRole, reachableTabOptions, screensBeyondTabBar, tabsForRole } from '@/navigation/shell';
+import { modulesForRole, quickActionsFor, tabLabelKey, tabsForRole } from '@/navigation/shell';
 
 describe('authenticated navigation', () => {
-  it('does not hide module screens from the router', () => {
-    expect(screensBeyondTabBar).toEqual([
-      'drivers',
-      'diesel',
-      'expenses',
-      'parties',
-      'fuel',
-      'partners',
-      'masters',
-      'profile',
-      'finance',
-    ]);
-    expect(reachableTabOptions()).toEqual({});
-    expect(Object.prototype.hasOwnProperty.call(reachableTabOptions(), 'href')).toBe(false);
+  it('shows each quick action only with the permission its form needs', () => {
+    expect(quickActionsFor(['trips.manage', 'diesel.manage', 'expenses.manage', 'ledger.party.manage']).map((item) => item.id))
+      .toEqual(['trip', 'diesel', 'expense', 'receipt']);
+    expect(quickActionsFor(['trips.read.own', 'diesel.manage.own', 'expenses.manage.own']).map((item) => item.id))
+      .toEqual(['diesel', 'expense']);
+    expect(quickActionsFor([])).toEqual([]);
+  });
+
+  it('names the last tab for what it holds', () => {
+    expect(tabLabelKey('more', 'driver')).toBe('nav.profile');
+    expect(tabLabelKey('more', 'owner')).toBe('nav.more');
+    expect(tabLabelKey('trips', 'driver')).toBe('nav.trips');
   });
 
   it('shows owner and staff modules and keeps drivers off financial modules', () => {

@@ -1,14 +1,16 @@
+import { AppScreen } from '@/components/AppScreen';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
-import { AppText } from '@/components/AppText';
+import { AppCard } from '@/components/AppCard';
 import { ErrorState } from '@/components/ErrorState';
-import { LoadingState } from '@/components/LoadingState';
+import { FactRows } from '@/components/FactRows';
+import { FinancialSummaryCard } from '@/components/FinancialSummaryCard';
+import { InfoNote } from '@/components/InfoNote';
+import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { loadObject, recordOf } from '@/features/accounting/accountingApi';
 import { canReadStatement, hasPermission, liveProviderEnabled, type StatementKind } from '@/features/accounting/contract';
@@ -16,14 +18,11 @@ import { textOf } from '@/features/operations/contract';
 import { readClassified } from '@/features/operations/operationsApi';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
-import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 
 export function StatementScreen({ kind, id }: { kind: StatementKind; id: number }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
   const { userId, companyId, permissions, authenticated } = useTenantScope();
   const allowed = authenticated && canReadStatement(kind, permissions);
   const path = kind === 'payment'
@@ -62,54 +61,66 @@ export function StatementScreen({ kind, id }: { kind: StatementKind; id: number 
   }, [allowed, attempt, client, companyId, id, kind, path, scopeKey, userId]);
   const statement = snapshot?.key === scopeKey ? snapshot : null;
 
+  const header = { title: t('accounts.statement'), fallback: '/(app)/accounts' as const, icon: 'reports' as const };
   if (!allowed) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <PermissionDeniedState onBack={() => router.back()} />
-      </View>
+      </AppScreen>
     );
   }
 
   const error = readClassified(statement?.error);
   if (!statement) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-        <LoadingState />
-      </View>
+      <AppScreen header={header}>
+        <SkeletonLoader variant="detail" />
+      </AppScreen>
     );
   }
   if (statement.error || !statement.data) {
     if (error?.kind === 'forbidden' || error?.kind === 'not_found' || error?.kind === 'unauthenticated' || error?.code === 'identity_changed') {
       return (
-        <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+        <AppScreen header={header}>
           <PermissionDeniedState onBack={() => router.back()} />
-        </View>
+        </AppScreen>
       );
     }
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, padding: 18, paddingTop: insets.top + 12 }}>
+      <AppScreen header={header}>
         <ErrorState onRetry={() => setAttempt((value) => value + 1)} />
-      </View>
+      </AppScreen>
     );
   }
 
   const data = statement.data;
   const balance = kind === 'fastag' ? textOf(data, 'calculated_balance') : '';
   const capital = recordOf(data.capital_statement);
+  const headline = balance
+    ? { label: t('accounts.balance'), value: formatInr(balance) }
+    : capital
+      ? { label: t('accounts.closing'), value: formatInr(textOf(capital, 'balance')) }
+      : null;
+  const opening = textOf(data, 'opening_balance')
+    ? data.opening_balance_known === false ? t('accounts.unknown') : formatInr(textOf(data, 'opening_balance'))
+    : '';
+  const manageWallet = kind === 'fastag' && hasPermission(permissions, 'fastag.manage');
+  const entry = (name: 'recharge' | 'toll') => () => router.push({ pathname: '/(app)/accounts/entry', params: { kind: name, account: String(id) } });
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: 18, paddingTop: insets.top + 12, gap: 10 }}>
-      <AppText weight="bold" style={{ fontSize: 28 }}>{t('accounts.statement')}</AppText>
-      {kind === 'fastag' && !liveProviderEnabled() ? <AppText muted>{t('accounts.liveFastagOff')}</AppText> : null}
-      {balance ? <AppText>{t('accounts.balance')} {formatInr(balance)}</AppText> : null}
-      {textOf(data, 'opening_balance') ? <AppText muted>{t('accounts.opening')} {data.opening_balance_known === false ? t('accounts.unknown') : formatInr(textOf(data, 'opening_balance'))}</AppText> : null}
-      {capital ? <AppText>{t('accounts.closing')} {formatInr(textOf(capital, 'balance'))}</AppText> : null}
-      {kind === 'fastag' && hasPermission(permissions, 'fastag.manage') ? (
-        <View style={{ gap: 8 }}>
-          <AppButton label={t('accounts.form.recharge')} onPress={() => router.push({ pathname: '/(app)/accounts/entry', params: { kind: 'recharge', account: String(id) } })} />
-          <AppButton label={t('accounts.form.toll')} variant="secondary" onPress={() => router.push({ pathname: '/(app)/accounts/entry', params: { kind: 'toll', account: String(id) } })} />
-        </View>
-      ) : null}
-      <AppButton label={t('common.back')} variant="secondary" onPress={() => router.back()} />
-    </ScrollView>
+    <AppScreen
+      scroll
+      header={header}
+      footer={manageWallet ? (
+        <>
+          <AppButton label={t('accounts.form.recharge')} trailing="›" onPress={entry('recharge')} />
+          <AppButton label={t('accounts.form.toll')} variant="secondary" onPress={entry('toll')} />
+        </>
+      ) : undefined}
+    >
+      {kind === 'fastag' && !liveProviderEnabled() ? <InfoNote text={t('accounts.liveFastagOff')} /> : null}
+      {headline ? <FinancialSummaryCard artwork={false} label={headline.label} value={headline.value} /> : null}
+      {opening ? <AppCard><FactRows facts={[{ label: t('accounts.opening'), value: opening }]} /></AppCard> : null}
+      <InfoNote text={t('accounts.statementRows')} />
+    </AppScreen>
   );
 }

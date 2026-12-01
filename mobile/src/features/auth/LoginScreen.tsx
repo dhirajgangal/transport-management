@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
@@ -10,8 +11,7 @@ import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
-import { BrandMark } from '@/components/BrandMark';
-import { IconButton } from '@/components/IconButton';
+import { ListGroup, ListItem } from '@/components/ListItem';
 import { PasswordInput } from '@/components/PasswordInput';
 import type { ClassifiedError } from '@/api/errors';
 import { loginSchema, type LoginFormValues } from '@/features/auth/loginSchema';
@@ -19,6 +19,9 @@ import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
 import { secureStore } from '@/security/secureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
+
+const truck = require('../../../assets/kit/highway-truck.png') as number;
 
 export function LoginScreen() {
   const { t } = useTranslation();
@@ -27,12 +30,19 @@ export function LoginScreen() {
   const signIn = useSessionStore((state) => state.signIn);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [help, setHelp] = useState(false);
+  const inFlight = useRef(false);
   const { control, handleSubmit, formState } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { login: '', password: '' },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
+  const signInWith = async (values: LoginFormValues) => {
+    // The keyboard's submit key must not start a second sign-in.
+    if (inFlight.current) {
+      return;
+    }
+    inFlight.current = true;
     setSubmitting(true);
     setFormError(null);
     try {
@@ -64,39 +74,25 @@ export function LoginScreen() {
       }
       setFormError(classified.message || t('error.body'));
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
-  });
+  };
+  const submit = () => {
+    void handleSubmit(signInWith)();
+  };
 
   return (
     <AppScreen
       scroll
-      footer={
-        <View style={{ gap: 12 }}>
-          <AppButton label={t('auth.submit')} trailing="›" onPress={() => void onSubmit()} disabled={submitting} />
-          <AppText muted style={{ textAlign: 'center', fontSize: 11, letterSpacing: 0.4 }}>
-            {t('footer')}
-          </AppText>
-        </View>
-      }
+      // Sign-in is a root screen: there is no signed-out screen to return to.
+      header={{ title: t('auth.loginTitle'), subtitle: t('auth.loginSubtitle'), back: false }}
+      footer={<AppButton label={t('auth.submit')} trailing="›" loading={submitting} onPress={submit} />}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <IconButton
-          label={t('common.back')}
-          glyph="‹"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            }
-          }}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText weight="bold" style={{ fontSize: 22 }}>{t('auth.loginTitle')}</AppText>
-          <AppText muted style={{ fontSize: 13 }}>{t('auth.loginSubtitle')}</AppText>
-        </View>
-        <BrandMark size={42} />
+      <View style={{ borderRadius: radius.hero, overflow: 'hidden', backgroundColor: colors.soft }}>
+        <Image source={truck} contentFit="cover" accessible={false} style={{ width: '100%', height: 132 }} />
       </View>
-      <AppCard style={{ gap: 14, borderWidth: 0 }}>
+      <AppCard style={{ gap: space.lg }}>
         <Controller
           control={control}
           name="login"
@@ -125,20 +121,23 @@ export function LoginScreen() {
               value={field.value}
               onChangeText={field.onChange}
               textContentType="password"
+              onSubmitEditing={submit}
               error={formState.errors.password ? t('validation.required') : undefined}
             />
           )}
         />
+        {formError ? (
+          <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{formError}</AppText>
+        ) : null}
       </AppCard>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setFormError(t('auth.forgotUnavailable'))}
-        style={{ minHeight: 48, borderRadius: 14, backgroundColor: colors.soft, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}
-      >
-        <AppText weight="semibold" style={{ color: colors.primary }}>🔑</AppText>
-        <AppText weight="semibold" style={{ color: colors.primary }}>{t('auth.forgot')}</AppText>
-      </Pressable>
-      {formError ? <AppText>{formError}</AppText> : null}
+      <ListGroup>
+        <ListItem
+          icon="lock"
+          title={t('auth.forgot')}
+          detail={help ? t('auth.forgotUnavailable') : undefined}
+          onPress={() => setHelp(true)}
+        />
+      </ListGroup>
     </AppScreen>
   );
 }

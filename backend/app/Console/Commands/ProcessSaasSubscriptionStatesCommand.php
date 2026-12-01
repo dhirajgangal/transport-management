@@ -2,15 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Platform\Services\PlatformNotificationService;
 use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Models\SaasSubscription;
 use App\Domain\SaaS\Services\SubscriptionLifecycleService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Idempotent scheduled processing for trial/subscription expiry detection.
- * Reminder events are logged only in tests/dev — no external notifications.
+ * Reminder rows are in-app platform notifications. Email, SMS, and push stay off.
  */
 class ProcessSaasSubscriptionStatesCommand extends Command
 {
@@ -18,15 +18,15 @@ class ProcessSaasSubscriptionStatesCommand extends Command
 
     protected $description = 'Expire trials/subscriptions and emit configurable reminder events';
 
-    public function handle(SubscriptionLifecycleService $lifecycle): int
+    public function handle(SubscriptionLifecycleService $lifecycle, PlatformNotificationService $notifications): int
     {
         $dry = (bool) $this->option('dry-run');
         $now = now();
         $expiredTrials = 0;
         $expiredSubs = 0;
-        $reminders = 0;
 
         SaasSubscription::query()
+            ->withoutGlobalScope('company')
             ->where('status', SubscriptionStatus::TrialActive)
             ->whereNotNull('trial_ends_at')
             ->where('trial_ends_at', '<=', $now)
@@ -43,6 +43,7 @@ class ProcessSaasSubscriptionStatesCommand extends Command
             });
 
         SaasSubscription::query()
+            ->withoutGlobalScope('company')
             ->where('status', SubscriptionStatus::Active)
             ->whereNotNull('current_period_end')
             ->where('current_period_end', '<=', $now)
@@ -58,25 +59,7 @@ class ProcessSaasSubscriptionStatesCommand extends Command
                 }
             });
 
-        $reminderDays = config('saas.reminder_days_before_expiry', [7, 3, 1]);
-        foreach ($reminderDays as $days) {
-            $target = $now->copy()->addDays((int) $days)->toDateString();
-            $count = SaasSubscription::query()
-                ->whereIn('status', [SubscriptionStatus::TrialActive->value, SubscriptionStatus::Active->value])
-                ->where(function ($q) use ($target): void {
-                    $q->whereDate('trial_ends_at', $target)
-                        ->orWhereDate('current_period_end', $target);
-                })
-                ->count();
-            $reminders += $count;
-            if ($count > 0) {
-                Log::info('saas.subscription.renewal_reminder', [
-                    'days_before' => (int) $days,
-                    'count' => $count,
-                    'channel' => 'log_only',
-                ]);
-            }
-        }
+        $reminders = $notifications->recordReminders($now, $dry);
 
         $this->info("Trials expired: {$expiredTrials}; subscriptions expired: {$expiredSubs}; reminders: {$reminders}");
 

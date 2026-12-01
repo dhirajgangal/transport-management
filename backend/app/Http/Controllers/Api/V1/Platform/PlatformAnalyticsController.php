@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\SaaS\Services\PlatformAnalyticsService;
+use App\Domain\SaaS\Services\PlatformReportExporter;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\Response;
 
 class PlatformAnalyticsController extends Controller
 {
@@ -28,6 +30,37 @@ class PlatformAnalyticsController extends Controller
             : $to->copy()->startOfMonth()->subMonths(5);
 
         return ApiResponse::success($this->analytics->dashboard($from, $to));
+    }
+
+    public function reports(Request $request): JsonResponse
+    {
+        [$from, $to] = $this->range($request);
+
+        return ApiResponse::success($this->analytics->reports($from, $to));
+    }
+
+    public function export(Request $request, PlatformReportExporter $exporter): Response
+    {
+        $request->validate(['format' => ['required', 'in:xlsx,pdf']]);
+        [$from, $to] = $this->range($request);
+
+        return $exporter->download($this->analytics->reports($from, $to), (string) $request->string('format'));
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function range(Request $request): array
+    {
+        $data = $request->validate([
+            'from' => ['sometimes', 'date'],
+            'to' => ['sometimes', 'date', 'after_or_equal:from'],
+        ]);
+        $zone = 'Asia/Kolkata';
+        $to = isset($data['to']) ? Carbon::parse($data['to'], $zone)->endOfDay() : now($zone)->endOfDay();
+        $from = isset($data['from']) ? Carbon::parse($data['from'], $zone)->startOfDay() : $to->copy()->startOfMonth()->subMonths(5);
+
+        return [$from, $to];
     }
 
     public function companyStatusCounts(): JsonResponse

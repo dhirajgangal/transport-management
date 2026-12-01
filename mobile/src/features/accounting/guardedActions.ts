@@ -4,6 +4,7 @@ import { api } from '@/api/runtime';
 import { File } from 'expo-file-system';
 import { createOperationIntent } from '@/session/operationIntent';
 import { subscribeIdentity } from '@/session/identityBoundary';
+import { copyPickedFile } from '@/features/documents/pickerOptions';
 
 export const fastagReconciliationScope = 'fastag-reconciliation';
 export const compensationAccrualScope = 'compensation-accrual';
@@ -35,7 +36,7 @@ subscribeIdentity(() => { statementIntent = undefined; });
 export async function importFastagStatement(assertCurrent: () => void) {
   assertCurrent();
   const result = await getDocumentAsync({
-    copyToCacheDirectory: true,
+    copyToCacheDirectory: copyPickedFile,
     multiple: false,
     type: ['text/csv', 'text/comma-separated-values', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'],
   });

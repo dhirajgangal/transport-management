@@ -75,7 +75,7 @@ export function restoreVehicle(id: number): Promise<unknown> {
   return api.request({ method: 'POST', path: `/vehicles/${id}/restore` });
 }
 
-export type NamedOption = { id: number; label: string };
+export type NamedOption = { id: number; label: string; code?: string };
 
 export async function loadDropdowns(signal?: AbortSignal): Promise<Record<string, NamedOption[]>> {
   const response = await api.request<Record<string, unknown>>({ method: 'GET', path: '/masters/dropdowns', signal });
@@ -97,7 +97,7 @@ export async function loadDropdowns(signal?: AbortSignal): Promise<Record<string
         : typeof registration === 'string'
           ? registration
           : String(record.id);
-      return [{ id: record.id, label }];
+      return [{ id: record.id, label, ...(typeof record.code === 'string' ? { code: record.code } : {}) }];
     });
   }
   return result;

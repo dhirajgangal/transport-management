@@ -60,8 +60,11 @@ use App\Http\Controllers\Api\V1\Platform\CompanyController as PlatformCompanyCon
 use App\Http\Controllers\Api\V1\Platform\PlatformAnalyticsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Platform\PlatformInvitationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformNotificationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformUserController;
 use App\Http\Controllers\Api\V1\Platform\SaasPlatformController;
+use App\Http\Controllers\Api\V1\Platform\SupportTicketController;
 use App\Http\Controllers\Api\V1\SaaS\CompanySubscriptionController;
 use App\Http\Controllers\Api\V1\SaaS\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\Sync\SyncController;
@@ -332,6 +335,11 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/attachments', [AttachmentController::class, 'store']);
 
         // —— Phase 6: Company subscription (billing recovery always reachable) ——
+        Route::get('/support/tickets', [SupportTicketController::class, 'tenantIndex']);
+        Route::post('/support/tickets', [SupportTicketController::class, 'tenantStore']);
+        Route::get('/support/tickets/{ticket}', [SupportTicketController::class, 'tenantShow'])->whereNumber('ticket');
+        Route::post('/support/tickets/{ticket}/replies', [SupportTicketController::class, 'tenantReply'])->whereNumber('ticket');
+
         Route::prefix('subscription')->group(function (): void {
             Route::get('/plans', [CompanySubscriptionController::class, 'plans']);
             Route::get('/current', [CompanySubscriptionController::class, 'current']);
@@ -615,11 +623,24 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::get('/audit-events', [AuditEventController::class, 'index']);
             Route::get('/audit-events/{auditEvent}', [AuditEventController::class, 'show'])->whereNumber('auditEvent');
             Route::get('/dashboard', [PlatformAnalyticsController::class, 'dashboard']);
+            Route::get('/reports', [PlatformAnalyticsController::class, 'reports']);
+            Route::get('/reports/export', [PlatformAnalyticsController::class, 'export']);
             Route::get('/company-status-counts', [PlatformAnalyticsController::class, 'companyStatusCounts']);
 
             // Phase 6 SaaS management
             Route::get('/saas/subscriptions', [PlatformAnalyticsController::class, 'subscriptions']);
             Route::get('/saas/company-summaries', [PlatformAnalyticsController::class, 'companySummaries']);
+            Route::get('/notifications', [PlatformNotificationController::class, 'index']);
+            Route::get('/notifications/unread-count', [PlatformNotificationController::class, 'unread']);
+            Route::post('/notifications/read-all', [PlatformNotificationController::class, 'readAll']);
+            Route::post('/notifications/{notification}/read', [PlatformNotificationController::class, 'read'])->whereNumber('notification');
+            Route::get('/support/tickets', [SupportTicketController::class, 'index']);
+            Route::post('/support/tickets', [SupportTicketController::class, 'store']);
+            Route::get('/support/tickets/{ticket}', [SupportTicketController::class, 'show'])->whereNumber('ticket');
+            Route::patch('/support/tickets/{ticket}', [SupportTicketController::class, 'update'])->whereNumber('ticket');
+            Route::post('/support/tickets/{ticket}/replies', [SupportTicketController::class, 'reply'])->whereNumber('ticket');
+            Route::get('/settings', [PlatformSettingsController::class, 'show']);
+            Route::put('/settings', [PlatformSettingsController::class, 'update']);
             Route::get('/saas/features', [SaasPlatformController::class, 'features']);
             Route::post('/saas/features', [SaasPlatformController::class, 'upsertFeature']);
             Route::get('/saas/plans', [SaasPlatformController::class, 'plans']);

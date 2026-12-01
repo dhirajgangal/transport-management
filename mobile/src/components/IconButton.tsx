@@ -1,33 +1,31 @@
-import { Pressable, type PressableProps } from 'react-native';
-
-import { AppText } from '@/components/AppText';
+import { AnimatedPressable, type AnimatedPressableProps } from '@/components/AnimatedPressable';
+import { Glyph, type GlyphName } from '@/components/Glyph';
+import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { useTheme } from '@/theme/ThemeProvider';
-import { touchTarget } from '@/theme/tokens';
+import { radius, touchTarget } from '@/theme/tokens';
 
 export function IconButton({
   label,
   glyph,
+  icon,
   ...props
-}: PressableProps & { label: string; glyph: string }) {
+}: Omit<AnimatedPressableProps, 'children' | 'style'> & { label: string; glyph?: GlyphName; icon?: KitIconName }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
+    <AnimatedPressable
       accessibilityLabel={label}
-      hitSlop={8}
+      hitSlop={4}
+      {...props}
       style={{
         width: touchTarget,
         height: touchTarget,
-        borderRadius: 14,
+        borderRadius: radius.tile,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.soft,
       }}
-      {...props}
     >
-      <AppText weight="bold" style={{ color: colors.primary, fontSize: 22 }}>
-        {glyph}
-      </AppText>
-    </Pressable>
+      {icon ? <KitIcon name={icon} size={20} color={colors.primaryText} /> : <Glyph name={glyph ?? 'back'} color={colors.primaryText} />}
+    </AnimatedPressable>
   );
 }

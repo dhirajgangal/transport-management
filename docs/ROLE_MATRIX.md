@@ -14,7 +14,7 @@ Legend: **F** full, **R** read, **W** write/create/update, **N** none, **O** own
 | Support tickets | F | F |
 | System settings | F | N |
 
-Enforced on the server (ADR-058): every `/platform` route is read-only for `support`, and a platform account without a role is refused. The support-ticket "F" above has no API; allowing that write needs its own decision. Sign-in, sign-out, MFA and personal preferences are outside this restriction.
+Enforced on the server (ADR-058): `/platform` writes are read-only for `support`, except support tickets and marking platform notifications read. A platform account without a role is refused. Sign-in, sign-out, MFA and personal preferences are outside this restriction.
 
 Platform users, invitations and sessions (ADR-059) are super admin only, reads included. Invitation acceptance is public and needs the emailed token. MFA is mandatory for both platform roles (ADR-060). Both roles manage their own password, authenticator and recovery codes. Only super admins change roles or reset another operator's MFA (ADR-061, ADR-062). `GET /platform/roles` presents this matrix.
 
