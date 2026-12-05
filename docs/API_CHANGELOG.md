@@ -1,5 +1,10 @@
 # API Changelog
 
+## Unreleased
+
+- `POST /attachments`: `attachable_id` must belong to the active company (404). Drivers may link only their own assigned trip, or a diesel entry or trip expense they may currently edit; vehicle expenses are refused (403).
+- `POST /sync/attachments`: `parent_entity_type` is limited to `trip`, `diesel_entry`, `trip_expense`, `vehicle_expense` (422), with the same ownership rules. A parent id without a type is no longer stored on the attachment. No new migration.
+
 ## 0.23.31 — 4 December 2026
 
 - `GET /trips` accepts `search` (trip number, vehicle registration, trip and load places). Drivers search their own trips only. No new migration.
