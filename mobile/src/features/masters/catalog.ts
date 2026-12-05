@@ -10,6 +10,8 @@ export type FieldDef = {
   required?: boolean;
   when?: FieldWhen;
   restricted?: boolean;
+  /** The column cannot be empty on the server, so an edit may change it but not clear it. */
+  keep?: boolean;
   decimal?: boolean;
   options?: { value: string; labelKey: string }[];
   optionsFrom?: 'vehicle_types' | 'drivers' | 'locations' | 'partners';
@@ -30,6 +32,8 @@ export type MasterDefinition = {
   hasRestore: boolean;
   statusField: string;
   filterParam?: string;
+  /** False when the list endpoint has no search. */
+  searchable?: boolean;
   filters: { value: string; labelKey: string }[];
   fields: FieldDef[];
   title: (row: Record<string, unknown>) => string;
@@ -41,6 +45,9 @@ const statusFilters = [
   { value: 'active', labelKey: 'masters.active' },
   { value: 'inactive', labelKey: 'masters.inactive' },
 ];
+
+/** Only people who may manage masters can list archived records. */
+const archivedFilter = { value: 'archived', labelKey: 'masters.archived' };
 
 const statusOptions = [
   { value: 'active', labelKey: 'masters.active' },
@@ -73,7 +80,7 @@ export const vehicleMaster: MasterDefinition = {
   hasRestore: true,
   statusField: 'status',
   filterParam: 'status',
-  filters: statusFilters,
+  filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'registration_number'),
   subtitle: (row) => [nested(row, 'vehicle_type', 'name'), nested(row, 'assigned_driver', 'name')].filter(Boolean).join(' • '),
   fields: [
@@ -91,9 +98,17 @@ export const vehicleMaster: MasterDefinition = {
     { key: 'loading_capacity', labelKey: 'masters.capacity', decimal: true, when: 'edit' },
     { key: 'capacity_unit', labelKey: 'masters.unit', when: 'edit' },
     { key: 'fuel_type', labelKey: 'masters.fuelType', when: 'edit' },
+    { key: 'rented_owner_name', labelKey: 'masters.rentedOwnerName', when: 'edit' },
+    { key: 'rented_owner_mobile', labelKey: 'masters.rentedOwnerMobile', when: 'edit' },
+    { key: 'rented_owner_address', labelKey: 'masters.rentedOwnerAddress', when: 'edit' },
+    { key: 'insurance_provider', labelKey: 'masters.insuranceProvider', when: 'edit' },
+    { key: 'insurance_policy_number', labelKey: 'masters.policyNumber', when: 'edit' },
     { key: 'insurance_expires_on', labelKey: 'masters.insurance', when: 'edit' },
+    { key: 'fitness_certificate_number', labelKey: 'masters.fitnessNumber', when: 'edit' },
     { key: 'fitness_expires_on', labelKey: 'masters.fitness', when: 'edit' },
+    { key: 'permit_number', labelKey: 'masters.permitNumber', when: 'edit' },
     { key: 'permit_expires_on', labelKey: 'masters.permit', when: 'edit' },
+    { key: 'puc_number', labelKey: 'masters.pucNumber', when: 'edit' },
     { key: 'puc_expires_on', labelKey: 'masters.puc', when: 'edit' },
     { key: 'notes', labelKey: 'masters.notes', when: 'edit' },
     { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
@@ -112,13 +127,14 @@ export const driverMaster: MasterDefinition = {
   listPath: '/drivers',
   resourcePath: '/drivers',
   hasShow: true,
-  hasRestore: false,
+  hasRestore: true,
   statusField: 'employment_status',
   filterParam: 'employment_status',
   filters: [
     { value: '', labelKey: 'masters.all' },
     { value: 'active', labelKey: 'masters.active' },
     { value: 'on_leave', labelKey: 'masters.onLeave' },
+    archivedFilter,
   ],
   title: (row) => text(row, 'name'),
   subtitle: (row) => [text(row, 'mobile'), nested(row, 'assigned_vehicle', 'registration_number')].filter(Boolean).join(' • '),
@@ -137,7 +153,12 @@ export const driverMaster: MasterDefinition = {
     ] },
     { key: 'salary_amount', labelKey: 'masters.salaryAmount', decimal: true, restricted: true },
     { key: 'licence_number', labelKey: 'masters.licence' },
+    { key: 'licence_type', labelKey: 'masters.licenceType' },
+    { key: 'licence_issued_on', labelKey: 'masters.licenceIssued' },
     { key: 'licence_expires_on', labelKey: 'masters.licenceExpiry' },
+    { key: 'joined_on', labelKey: 'masters.joined' },
+    { key: 'emergency_contact_name', labelKey: 'masters.emergencyName' },
+    { key: 'emergency_contact_mobile', labelKey: 'masters.emergencyMobile' },
     { key: 'address', labelKey: 'masters.address' },
     { key: 'employment_status', labelKey: 'masters.active', when: 'edit', options: [
       { value: 'active', labelKey: 'masters.active' },
@@ -161,22 +182,25 @@ export const partyMaster: MasterDefinition = {
   listPath: '/parties',
   resourcePath: '/parties',
   hasShow: true,
-  hasRestore: false,
+  hasRestore: true,
   statusField: 'status',
   filterParam: 'status',
-  filters: statusFilters,
+  filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'city') || text(row, 'mobile'),
   fields: [
     { key: 'name', labelKey: 'masters.name', required: true },
     { key: 'contact_person', labelKey: 'masters.contact' },
     { key: 'mobile', labelKey: 'masters.mobile' },
+    { key: 'email', labelKey: 'masters.email' },
     { key: 'city', labelKey: 'masters.city' },
+    { key: 'state', labelKey: 'masters.state' },
+    { key: 'pin_code', labelKey: 'masters.pin' },
     { key: 'gstin', labelKey: 'masters.gstin' },
     { key: 'billing_address', labelKey: 'masters.address' },
     { key: 'credit_limit', labelKey: 'masters.creditLimit', decimal: true, restricted: true },
-    { key: 'opening_balance', labelKey: 'masters.openingBalance', decimal: true, restricted: true },
-    { key: 'opening_balance_type', labelKey: 'masters.balanceType', restricted: true, options: [
+    { key: 'opening_balance', labelKey: 'masters.openingBalance', decimal: true, restricted: true, keep: true },
+    { key: 'opening_balance_type', labelKey: 'masters.balanceType', restricted: true, keep: true, options: [
       { value: 'receivable', labelKey: 'masters.receivable' },
       { value: 'payable', labelKey: 'masters.payableType' },
     ] },
@@ -199,10 +223,10 @@ export const pumpMaster: MasterDefinition = {
   listPath: '/fuel-pumps',
   resourcePath: '/fuel-pumps',
   hasShow: true,
-  hasRestore: false,
+  hasRestore: true,
   statusField: 'status',
   filterParam: 'status',
-  filters: statusFilters,
+  filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'city'),
   fields: [
@@ -211,11 +235,14 @@ export const pumpMaster: MasterDefinition = {
     { key: 'mobile', labelKey: 'masters.mobile' },
     { key: 'city', labelKey: 'masters.city' },
     { key: 'address', labelKey: 'masters.address' },
+    { key: 'state', labelKey: 'masters.state' },
+    { key: 'pin_code', labelKey: 'masters.pin' },
     { key: 'location_id', labelKey: 'masters.locationsTitle', optionsFrom: 'locations' },
     { key: 'current_diesel_rate', labelKey: 'masters.rate', decimal: true, when: 'create' },
     { key: 'credit_limit', labelKey: 'masters.creditLimit', decimal: true, restricted: true },
-    { key: 'opening_payable_balance', labelKey: 'masters.payable', decimal: true, restricted: true },
+    { key: 'opening_payable_balance', labelKey: 'masters.payable', decimal: true, restricted: true, keep: true },
     { key: 'opening_balance_date', labelKey: 'masters.balanceDate', restricted: true },
+    { key: 'payment_terms_days', labelKey: 'masters.paymentTerms', restricted: true },
     { key: 'notes', labelKey: 'masters.notes' },
     { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
   ],
@@ -233,10 +260,10 @@ export const partnerMaster: MasterDefinition = {
   listPath: '/partners',
   resourcePath: '/partners',
   hasShow: true,
-  hasRestore: false,
+  hasRestore: true,
   statusField: 'status',
   filterParam: 'status',
-  filters: statusFilters,
+  filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'partner_type'),
   fields: [
@@ -268,10 +295,10 @@ export const supportingMasters: Record<string, MasterDefinition> = {
     listPath: '/vehicle-types',
     resourcePath: '/vehicle-types',
     hasShow: false,
-    hasRestore: false,
+    hasRestore: true,
     statusField: 'status',
     filterParam: 'status',
-    filters: statusFilters,
+    filters: [...statusFilters, archivedFilter],
     title: (row) => text(row, 'name'),
     subtitle: (row) => text(row, 'code'),
     fields: [
@@ -293,10 +320,10 @@ export const supportingMasters: Record<string, MasterDefinition> = {
     listPath: '/expense-categories',
     resourcePath: '/expense-categories',
     hasShow: false,
-    hasRestore: false,
+    hasRestore: true,
     statusField: 'status',
     filterParam: 'status',
-    filters: statusFilters,
+    filters: [...statusFilters, archivedFilter],
     title: (row) => text(row, 'name'),
     subtitle: (row) => text(row, 'classification'),
     fields: [
@@ -323,10 +350,10 @@ export const supportingMasters: Record<string, MasterDefinition> = {
     listPath: '/locations',
     resourcePath: '/locations',
     hasShow: false,
-    hasRestore: false,
+    hasRestore: true,
     statusField: 'status',
     filterParam: 'status',
-    filters: statusFilters,
+    filters: [...statusFilters, archivedFilter],
     title: (row) => text(row, 'name'),
     subtitle: (row) => text(row, 'city'),
     fields: [
@@ -352,10 +379,10 @@ export const supportingMasters: Record<string, MasterDefinition> = {
     listPath: '/routes',
     resourcePath: '/routes',
     hasShow: false,
-    hasRestore: false,
+    hasRestore: true,
     statusField: 'status',
     filterParam: 'status',
-    filters: statusFilters,
+    filters: [...statusFilters, archivedFilter],
     title: (row) => text(row, 'name'),
     subtitle: (row) => [nested(row, 'origin', 'name'), nested(row, 'destination', 'name')].filter(Boolean).join(' → '),
     fields: [
@@ -379,10 +406,10 @@ export const supportingMasters: Record<string, MasterDefinition> = {
     listPath: '/materials',
     resourcePath: '/materials',
     hasShow: false,
-    hasRestore: false,
+    hasRestore: true,
     statusField: 'status',
     filterParam: 'status',
-    filters: statusFilters,
+    filters: [...statusFilters, archivedFilter],
     title: (row) => text(row, 'name'),
     subtitle: (row) => text(row, 'unit'),
     fields: [
@@ -394,12 +421,40 @@ export const supportingMasters: Record<string, MasterDefinition> = {
   },
 };
 
+export const vehicleGroupMaster: MasterDefinition = {
+  kind: 'vehicle-groups',
+  icon: 'vehicles',
+  titleKey: 'masters.groupsTitle',
+  subtitleKey: 'masters.groupsSubtitle',
+  addKey: 'masters.newGroup',
+  formTitleKey: 'masters.newGroup',
+  collection: 'vehicle_groups',
+  itemKey: 'vehicle_group',
+  listPath: '/vehicle-groups',
+  resourcePath: '/vehicle-groups',
+  hasShow: true,
+  hasRestore: true,
+  statusField: 'status',
+  filterParam: 'status',
+  searchable: false,
+  filters: [{ value: '', labelKey: 'masters.all' }, archivedFilter],
+  title: (row) => text(row, 'name'),
+  subtitle: (row) => text(row, 'code'),
+  fields: [
+    { key: 'name', labelKey: 'masters.name', required: true },
+    { key: 'code', labelKey: 'masters.code' },
+    { key: 'notes', labelKey: 'masters.notes' },
+    { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
+  ],
+};
+
 export function masterByKind(kind: string): MasterDefinition | null {
   if (kind === 'vehicles') return vehicleMaster;
   if (kind === 'drivers') return driverMaster;
   if (kind === 'parties') return partyMaster;
   if (kind === 'fuel-pumps') return pumpMaster;
   if (kind === 'partners') return partnerMaster;
+  if (kind === 'vehicle-groups') return vehicleGroupMaster;
   return supportingMasters[kind] ?? null;
 }
 

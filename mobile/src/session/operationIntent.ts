@@ -53,6 +53,9 @@ export function createOperationIntent(identity = currentIdentity()) {
       // A later rejection cannot establish the outcome of an earlier lost response.
       const status = (error as { status?: number } | null)?.status;
       if (!status || status >= 500 || status === 408) uncertain = true;
+      // A 422 is a definite refusal and the server keeps it under this key, so a retry (perhaps after
+      // the user fixed the cause elsewhere) needs a new one. Never after an unanswered attempt.
+      if (status === 422 && !uncertain) previous = undefined;
       throw error;
     } finally {
       busy = false;

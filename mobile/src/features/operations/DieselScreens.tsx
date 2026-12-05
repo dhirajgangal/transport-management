@@ -1,3 +1,5 @@
+import { StatusBadge } from '@/components/StatusBadge';
+import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
 import { useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -23,9 +25,11 @@ import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SelectInput } from '@/components/SelectInput';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { showSuccess } from '@/components/Toast';
+import { useUploadOnce } from '@/features/documents/useUploadOnce';
 import { AttachmentField } from '@/features/documents/AttachmentField';
-import { documentForm, sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
+import { sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
 import { asRecord, collectionOf } from '@/features/masters/contract';
+import { OfflineEntryScreen } from '@/features/offline/OfflineEntryScreen';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { readableDate } from '@/features/masters/presentation';
 import { canEnterDiesel, mutationRefusedOffline, stripDriverTree, textOf } from '@/features/operations/contract';
@@ -40,14 +44,16 @@ import { useOperationRequest } from '@/session/useOperationRequest';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
+import { useSyncStore } from '@/sync/syncStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
 export function DieselList() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const allowed = authenticated && (canEnterDiesel(permissions) || role === 'owner' || role === 'office_staff');
@@ -80,7 +86,7 @@ export function DieselList() {
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap }}>
@@ -99,7 +105,7 @@ export function DieselList() {
               title={readableDate(textOf(item, 'filled_on'), locale) || t('ops.dieselTitle')}
               // The pump name has its own lines, so a long one wraps instead of being cut.
               subtitle={nameOf('fuel_pumps', item.fuel_pump_id) || undefined}
-              detail={[`${textOf(item, 'litres')} L`, nameOf('vehicles', item.vehicle_id), valueLabel(t, textOf(item, 'payment_mode'))].filter(Boolean).join(' · ')}
+              detail={[`${textOf(item, 'litres')} ${t('ops.litreUnit')}`, nameOf('vehicles', item.vehicle_id), valueLabel(t, textOf(item, 'payment_mode'))].filter(Boolean).join(' · ')}
               right={<AppText weight="semibold" tabular>{formatInr(textOf(item, 'amount'))}</AppText>}
               onPress={() => router.push(`/(app)/diesel/${String(item.id)}`)}
             />
@@ -111,7 +117,14 @@ export function DieselList() {
   );
 }
 
+/** Opened without a connection, the entry goes to the encrypted queue. Decided once, so typing is never lost. */
 export function DieselForm({ tripId }: { tripId: string }) {
+  const [offline] = useState(() => !useConnectivityStore.getState().online);
+  const queueable = useSyncStore((state) => state.available === true && state.bootstrap !== null);
+  return offline && queueable ? <OfflineEntryScreen action="diesel" initialTripId={tripId} /> : <OnlineDieselForm {...{ tripId }} />;
+}
+
+function OnlineDieselForm({ tripId }: { tripId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useTheme();
@@ -153,18 +166,16 @@ export function DieselForm({ tripId }: { tripId: string }) {
   const onlyVehicle = role === 'driver' && vehicles.data?.length === 1 ? String(vehicles.data[0].id) : '';
   const chosenVehicle = vehicleId || onlyVehicle;
   const [submitOperation, startNewOperation] = useOperationRequest();
+  const [uploadOnce, forgetUpload] = useUploadOnce();
+  const [reading, setReading] = useState(false);
   const guard = useUnsavedGuard([vehicleId, pumpId, litres, odometer, filledOn, rate, rateReason, notes].some((value) => value !== '') || file !== null);
   const sendOnce = useSendOnce();
   const save = useMutation({
     mutationFn: async () => {
       let receipt: string | undefined;
       if (file) {
-        const uploaded = await api.request<Record<string, unknown>>({
-          method: 'POST',
-          path: '/attachments',
-          formData: documentForm(file, { purpose: 'diesel_receipt', attachable_type: 'diesel_entry' }),
-        });
-        const attachment = asRecord(uploaded.data.attachment);
+        const uploaded = await uploadOnce('/attachments', file, { purpose: 'diesel_receipt', attachable_type: 'diesel_entry' });
+        const attachment = asRecord(uploaded.attachment);
         receipt = attachment ? String(attachment.id) : undefined;
       }
       const body: Record<string, string | boolean> = {
@@ -187,7 +198,12 @@ export function DieselForm({ tripId }: { tripId: string }) {
     },
     onSuccess: async () => {
       startNewOperation();
+      forgetUpload();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'diesel') });
+      // The trip's totals are built from these entries, and its screen is still mounted underneath.
+      for (const name of ['trip-report', 'trip-settlement', 'advance-settlement']) {
+        await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, name) });
+      }
       showSuccess(t('common.saved'));
       guard.leave(() => router.back());
     },
@@ -218,7 +234,7 @@ export function DieselForm({ tripId }: { tripId: string }) {
       footer={
         <>
           {problem ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{problem}</AppText> : null}
-          <AppButton label={t('ops.save')} trailing="›" loading={save.isPending} onPress={submit} />
+          <AppButton label={t('ops.save')} trailing="›" loading={save.isPending || reading} onPress={submit} />
         </>
       }
     >
@@ -237,7 +253,7 @@ export function DieselForm({ tripId }: { tripId: string }) {
         <AppInput label={t('ops.dieselRate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
         <AppInput label={t('ops.reason')} value={rateReason} onChangeText={setRateReason} />
         <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} />
-        <AttachmentField file={file} onChange={setFile} />
+        <AttachmentField file={file} onChange={setFile} onBusyChange={setReading} />
       </AppCard>
       {guard.dialog}
     </AppScreen>
@@ -262,6 +278,7 @@ export function DieselDetail({ id }: { id: number }) {
     retry: false,
   });
   const nameOf = useEntryNames(allowed);
+  const [action, setAction] = useState<SheetAction | null>(null);
   const header = { title: t('ops.dieselTitle'), fallback: '/(app)/diesel' as const, icon: 'diesel' as const };
   const denied = <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   if (!allowed) {
@@ -283,7 +300,7 @@ export function DieselDetail({ id }: { id: number }) {
         artwork={false}
         label={t('ops.amount')}
         value={formatInr(textOf(row, 'amount'))}
-        note={`${textOf(row, 'litres')} L · ${readableDate(textOf(row, 'filled_on'), locale)}`}
+        note={`${textOf(row, 'litres')} ${t('ops.litreUnit')} · ${readableDate(textOf(row, 'filled_on'), locale)}`}
       />
       <AppCard>
         <FactRows
@@ -300,6 +317,11 @@ export function DieselDetail({ id }: { id: number }) {
       </AppCard>
       {receipt ? <AppButton label={t('ops.photo')} icon="document" variant="secondary" onPress={() => { setPhotoFailed(false); void sharePrivateAttachment(Number(receipt)).catch(() => setPhotoFailed(true)); }} /> : null}
       {photoFailed ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{t('error.body')}</AppText> : null}
+      {textOf(row, 'verified_at') ? <StatusBadge label={t('ops.verified')} tone="success" /> : null}
+      {!textOf(row, 'verified_at') && permissions.includes('diesel.manage') ? (
+        <AppButton label={t('odometer.verifyDiesel')} onPress={() => setAction({ title: t('odometer.verifyDiesel'), path: `/diesel-entries/${id}/verify`, note: formatInr(textOf(row, 'amount')) })} />
+      ) : null}
+      <ActionSheet action={action} onClose={() => setAction(null)} onDone={() => entry.refetch()} />
     </AppScreen>
   );
 }

@@ -24,7 +24,7 @@ import { modulesForRole, quickActionsFor } from '@/navigation/shell';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { space } from '@/theme/tokens';
 
 /**
@@ -33,8 +33,8 @@ import { space } from '@/theme/tokens';
  */
 export function DriverHome() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const user = useSessionStore((state) => state.user);
   const active = useSessionStore((state) => state.active);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
@@ -84,15 +84,13 @@ export function DriverHome() {
         icon: 'truck',
       }}
       refreshControl={
-        <RefreshControl
+        <RefreshControl {...refreshColors}
           refreshing={running.isRefetching || assigned.isRefetching || recent.isRefetching}
           onRefresh={() => {
             void recent.refetch();
             if (readable) { void running.refetch(); }
             if (readable && nothingRunning) { void assigned.refetch(); }
           }}
-          tintColor={colors.primary}
-          colors={[colors.primary]}
         />
       }
     >
@@ -107,7 +105,7 @@ export function DriverHome() {
           <AppText variant="display">{textOf(current, 'trip_number') || `#${String(current.id)}`}</AppText>
           <AppText muted>{tripRoute(current) || t('ops.noRoute')}</AppText>
           {onRoad.length > 1 ? <AppText variant="caption" muted>{t('driver.moreRunning', { count: running.data?.total ?? onRoad.length })}</AppText> : null}
-          <AppButton label={t('driver.openTrip')} trailing="›" onPress={() => router.push(`/(app)/trips/${textOf(current, 'id')}`)} style={{ marginTop: space.xs }} />
+          <AppButton label={t('driver.openTrip')} variant="secondary" trailing="›" onPress={() => router.push(`/(app)/trips/${textOf(current, 'id')}`)} style={{ marginTop: space.xs }} />
         </AppCard>
       ) : null}
       {!loading && !failed && !current && readable ? <EmptyState icon="trip" title={t('driver.noTripTitle')} body={t('driver.noTripBody')} /> : null}

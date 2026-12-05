@@ -6,25 +6,8 @@ import { createOperationIntent } from '@/session/operationIntent';
 import { subscribeIdentity } from '@/session/identityBoundary';
 import { copyPickedFile } from '@/features/documents/pickerOptions';
 
-export const fastagReconciliationScope = 'fastag-reconciliation';
 export const compensationAccrualScope = 'compensation-accrual';
 export const statementImportScope = 'fastag-statement-import';
-
-export async function suggestFastagLink(stagedId: string) {
-  const response = await api.request<{ reconciliation?: { id?: number } }>({
-    method: 'POST',
-    path: `/accounting/fastag/reconciliation/suggest-individual/${stagedId}`,
-  });
-  return response.data.reconciliation?.id;
-}
-
-export async function approveFastagLink(linkId: string) {
-  await api.request({
-    method: 'POST',
-    path: `/accounting/fastag/reconciliation/${linkId}/approve`,
-    body: { create_journal: false },
-  });
-}
 
 export async function accrueCompensation(entryId: string) {
   await api.request({ method: 'POST', path: `/accounting/driver-compensation-entries/${entryId}/accrue` });
@@ -33,7 +16,8 @@ export async function accrueCompensation(entryId: string) {
 let statementIntent: ReturnType<typeof createOperationIntent> | undefined;
 subscribeIdentity(() => { statementIntent = undefined; });
 
-export async function importFastagStatement(assertCurrent: () => void) {
+/** Returns the new import's id, or null when no file was chosen. */
+export async function importFastagStatement(assertCurrent: () => void, walletId: string) {
   assertCurrent();
   const result = await getDocumentAsync({
     copyToCacheDirectory: copyPickedFile,
@@ -42,7 +26,7 @@ export async function importFastagStatement(assertCurrent: () => void) {
   });
   assertCurrent();
   const asset = result.assets?.[0];
-  if (result.canceled || !asset) return false;
+  if (result.canceled || !asset) return null;
 
   // Laravel rejects statements larger than 8 MB. Avoid buffering those in JS.
   const nativeFile = asset.file ? undefined : new File(asset.uri);
@@ -53,12 +37,15 @@ export async function importFastagStatement(assertCurrent: () => void) {
   assertCurrent();
   const intent = statementIntent ??= createOperationIntent();
   const path = '/accounting/fastag/statement-imports';
-  await intent(path, { name: asset.name, bytes }, true, async (key) => {
+  let importId = 0;
+  await intent(path, { name: `${walletId}:${asset.name}`, bytes }, true, async (key) => {
     const form = new FormData();
     form.append('file', asset.file ?? { name: asset.name, type: asset.mimeType || 'text/csv', bytes: async () => bytes } as unknown as Blob);
     form.append('idempotency_key', key);
-    await api.request({ method: 'POST', path, formData: form });
+    form.append('fastag_account_id', walletId);
+    const response = await api.request<{ statement_import?: { id?: number } }>({ method: 'POST', path, formData: form });
+    importId = response.data.statement_import?.id ?? 0;
   });
   if (statementIntent === intent) statementIntent = undefined;
-  return true;
+  return importId;
 }

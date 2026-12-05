@@ -18,7 +18,7 @@ export function hasPermission(permissions: string[], ...names: string[]): boolea
   return names.some((name) => permissions.includes(name));
 }
 
-export type StatementKind = 'payment' | 'fastag' | 'capital';
+export type StatementKind = 'payment' | 'fastag' | 'capital' | 'current';
 
 /** Client gate for statement deep links. The server remains authoritative. Drivers have none of these. */
 export function canReadStatement(kind: StatementKind, permissions: string[]): boolean {

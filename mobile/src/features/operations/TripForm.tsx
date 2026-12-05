@@ -32,6 +32,8 @@ import {
 } from '@/features/operations/contract';
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
+import { OfflineEntryScreen } from '@/features/offline/OfflineEntryScreen';
+import { useSyncStore } from '@/sync/syncStore';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -39,6 +41,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 export function TripForm({ id }: { id: number | null }) {
+  // A new trip opened without a connection is saved on the phone instead.
+  const [offline] = useState(() => !useConnectivityStore.getState().online);
+  const queueable = useSyncStore((state) => state.available === true && state.bootstrap !== null);
+  return id === null && offline && queueable ? <OfflineEntryScreen action="newTrip" /> : <OnlineTripForm id={id} />;
+}
+
+function OnlineTripForm({ id }: { id: number | null }) {
   const mode = id === null ? 'create' : 'edit';
   const { t } = useTranslation();
   const router = useRouter();
@@ -213,22 +222,22 @@ export function TripForm({ id }: { id: number | null }) {
         </>
       }
     >
-      {subscription ? <SubscriptionBlockedState /> : null}
+      {subscription ? <SubscriptionBlockedState code={classified?.code} /> : null}
       {options.isError ? <ErrorState onRetry={() => { void options.refetch(); }} /> : null}
       {mode === 'create' ? (
         <>
           <SectionHeader title={t('ops.assignment')} subtitle={t('ops.assignBoth')} />
           <AppCard style={{ gap: space.lg }}>
-            <SelectInput label={t('ops.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(options.data?.vehicles)} />
-            <SelectInput label={t('ops.driver')} value={driverId} onChange={setDriverId} options={toOptions(options.data?.drivers)} />
+            <SelectInput searchable label={t('ops.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(options.data?.vehicles)} />
+            <SelectInput searchable label={t('ops.driver')} value={driverId} onChange={setDriverId} options={toOptions(options.data?.drivers)} />
           </AppCard>
         </>
       ) : null}
       <SectionHeader title={t('ops.routeSection')} />
       <AppCard style={{ gap: space.lg }}>
-        <SelectInput label={t('ops.party')} value={partyId} onChange={setPartyId} options={toOptions(options.data?.parties)} />
-        <SelectInput label={t('ops.origin')} value={originId} onChange={setOriginId} options={places} />
-        <SelectInput label={t('ops.destination')} value={destinationId} onChange={setDestinationId} options={places} />
+        <SelectInput searchable label={t('ops.party')} value={partyId} onChange={setPartyId} options={toOptions(options.data?.parties)} />
+        <SelectInput searchable label={t('ops.origin')} value={originId} onChange={setOriginId} options={places} />
+        <SelectInput searchable label={t('ops.destination')} value={destinationId} onChange={setDestinationId} options={places} />
         <DateField label={t('ops.startDate')} value={startDate} onChange={setStartDate} error={fieldError('planned_start_date')} />
         <DateField label={t('ops.endDate')} value={endDate} onChange={setEndDate} error={fieldError('planned_end_date')} />
         {role !== 'driver' ? (

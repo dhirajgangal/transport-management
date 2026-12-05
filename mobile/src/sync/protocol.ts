@@ -82,7 +82,8 @@ export function applyAcknowledgements(operations: LocalOperation[], results: Pus
   return operations.map((row) => {
     const result = byUuid.get(row.operation_uuid);
     if (!result) return row;
-    if (result.status === 'applied' || result.replayed === true) {
+    // A replayed answer carries the first outcome, so a replayed refusal is still a refusal.
+    if (result.status === 'applied') {
       return { ...row, state: 'applied' as const };
     }
     if (result.status === 'conflict' || result.error_code === 'sync_idempotency_payload_conflict' || result.error_code === 'sync_stale_version') {

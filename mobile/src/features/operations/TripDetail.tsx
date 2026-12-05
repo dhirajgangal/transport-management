@@ -1,3 +1,4 @@
+import { valueLabel } from '@/features/shared/labels';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
@@ -27,6 +28,11 @@ import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { StatusBadge } from '@/components/StatusBadge';
 import { asRecord, collectionOf } from '@/features/masters/contract';
 import { loadDropdowns } from '@/features/masters/masterApi';
+import { advanceTotalsByMode } from '@/features/operations/advanceSummary';
+import { ExpenseTotals } from '@/features/operations/expenseApproval';
+import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
+import { LoadSheet } from '@/features/operations/LoadSheet';
+import { StopsSection } from '@/features/operations/StopsSection';
 import { actionLabelKey, TripActionSheet, type TripAction } from '@/features/operations/TripActionSheet';
 import { tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
 import {
@@ -47,10 +53,12 @@ import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { entryActionArtwork } from '@/features/home/entryActions';
 import { TileGrid } from '@/features/home/QuickActions';
+import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { space } from '@/theme/tokens';
 import { formatBusinessDate, formatInr } from '@/utils/money';
 
@@ -62,6 +70,7 @@ const methodKey: Record<MileageMethod, 'ops.tank' | 'ops.fullTank' | 'ops.purcha
 
 export function TripDetail({ id }: { id: number }) {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const locale = usePreferenceStore((state) => state.locale);
   const router = useRouter();
   const { colors } = useTheme();
@@ -133,17 +142,18 @@ export function TripDetail({ id }: { id: number }) {
   const [departure, setDeparture] = useState('');
   const [returnDate, setReturnDate] = useState('');
   const [quote, setQuote] = useState<Record<string, unknown> | null>(null);
-  const [sequence, setSequence] = useState('');
-  const [originName, setOriginName] = useState('');
-  const [destinationName, setDestinationName] = useState('');
-  const [loadFreight, setLoadFreight] = useState('');
-  const [emptyTravel, setEmptyTravel] = useState('0');
   const [advanceAmount, setAdvanceAmount] = useState('');
   const [advanceDate, setAdvanceDate] = useState('');
   const [advanceKind, setAdvanceKind] = useState('initial');
+  // How the money was handed over is the user's choice; nothing is assumed.
+  const [advanceMode, setAdvanceMode] = useState('');
   const [submitOperation, startNewOperation] = useOperationRequest();
   const [sheet, setSheet] = useState<TripAction | 'load' | 'advance' | null>(null);
   const [confirmingAdvance, setConfirmingAdvance] = useState(false);
+  const [payAction, setPayAction] = useState<SheetAction | null>(null);
+  const [editingLoad, setEditingLoad] = useState<Record<string, unknown> | null>(null);
+  const [sheetDirty, setSheetDirty] = useState(false);
+  const guard = useUnsavedGuard(sheetDirty);
   const sendOnce = useSendOnce();
 
   const act = useMutation({
@@ -168,30 +178,7 @@ export function TripDetail({ id }: { id: number }) {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-history', id) });
-    },
-  });
-
-  const addLoad = useMutation({
-    mutationFn: async () => {
-      const body: Record<string, string | boolean> = {
-        sequence: sequence.trim(),
-        origin_name_snapshot: originName.trim(),
-        destination_name_snapshot: destinationName.trim(),
-        is_empty_travel: emptyTravel === '1',
-      };
-      if (role !== 'driver' && loadFreight.trim() !== '') {
-        body.freight_amount = loadFreight.trim();
-      }
-      return api.request({ method: 'POST', path: `/trips/${id}/loads`, body });
-    },
-    onSuccess: async () => {
-      setSequence('');
-      setOriginName('');
-      setDestinationName('');
-      setLoadFreight('');
-      setSheet(null);
-      showSuccess(t('ops.loadAdded'));
-      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'dashboard-operations') });
     },
   });
 
@@ -204,7 +191,7 @@ export function TripDetail({ id }: { id: number }) {
           amount: advanceAmount.trim(),
           advance_date: advanceDate.trim(),
           advance_kind: advanceKind,
-          payment_mode: 'cash',
+          payment_mode: advanceMode,
           driver_id: textOf(record ?? {}, 'driver_id'),
         },
       });
@@ -212,10 +199,12 @@ export function TripDetail({ id }: { id: number }) {
     onSuccess: async () => {
       startNewOperation();
       setAdvanceAmount('');
+      setAdvanceMode('');
       setSheet(null);
       showSuccess(t('ops.advanceSaved'));
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-advances', id) });
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-settlement', id) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-report', id) });
     },
   });
 
@@ -256,8 +245,9 @@ export function TripDetail({ id }: { id: number }) {
   const close = () => {
     setSheet(null);
     setNotice('');
+    setSheetDirty(false);
+    setEditingLoad(null);
     act.reset();
-    addLoad.reset();
     addAdvance.reset();
   };
   const open = (next: TripAction | 'load' | 'advance') => {
@@ -289,7 +279,7 @@ export function TripDetail({ id }: { id: number }) {
       scroll
       header={header}
       footer={primary ? <AppButton label={t(actionLabelKey[primary])} trailing="›" onPress={() => open(primary)} /> : undefined}
-      refreshControl={<RefreshControl refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} tintColor={colors.primary} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl {...refreshColors} refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} />}
     >
       <AppCard style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -324,14 +314,20 @@ export function TripDetail({ id }: { id: number }) {
                 key={String(load.id)}
                 icon="route"
                 title={`${textOf(load, 'sequence')}. ${textOf(load, 'origin_name_snapshot')} → ${textOf(load, 'destination_name_snapshot')}`}
-                subtitle={textOf(load, 'is_empty_travel') === 'true' ? t('ops.emptyTravel') : undefined}
+                subtitle={textOf(load, 'is_empty_travel') === 'true'
+                  ? t('ops.emptyTravel')
+                  : [textOf(load, 'party_name_snapshot'), textOf(load, 'material_name_snapshot')].filter(Boolean).join(' · ') || undefined}
+                onPress={editable && (manage || role === 'driver') ? () => { setEditingLoad(load); open('load'); } : undefined}
                 right={amount && role !== 'driver' ? <AppText weight="semibold" tabular>{formatInr(amount)}</AppText> : undefined}
               />
             );
           })}
         </ListGroup>
       )}
-      {editable ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => open('load')} /> : null}
+      {editable && (manage || role === 'driver') ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => { setEditingLoad(null); open('load'); }} /> : null}
+
+      <StopsSection tripId={id} loads={loads} options={options.data} canWrite={manage && editable} onDirty={setSheetDirty} />
+      {role === 'driver' ? <AppButton label={t('stops.title')} icon="trip" variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/stops`)} /> : null}
 
       {role === 'driver' ? (
         <TileGrid
@@ -347,6 +343,9 @@ export function TripDetail({ id }: { id: number }) {
           <AppButton label={t('ops.addExpense')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} />
         </View>
       )}
+
+      <SectionHeader title={t('ops.expensesTitle')} />
+      <AppCard><ExpenseTotals tripId={id} /></AppCard>
 
       {others.length > 0 ? (
         <>
@@ -366,19 +365,33 @@ export function TripDetail({ id }: { id: number }) {
               <>
                 <AppText variant="caption" muted>{t('ops.notExpense')}</AppText>
                 {(advances.data ?? []).map((row) => (
-                  <FactRows key={String(row.id)} facts={[{ label: t(textOf(row, 'advance_kind') === 'additional' ? 'ops.additional' : 'ops.initial'), value: formatInr(textOf(row, 'amount')) }]} />
+                  <FactRows
+                    key={String(row.id)}
+                    facts={[{
+                      label: [t(textOf(row, 'advance_kind') === 'additional' ? 'ops.additional' : 'ops.initial'), valueLabel(t, textOf(row, 'payment_mode')), dateText(textOf(row, 'advance_date').slice(0, 10), locale)].filter(Boolean).join(' · '),
+                      value: formatInr(textOf(row, 'amount')),
+                    }]}
+                  />
                 ))}
+                {advances.data && advances.data.length > 0 ? (
+                  <>
+                    <AppText variant="label">{t('ops.byMode')}</AppText>
+                    <FactRows facts={advanceTotalsByMode(advances.data).map((item) => ({ label: valueLabel(t, item.mode), value: formatInr(item.amount) }))} />
+                  </>
+                ) : null}
                 {settlement.data ? (
                   <FactRows
                     facts={[
                       { label: t('ops.advanceTotal'), value: formatInr(textOf(settlement.data, 'total_advance_amount')) },
-                      { label: t('ops.approvedExpenses'), value: formatInr(textOf(settlement.data, 'total_actual_expense_amount')) },
+                      { label: t('expenseState.approvedTotal'), value: formatInr(textOf(settlement.data, 'total_actual_expense_amount')) },
+                      { label: t('expenseState.pendingTotal'), value: formatInr(textOf(settlement.data, 'pending_expense_amount')) },
                       { label: t('ops.reimbursable'), value: formatInr(textOf(settlement.data, 'reimbursement_payable_amount')) },
                       { label: t('ops.recoverable'), value: formatInr(textOf(settlement.data, 'outstanding_amount')) },
                     ]}
                   />
                 ) : null}
                 {advances.isError || settlement.isError ? <ErrorState onRetry={() => { void advances.refetch(); void settlement.refetch(); }} /> : null}
+                <AppButton label={t('accounts.settlement')} variant="secondary" onPress={() => router.push(`/(app)/accounts/settlement?trip=${id}`)} />
                 {manage ? <AppButton label={t('ops.recordAdvance')} variant="secondary" onPress={() => open('advance')} /> : null}
               </>
             )}
@@ -395,6 +408,7 @@ export function TripDetail({ id }: { id: number }) {
 
       <SectionHeader title={t('ops.mileage')} subtitle={t('ops.mileageNote')} />
       <AppCard style={{ gap: space.md }}>
+        <AppButton label={t('fuel.readingsTitle')} onPress={() => router.push(`/(app)/trips/${id}/fuel`)} />
         {MILEAGE_METHODS.map((method) => (
           <View key={method} style={{ gap: space.sm }}>
             <AppButton
@@ -419,7 +433,7 @@ export function TripDetail({ id }: { id: number }) {
         ))}
       </AppCard>
 
-      <SectionHeader title={t('ops.quote')} subtitle={textOf(quote ?? {}, 'additive_to_monthly_salary') === 'true' ? t('ops.allowanceNote') : t('ops.wageNote')} />
+      <SectionHeader title={t('ops.quote')} subtitle={quote ? t(textOf(quote, 'additive_to_monthly_salary') === 'true' ? 'ops.allowanceNote' : 'ops.wageNote') : undefined} />
       <AppCard style={{ gap: space.md }}>
         <DateField label={t('ops.departure')} value={departure} onChange={setDeparture} />
         <DateField label={t('ops.returnDate')} value={returnDate} onChange={setReturnDate} />
@@ -444,6 +458,15 @@ export function TripDetail({ id }: { id: number }) {
           });
         }} />
         {notice && sheet === null ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
+        {role !== 'driver' && (manage || permissions.includes('driver_compensation.manage')) ? (
+          <AppButton label={t('pay.record')} variant="secondary" onPress={() => setPayAction({
+            title: t('pay.record'), path: `/trips/${id}/compensation-entries`, note: t('pay.oncePerTrip'),
+            fields: [
+              { key: 'departure_date', label: t('ops.departure'), type: 'date', initial: departure || textOf(record, 'planned_start_date').slice(0, 10) },
+              { key: 'return_date', label: t('ops.returnDate'), type: 'date', initial: returnDate },
+            ],
+          })} />
+        ) : null}
         {quote ? (
           <FactRows
             facts={[
@@ -494,30 +517,25 @@ export function TripDetail({ id }: { id: number }) {
         onClose={close}
       />
 
-      <BottomSheet
-        visible={sheet === 'load' && editable}
-        title={t('ops.addLoad')}
-        onClose={close}
-        footer={
-          <>
-            {notice || failureText(addLoad.error) ? <AppText style={{ color: colors.error }}>{notice || failureText(addLoad.error)}</AppText> : null}
-            <AppButton label={t('ops.addLoad')} loading={addLoad.isPending} onPress={() => {
-              if (mutationRefusedOffline(online)) {
-                setNotice(t('ops.offline'));
-                return;
-              }
-              setNotice('');
-              sendOnce((done) => addLoad.mutate(undefined, { onSettled: done }));
-            }} />
-          </>
-        }
-      >
-        <AppInput label={t('ops.sequence')} value={sequence} onChangeText={setSequence} keyboardType="number-pad" />
-        <AppInput label={t('ops.origin')} value={originName} onChangeText={setOriginName} />
-        <AppInput label={t('ops.destination')} value={destinationName} onChangeText={setDestinationName} />
-        {role !== 'driver' ? <AppInput label={t('ops.freight')} value={loadFreight} onChangeText={setLoadFreight} keyboardType="decimal-pad" /> : null}
-        <FilterBar value={emptyTravel} onChange={setEmptyTravel} options={[{ id: '0', label: t('ops.loaded') }, { id: '1', label: t('ops.emptyTravel') }]} />
-      </BottomSheet>
+      {sheet === 'load' && editable ? (
+        <LoadSheet
+          tripId={id}
+          load={editingLoad}
+          canDelete={manage && loads.length > 1}
+          driver={role === 'driver'}
+          options={options.data}
+          onDirty={setSheetDirty}
+          onClose={close}
+          onSaved={async () => {
+            close();
+            await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip', id) });
+            await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trip-report', id) });
+            await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'trips') });
+          }}
+        />
+      ) : null}
+      {guard.dialog}
+      <ActionSheet action={payAction} onClose={() => setPayAction(null)} onDone={() => client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'driver-pay') })} />
 
       <BottomSheet
         visible={sheet === 'advance' && manage && commercial}
@@ -531,7 +549,7 @@ export function TripDetail({ id }: { id: number }) {
                 setNotice(t('ops.offline'));
                 return;
               }
-              if (advanceAmount.trim() === '' || advanceDate.trim() === '') {
+              if (advanceAmount.trim() === '' || advanceDate.trim() === '' || advanceMode === '') {
                 setNotice(t('validation.required'));
                 return;
               }
@@ -544,6 +562,8 @@ export function TripDetail({ id }: { id: number }) {
         <FilterBar value={advanceKind} onChange={setAdvanceKind} options={[{ id: 'initial', label: t('ops.initial') }, { id: 'additional', label: t('ops.additional') }]} />
         <AppInput label={t('ops.advanceAmount')} value={advanceAmount} onChangeText={setAdvanceAmount} keyboardType="decimal-pad" />
         <DateField label={t('ops.advanceDate')} value={advanceDate} onChange={setAdvanceDate} />
+        <AppText variant="label">{t('ops.paymentMode')}</AppText>
+        <FilterBar value={advanceMode} onChange={setAdvanceMode} options={['cash', 'online', 'other'].map((id) => ({ id, label: valueLabel(t, id) }))} />
         <ConfirmationDialog
           visible={confirmingAdvance}
           title={t('ops.advanceConfirmTitle')}
@@ -552,6 +572,7 @@ export function TripDetail({ id }: { id: number }) {
             { label: t('ops.advanceType'), value: advanceKindLabel },
             { label: t('ops.amount'), value: `₹${advanceAmount.trim()}` },
             { label: t('ops.advanceDate'), value: dateText(advanceDate, locale) },
+            { label: t('ops.paymentMode'), value: valueLabel(t, advanceMode) },
             {
               label: t('ops.driver'),
               value: textOf(record, 'driver_name_snapshot')

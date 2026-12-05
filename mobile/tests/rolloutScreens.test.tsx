@@ -70,7 +70,7 @@ const driverRecord = { id: 5, name: 'Sample Driver', mobile: '9000000000', emplo
 function answer(path: string): unknown {
   if (path === '/vehicles/4') return { vehicle };
   if (path === '/drivers/5') return { driver: driverRecord };
-  if (path === '/vehicles/4/assignments') return { assignments: [] };
+  if (path === '/vehicles/4/assignments') return { assignments: [{ id: 1, driver: { name: 'Sample Driver' }, assigned_from: '2026-11-01T00:00:00Z', assigned_to: null }] };
   if (path === '/masters/dropdowns') return { options: { vehicles: [{ id: 4, registration_number: 'GJ01AA0001' }], fuel_pumps: [{ id: 2, name: 'Sample Pump' }], drivers: [] } };
   if (path.startsWith('/diesel-entries?')) return { diesel_entries: [{ id: 9, vehicle_id: 4, fuel_pump_id: 2, litres: '50.000', amount: '4100.00', filled_on: '2026-11-20', payment_mode: 'credit' }] };
   if (path.startsWith('/trips?')) return { trips: [{ id: 3, trip_number: 'QA-T03', status: 'completed' }] };
@@ -150,6 +150,8 @@ describe('vehicle details', () => {
     await show(<MasterDetail definition={vehicleMaster} id={4} editHref="/(app)/vehicles/4/edit" />);
     await screen.findByText('Owned');
     await press(/Driver and history/);
+    // The button appears with the assignment history, which loads after the sheet opens.
+    await screen.findByRole('button', { name: 'Unassign driver' });
     await press('Unassign driver');
     expect(writes('/vehicles/4/unassign-driver')).toHaveLength(0);
     expect(screen.getByText('End the current driver assignment?')).toBeOnTheScreen();
@@ -170,11 +172,13 @@ describe('vehicle details', () => {
 });
 
 describe('master form', () => {
-  it('does not offer to clear a stored date, which the server would keep', async () => {
+  it('offers to clear a stored date and sends it as null', async () => {
     signIn('owner', owner);
     await show(<MasterForm definition={driverMaster} id={5} />);
-    await screen.findByLabelText(/Licence expires/);
-    expect(screen.queryByRole('button', { name: 'Clear the choice: Licence expires' })).toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Clear the choice: Licence expires' }));
+    await press('Save');
+    await waitFor(() => expect(writes('/drivers/5')).toHaveLength(1));
+    expect(writes('/drivers/5')[0].body).toMatchObject({ licence_expires_on: null });
   });
 
   it('names the missing field next to the save button and sends nothing', async () => {
@@ -225,14 +229,14 @@ describe('accounts home', () => {
     for (const name of [/Account transfer/, /EMI payment/, /FASTag/, /Partner capital/, /Advance settlement/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    // Chart, journals, periods, payment accounts, party ledger, receipts, pump ledger, pump payments.
-    expect(links()).toBe(8);
+    // Chart, journals, periods, payment accounts, party ledger, receipts, pump ledger, pump payments, two ageing reports, unallocated money and reports.
+    expect(links()).toBe(12);
   });
 
   it('lists each permitted destination once', async () => {
     signIn('owner', ['accounting.read', 'accounting.manage', 'loans.manage', 'cash_credit.manage', 'driver_compensation.manage', 'fastag.manage', 'capital.manage', 'expenses.post', 'trips.commercial.read']);
     await show(<AccountsHome />);
-    expect(links()).toBe(26);
+    expect(links()).toBe(30);
   });
 });
 

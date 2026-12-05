@@ -9,6 +9,7 @@ import { roleMayOpenMaster } from '@/features/masters/contract';
 import { useTenantScope } from '@/session/useTenantScope';
 
 const entries = [
+  { kind: 'vehicle-groups', icon: 'vehicles', title: 'masters.groupsTitle', subtitle: 'masters.groupsSubtitle' },
   { kind: 'expense-categories', icon: 'expense', title: 'masters.categoriesTitle', subtitle: 'masters.categoriesSubtitle' },
   { kind: 'vehicle-types', icon: 'vehicles', title: 'masters.typesTitle', subtitle: 'masters.typesSubtitle' },
   { kind: 'locations', icon: 'map', title: 'masters.locationsTitle', subtitle: 'masters.locationsSubtitle' },

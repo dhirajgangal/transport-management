@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { FilterBar } from '@/components/FilterBar';
 import { GroupedRow } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
+import { SearchField } from '@/components/SearchField';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { canManageTrips, canReadTrips, textOf, TRIP_STATUSES } from '@/features/operations/contract';
 import { loadTrips } from '@/features/operations/operationsApi';
@@ -19,23 +20,25 @@ import { TripRow } from '@/features/operations/TripRow';
 import { tripStatusKey } from '@/features/operations/tripPresentation';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 
-/** The trip tab. The API has no trip search, so the screen offers status filters only. */
+/** The trip tab. A driver is given their own trips only, by the API. */
 export function TripList() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const [status, setStatus] = useState('all');
+  const [search, setSearch] = useState('');
+  const term = useDeferredValue(search).trim();
   const allowed = authenticated && canReadTrips(permissions);
   const manage = canManageTrips(permissions);
   const list = useInfiniteQuery({
-    queryKey: tenantKey({ userId, companyId }, 'trips', status, role),
+    queryKey: tenantKey({ userId, companyId }, 'trips', status, role, term),
     enabled: allowed,
     initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) => loadTrips({ page: pageParam, status, role }, signal),
+    queryFn: ({ pageParam, signal }) => loadTrips({ page: pageParam, status, role, search: term }, signal),
     getNextPageParam: (last) => (last.page < last.lastPage ? last.page + 1 : undefined),
     retry: false,
   });
@@ -70,10 +73,11 @@ export function TripList() {
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap, paddingBottom: layout.stackGap }}>
+            <SearchField label={t('ops.tripSearch')} value={search} onChange={setSearch} clear={search ? { label: t('common.clear'), onPress: () => setSearch('') } : undefined} />
             <FilterBar
               value={status}
               onChange={setStatus}
@@ -89,8 +93,8 @@ export function TripList() {
               <EmptyState
                 icon="trip"
                 title={t('ops.emptyTitle')}
-                body={t('ops.tripsEmptyBody')}
-                action={manage ? { label: t('ops.addTrip'), onPress: openNew } : undefined}
+                body={t(term ? 'common.noMatch' : 'ops.tripsEmptyBody')}
+                action={manage && !term ? { label: t('ops.addTrip'), onPress: openNew } : undefined}
               />
             ) : null}
           </View>

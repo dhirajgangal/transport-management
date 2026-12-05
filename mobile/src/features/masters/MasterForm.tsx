@@ -20,7 +20,7 @@ import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SubscriptionBlockedState } from '@/components/SubscriptionBlockedState';
 import type { FieldDef, MasterDefinition } from '@/features/masters/catalog';
 import { visibleFields } from '@/features/masters/catalog';
-import { canManageMasters, compactPayload, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
+import { canManageMasters, compactPayload, editPayload, fieldFormatError, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
 import { loadDropdowns, loadMasterRecord, submitMaster } from '@/features/masters/masterApi';
 import { isDateField } from '@/features/masters/presentation';
 import { useSendOnce } from '@/features/shared/useSendOnce';
@@ -62,7 +62,7 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const sendOnce = useSendOnce();
 
   const mutation = useMutation({
-    mutationFn: (body: Record<string, string>) => submitMaster(definition, mode, id, body),
+    mutationFn: (body: Record<string, string | null>) => submitMaster(definition, mode, id, body),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
       if (id !== null) {
@@ -129,9 +129,19 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
                   setLocalError(`${t(missing.labelKey)}: ${t('validation.required')}`);
                   return;
                 }
+                const invalid = fields.flatMap((field) => {
+                  const message = fieldFormatError(field.key, values[field.key] ?? '');
+                  return message ? [{ field, message }] : [];
+                })[0];
+                if (invalid) {
+                  setFieldErrors({ [invalid.field.key]: t(invalid.message) });
+                  setLocalError(`${t(invalid.field.labelKey)}: ${t(invalid.message)}`);
+                  return;
+                }
                 setFieldErrors({});
                 setLocalError(null);
-                sendOnce((done) => mutation.mutate(compactPayload(values), { onSettled: done }));
+                const body = mode === 'edit' ? editPayload(values, stored, fields) : compactPayload(values);
+                sendOnce((done) => mutation.mutate(body, { onSettled: done }));
               }}
           />
         </>
@@ -145,15 +155,14 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
               value={values[field.key] ?? ''}
               error={fieldErrors[field.key]}
               choices={field.optionsFrom ? options.data?.[field.optionsFrom] ?? [] : []}
-              // An emptied field is left out of the request, so a stored value cannot be cleared here.
-              clearable={!field.required && !stored[field.key]}
+              clearable={!field.required && !(field.keep && stored[field.key])}
               onChange={(next) => setDraft({ ...values, [field.key]: next })}
             />
           ))}
         </AppCard>
         {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
         {definition.kind === 'drivers' ? <InfoNote text={t('masters.compensationNote')} /> : null}
-        {failure?.kind === 'subscription' ? <SubscriptionBlockedState /> : null}
+        {failure?.kind === 'subscription' ? <SubscriptionBlockedState code={failure.code} /> : null}
       {guard.dialog}
     </AppScreen>
   );
@@ -189,7 +198,7 @@ function FieldInput({
     const options = field.options
       ? field.options.map((option) => ({ id: option.value, label: t(option.labelKey) }))
       : choices.map((choice) => ({ id: String(choice.id), label: choice.label }));
-    return <SelectInput label={label} value={value} error={error} clearable={clearable} options={options} onChange={onChange} />;
+    return <SelectInput label={label} value={value} error={error} clearable={clearable} searchable={Boolean(field.optionsFrom)} options={options} onChange={onChange} />;
   }
   if (isDateField(field.key)) {
     return <DateField label={label} value={value} error={error} clearable={clearable} onChange={onChange} />;
@@ -209,5 +218,6 @@ function FieldInput({
 function keyboardFor(key: string): 'default' | 'phone-pad' | 'email-address' | 'number-pad' {
   if (key === 'mobile') return 'phone-pad';
   if (key === 'email') return 'email-address';
+  if (key.endsWith('_mobile')) return 'phone-pad';
   return key === 'pin_code' || key === 'payment_terms_days' || key === 'manufacturing_year' ? 'number-pad' : 'default';
 }

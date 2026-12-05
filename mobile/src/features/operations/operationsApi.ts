@@ -11,7 +11,7 @@ export type OperationPage = {
   total: number | null;
 };
 
-async function loadCollection(
+export async function loadCollection(
   path: string,
   key: string,
   role: string,
@@ -28,10 +28,10 @@ async function loadCollection(
 }
 
 export function loadTrips(
-  input: { page: number; status: string; role: string },
+  input: { page: number; status: string; role: string; search?: string },
   signal?: AbortSignal,
 ): Promise<OperationPage> {
-  return loadCollection(tripListPath({ page: input.page, status: input.status }), 'trips', input.role, signal);
+  return loadCollection(tripListPath({ page: input.page, status: input.status, search: input.search }), 'trips', input.role, signal);
 }
 
 export function loadRecentTrips(role: string, signal?: AbortSignal): Promise<OperationPage> {
@@ -42,8 +42,8 @@ export function loadDiesel(role: string, page: number, signal?: AbortSignal): Pr
   return loadCollection(`/diesel-entries?page=${page}&per_page=20`, 'diesel_entries', role, signal);
 }
 
-export function loadExpenses(role: string, page: number, signal?: AbortSignal): Promise<OperationPage> {
-  return loadCollection(`/trip-expenses?page=${page}&per_page=20`, 'trip_expenses', role, signal);
+export function loadExpenses(role: string, page: number, signal?: AbortSignal, status = ''): Promise<OperationPage> {
+  return loadCollection(`/trip-expenses?page=${page}&per_page=20${status ? `&approval_status=${status}` : ''}`, 'trip_expenses', role, signal);
 }
 
 export function readClassified(error: unknown): ClassifiedError | null {

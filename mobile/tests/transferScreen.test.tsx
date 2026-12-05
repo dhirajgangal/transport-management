@@ -19,6 +19,10 @@ const mockValues = new Map<string, string>();
 const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
 const mockFetch = jest.fn();
 
+jest.mock('@/components/DateField', () => {
+  const { TextInput } = jest.requireActual('react-native');
+  return { DateField: ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} /> };
+});
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, usePreventRemove: () => jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/config/env', () => ({ apiBaseUrl: 'http://api.test' }));
@@ -184,7 +188,8 @@ async function doubleTap(name: string) {
 
 async function openForm() {
   const view = await open();
-  await waitFor(() => expect(screen.getAllByText('QA bank')).toHaveLength(2));
+  await screen.findByRole('button', { name: /^From: / });
+  await waitFor(() => expect(appQueryClient.isFetching()).toBe(0));
   return view;
 }
 
@@ -196,10 +201,15 @@ async function openCard() {
 }
 
 async function fill({ from = 'QA bank', to = 'QA cash', amount = '16.00', date = '2026-11-28' } = {}) {
-  if (from) await fireEvent.press(screen.getAllByText(from)[0]);
-  if (to) await fireEvent.press(screen.getAllByText(to)[1]);
+  if (from) await choose('From', from);
+  if (to) await choose('To', to);
   await fireEvent.changeText(field('Amount'), amount);
   await fireEvent.changeText(field('Entry date'), date);
+}
+
+async function choose(label: string, option: string) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${label}: `) }));
+  await fireEvent.press(screen.getAllByText(option).at(-1)!);
 }
 
 async function submit(values?: Parameters<typeof fill>[0]) {
@@ -254,8 +264,10 @@ describe('transfer form', () => {
     await openForm();
     expect(screen.getByText('From')).toBeOnTheScreen();
     expect(screen.getByText('To')).toBeOnTheScreen();
+    await choose('From', 'QA bank');
+    await choose('To', 'QA cash');
     expect(screen.getByRole('button', { name: 'From: QA bank' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'To: QA bank' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'To: QA cash' })).toBeOnTheScreen();
   });
 
   it.each([

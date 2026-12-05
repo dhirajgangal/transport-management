@@ -10,7 +10,7 @@ import {
   runAttachmentDownload,
 } from '@/features/documents/attachmentLifecycle';
 import { createOfflineRepository } from '@/database/repository';
-import type { SqlExecutor } from '@/database/migrate';
+import type { SqlExecutor, SqlValue } from '@/database/migrate';
 import { quarantinePendingSql } from '@/stores/sessionStore';
 import {
   appQueryClient,
@@ -458,7 +458,7 @@ describe('pending operations and attachments', () => {
       { table: 'operations', user_id: 2, company_id: 10, quarantined: 0, marker: 'synthetic-marker-other' },
       { table: 'attachments', user_id: 1, company_id: 10, quarantined: 0, marker: 'synthetic-file-a' },
     ];
-    const apply = (sql: string, params: (string | number | null)[] = []) => {
+    const apply = (sql: string, params: SqlValue[] = []) => {
       const userId = Number(params[0]);
       const companyId = Number(params[1]);
       const touch = (table: 'operations' | 'attachments', predicate: (row: (typeof rows)[number]) => boolean, quarantined: number) => {
@@ -494,7 +494,7 @@ describe('pending operations and attachments', () => {
       async run(sql, params) {
         apply(sql, params);
       },
-      async all<T>(_sql: string, params: (string | number | null)[] = []): Promise<T[]> {
+      async all<T>(_sql: string, params: SqlValue[] = []): Promise<T[]> {
         const userId = Number(params[0]);
         const companyId = Number(params[1]);
         return rows

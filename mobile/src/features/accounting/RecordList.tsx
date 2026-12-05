@@ -21,7 +21,7 @@ import { statusTone, valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
@@ -52,8 +52,8 @@ export function RecordList({
   footer?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, authenticated } = useTenantScope();
   const list = useQuery({
@@ -80,7 +80,7 @@ export function RecordList({
         data={items}
         keyExtractor={(item) => String(item.id)}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={list.isRefetching} onRefresh={() => { void list.refetch(); }} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap, paddingBottom: subtitle || list.isLoading || list.isError || (list.isSuccess && items.length === 0) ? space.md : 0 }}>
@@ -91,7 +91,8 @@ export function RecordList({
           </View>
         }
         renderItem={({ item, index }) => {
-          const name = NAME_KEYS.map((key) => textOf(item, key)).find(Boolean) || `#${String(item.id)}`;
+          // Built-in accounts carry their Hindi and Gujarati names.
+          const name = textOf(item, `name_${locale}`) || NAME_KEYS.map((key) => textOf(item, key)).find(Boolean) || `#${String(item.id)}`;
           const date = DATE_KEYS.map((key) => textOf(item, key)).find(Boolean) ?? '';
           const kinds = [textOf(item, 'classification'), textOf(item, 'account_type')].filter(Boolean).map((value) => valueLabel(t, value));
           const details = [...kinds, date ? readableDate(date, locale) : '', textOf(item, 'description')].filter(Boolean).join(' · ');

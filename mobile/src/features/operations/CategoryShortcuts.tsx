@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
@@ -7,13 +7,16 @@ import type { NamedOption } from '@/features/masters/masterApi';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space, touchTarget } from '@/theme/tokens';
 
-/** The costs a driver enters most on the road, in the order of the reference screens. */
-const COMMON = ['loading_labour', 'unloading_labour', 'entry_fee', 'gate_pass_fee', 'pan_mava', 'greasing', 'ticket_fare', 'roadside_garage'];
+/** The costs entered most on the road, in the order of the reference screens. */
+const COMMON = ['loading_labour', 'unloading_labour', 'entry_fee', 'gate_pass_fee', 'pan_mava', 'greasing', 'ticket_fare', 'roadside_garage', 'other_driver'];
 
 /** One tap for a common category. Every category stays available in the selector below. */
 export function CategoryShortcuts({ categories, value, onChange }: { categories: NamedOption[]; value: string; onChange: (id: string) => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  // With very large text two columns would break words apart, so each category takes a full row.
+  const { fontScale } = useWindowDimensions();
+  const width = fontScale > 1.5 ? '100%' : '50%';
   const common = COMMON.flatMap((code) => categories.find((item) => item.code === code) ?? []);
   if (common.length === 0) {
     return null;
@@ -25,7 +28,7 @@ export function CategoryShortcuts({ categories, value, onChange }: { categories:
         {common.map((item) => {
           const selected = value === String(item.id);
           return (
-            <View key={item.id} style={{ width: '50%', paddingHorizontal: space.xs }}>
+            <View key={item.id} style={{ width, paddingHorizontal: space.xs }}>
               <AnimatedPressable
                 scale="card"
                 feedback="selection"

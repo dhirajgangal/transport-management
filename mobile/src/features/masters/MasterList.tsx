@@ -21,7 +21,7 @@ import { loadMasterPage } from '@/features/masters/masterApi';
 import { statusTone, valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 
 export function MasterList({
@@ -34,8 +34,8 @@ export function MasterList({
   createHref: string;
 }) {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -48,7 +48,7 @@ export function MasterList({
     title: t(definition.titleKey),
     subtitle: t(definition.subtitleKey),
     back: !root,
-    fallback: (['vehicle-types', 'expense-categories', 'locations', 'routes', 'materials'].includes(definition.kind) ? '/(app)/masters' : '/(app)/home') as Href,
+    fallback: (['vehicle-types', 'vehicle-groups', 'expense-categories', 'locations', 'routes', 'materials'].includes(definition.kind) ? '/(app)/masters' : '/(app)/home') as Href,
     icon: definition.icon,
   };
 
@@ -90,19 +90,21 @@ export function MasterList({
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         keyboardShouldPersistTaps="handled"
         // A stable element: a new component type here would drop the search field's focus.
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap, paddingBottom: layout.stackGap }}>
-            <SearchField
-              label={t('masters.search')}
-              value={draft}
-              onChange={setDraft}
-              clear={filtering ? { label: t('masters.clearFilters'), onPress: () => { setDraft(''); setSearch(''); setFilter(''); } } : undefined}
-            />
-            <FilterBar value={filter} onChange={setFilter} options={definition.filters.map((item) => ({ id: item.value, label: t(item.labelKey) }))} />
+            {definition.searchable === false ? null : (
+              <SearchField
+                label={t('masters.search')}
+                value={draft}
+                onChange={setDraft}
+                clear={filtering ? { label: t('masters.clearFilters'), onPress: () => { setDraft(''); setSearch(''); setFilter(''); } } : undefined}
+              />
+            )}
+            {definition.filters.length > 0 ? <FilterBar value={filter} onChange={setFilter} options={definition.filters.filter((item) => item.value !== 'archived' || canManageMasters(role, permissions)).map((item) => ({ id: item.value, label: t(item.labelKey) }))} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
             {error?.kind === 'forbidden' ? <PermissionDeniedState onBack={() => router.back()} /> : null}
             {error && error.kind !== 'forbidden' && error.kind !== 'cancelled' ? <ErrorState onRetry={() => void list.refetch()} /> : null}

@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next';
 
 import { RecordList } from '@/features/accounting/RecordList';
 import { hasPermission, liveProviderEnabled } from '@/features/accounting/contract';
-import { useSessionStore } from '@/stores/sessionStore';
+import { usePermissions } from '@/session/usePermissions';
 
 export default function FastagRoute() {
   const { t } = useTranslation();
-  const permissions = useSessionStore((state) => state.active?.permissions ?? []);
+  const permissions = usePermissions();
   return (
     <RecordList
       title={t('accounts.fastag')}

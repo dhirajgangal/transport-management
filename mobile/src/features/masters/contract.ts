@@ -120,6 +120,42 @@ export function compactPayload(input: Record<string, string>): Record<string, st
   return payload;
 }
 
+/**
+ * An edit sends `null` for a stored value the user emptied; leaving the key out would keep it.
+ * Fields the server cannot store empty are never nulled.
+ */
+export function editPayload(
+  values: Record<string, string>,
+  stored: Record<string, string>,
+  fields: { key: string; required?: boolean; keep?: boolean }[],
+): Record<string, string | null> {
+  const payload: Record<string, string | null> = compactPayload(values);
+  for (const field of fields) {
+    if (!field.required && !field.keep && (stored[field.key] ?? '') !== '' && (values[field.key] ?? '').trim() === '') {
+      payload[field.key] = null;
+    }
+  }
+  return payload;
+}
+
+const FORMATS: { match: RegExp; test: RegExp; message: string }[] = [
+  { match: /(^|_)mobile$/, test: /^\+?[0-9][0-9 -]{6,18}$/, message: 'validation.mobile' },
+  { match: /^email$/, test: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'validation.email' },
+  { match: /^gstin$/, test: /^[0-9A-Za-z]{15}$/, message: 'validation.gstin' },
+  { match: /^manufacturing_year$/, test: /^(19[5-9]\d|20\d\d|2100)$/, message: 'validation.year' },
+  { match: /^payment_terms_days$/, test: /^\d+$/, message: 'validation.number' },
+  { match: /^opening_(payable_)?balance$/, test: /^-?\d+(\.\d+)?$/, message: 'validation.number' },
+  { match: /(_amount|_limit|_capacity|_odometer|_km|_rate)$/, test: /^\d+(\.\d+)?$/, message: 'validation.number' },
+];
+
+/** The translation key for a value the server would reject, or null. Empty values are checked elsewhere. */
+export function fieldFormatError(key: string, value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const format = FORMATS.find((item) => item.match.test(key));
+  return format && !format.test.test(trimmed) ? format.message : null;
+}
+
 /** Active partnership shares of one type must total exactly 100.00. Ownership and profit are separate. */
 export function sharePercentTotal(values: string[]): string | null {
   let cents = 0;

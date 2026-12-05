@@ -202,12 +202,16 @@ describe('driver trip', () => {
 });
 
 describe('driver entries', () => {
-  it('never creates a second expense when the answer to a save with a receipt is lost', async () => {
+  it('uploads a receipt once and resends the same expense under the same key when the answer is lost', async () => {
     let created = 0;
+    const keys: (string | null)[] = [];
+    const bodies: (string | undefined)[] = [];
     mockFetch.mockImplementation(async (url: string, init: { method: string; body?: string }) => {
       const path = url.replace('http://api.test', '');
       if (path === '/driver/trip-expenses' && init.method === 'POST') {
         created += 1;
+        keys.push(new Headers((init as { headers?: Record<string, string> }).headers).get('Idempotency-Key'));
+        bodies.push(init.body);
         throw new TypeError('Network request failed');
       }
       if (path === '/attachments') {
@@ -229,9 +233,11 @@ describe('driver entries', () => {
     await press('Save');
     await screen.findByText('Network request failed.');
     await press('Save');
-    // The retry uploads again, so its content differs and the app asks for the records to be checked.
-    expect(await screen.findByText(/Check the previous submission/)).toBeOnTheScreen();
-    expect(created).toBe(1);
+    // The retry reuses the stored attachment, so it is the same request and the server can replay it.
+    await waitFor(() => expect(created).toBe(2));
+    expect(calls.filter((call) => call.path === '/attachments')).toHaveLength(1);
+    expect(keys[1]).toBe(keys[0]);
+    expect(bodies[1]).toBe(bodies[0]);
   });
 
 

@@ -47,7 +47,8 @@ export function ConfirmationDialog({
             {body ? <AppText muted>{body}</AppText> : null}
             {rows?.map((row) => (
               <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-                <AppText muted>{row.label}</AppText>
+                {/* A fixed share: a label sized to its text lost its last word in Devanagari on Android. */}
+                <AppText muted style={{ width: '40%' }}>{row.label}</AppText>
                 <AppText weight="semibold" tabular style={{ flex: 1, textAlign: 'right' }}>{row.value}</AppText>
               </View>
             ))}

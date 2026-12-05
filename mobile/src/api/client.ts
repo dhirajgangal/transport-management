@@ -40,6 +40,7 @@ export type RequestOptions = {
   body?: unknown;
   formData?: FormData;
   idempotencyKey?: string;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number;
   /** Session lifecycle calls (login, logout, membership select) that must run while protected work is paused. */
@@ -101,6 +102,7 @@ export function createApiClient(deps: {
 
         const headers = new Headers();
         headers.set('Accept', 'application/json');
+        for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
         const token = await deps.getToken();
         if (!isCurrentGeneration(generation)) {
           throw identityChangedError();

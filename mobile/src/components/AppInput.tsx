@@ -16,7 +16,7 @@ export function AppInput({
   onBlur,
   ...props
 }: TextInputProps & { label: string; error?: string; helper?: string; suffix?: ReactNode; fill?: 'card' | 'soft' }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const [focused, setFocused] = useState(false);
   return (
@@ -36,6 +36,9 @@ export function AppInput({
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
+          cursorColor={colors.primaryText}
+          selectionHandleColor={colors.primaryText}
+          keyboardAppearance={scheme}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);

@@ -1,3 +1,4 @@
+import { RecordPicker } from '@/features/accounting/RecordPicker';
 import { useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -15,6 +16,7 @@ import { DateField } from '@/components/DateField';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { FactRows } from '@/components/FactRows';
+import { FilterBar } from '@/components/FilterBar';
 import { FinancialSummaryCard } from '@/components/FinancialSummaryCard';
 import { InfoNote } from '@/components/InfoNote';
 import { GroupedRow, ListItem } from '@/components/ListItem';
@@ -22,11 +24,15 @@ import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SelectInput } from '@/components/SelectInput';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { showSuccess } from '@/components/Toast';
+import { useUploadOnce } from '@/features/documents/useUploadOnce';
 import { AttachmentField } from '@/features/documents/AttachmentField';
-import { documentForm, sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
+import { sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
 import { asRecord } from '@/features/masters/contract';
+import { OfflineEntryScreen } from '@/features/offline/OfflineEntryScreen';
 import { loadDropdowns } from '@/features/masters/masterApi';
 import { readableDate } from '@/features/masters/presentation';
+import { ApprovalBadge, ExpenseTotals } from '@/features/operations/expenseApproval';
+import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
 import { CategoryShortcuts } from '@/features/operations/CategoryShortcuts';
 import { canEnterExpenses, mutationRefusedOffline, stripDriverTree, textOf } from '@/features/operations/contract';
 import { loadExpenses, readClassified } from '@/features/operations/operationsApi';
@@ -40,22 +46,26 @@ import { useOperationRequest } from '@/session/useOperationRequest';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
+import { useSyncStore } from '@/sync/syncStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
 export function ExpenseList() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
   const read = useEntryRead(allowed, userId, companyId, role, 'expenses');
+  const [status, setStatus] = useState('all');
   const list = useInfiniteQuery({
     ...read,
+    queryKey: [...read.queryKey, status],
     initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) => loadExpenses(role, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => loadExpenses(role, pageParam, signal, status === 'all' ? '' : status),
     getNextPageParam: (last) => (last.page < last.lastPage ? last.page + 1 : undefined),
     retry: false,
   });
@@ -80,10 +90,17 @@ export function ExpenseList() {
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => { void list.refetch(); }} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap }}>
+            <AppCard><ExpenseTotals /></AppCard>
+            <FilterBar value={status} onChange={setStatus} options={[
+              { id: 'all', label: t('expenseState.all') },
+              { id: 'pending', label: t('expenseState.pending') },
+              { id: 'approved', label: t('expenseState.approved') },
+              { id: 'rejected', label: t('expenseState.rejected') },
+            ]} />
             {error?.kind === 'forbidden' ? <PermissionDeniedState /> : null}
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
@@ -98,7 +115,12 @@ export function ExpenseList() {
               icon="expense"
               title={nameOf('expense_categories', item.expense_category_id) || textOf(item, 'expense_name') || t('ops.expense')}
               subtitle={[readableDate(textOf(item, 'expense_date'), locale), valueLabel(t, textOf(item, 'allocation_scope') || 'trip')].filter(Boolean).join(' · ')}
-              right={<AppText weight="semibold" tabular>{formatInr(textOf(item, 'amount'))}</AppText>}
+              right={
+                <View style={{ alignItems: 'flex-end', gap: space.xs }}>
+                  <AppText weight="semibold" tabular>{formatInr(textOf(item, 'amount'))}</AppText>
+                  <ApprovalBadge status={textOf(item, 'approval_status')} />
+                </View>
+              }
               onPress={() => router.push(`/(app)/expenses/${String(item.id)}`)}
             />
           </GroupedRow>
@@ -109,7 +131,14 @@ export function ExpenseList() {
   );
 }
 
+/** Opened without a connection, the entry goes to the encrypted queue. Decided once, so typing is never lost. */
 export function ExpenseForm({ tripId }: { tripId: string }) {
+  const [offline] = useState(() => !useConnectivityStore.getState().online);
+  const queueable = useSyncStore((state) => state.available === true && state.bootstrap !== null);
+  return offline && queueable ? <OfflineEntryScreen action="expense" initialTripId={tripId} /> : <OnlineExpenseForm {...{ tripId }} />;
+}
+
+function OnlineExpenseForm({ tripId }: { tripId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { colors } = useTheme();
@@ -133,18 +162,16 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
   const [file, setFile] = useState<PickedDocument | null>(null);
   const [notice, setNotice] = useState('');
   const [submitOperation, startNewOperation] = useOperationRequest();
+  const [uploadOnce, forgetUpload] = useUploadOnce();
+  const [reading, setReading] = useState(false);
   const guard = useUnsavedGuard(trip !== tripId || [categoryId, amount, date, name, description, loadId, notes].some((value) => value !== '') || file !== null);
   const sendOnce = useSendOnce();
   const save = useMutation({
     mutationFn: async () => {
       let receipt: string | undefined;
       if (file) {
-        const uploaded = await api.request<Record<string, unknown>>({
-          method: 'POST',
-          path: '/attachments',
-          formData: documentForm(file, { purpose: 'expense_receipt', attachable_type: 'trip_expense' }),
-        });
-        const attachment = asRecord(uploaded.data.attachment);
+        const uploaded = await uploadOnce('/attachments', file, { purpose: 'expense_receipt', attachable_type: 'trip_expense' });
+        const attachment = asRecord(uploaded.attachment);
         receipt = attachment ? String(attachment.id) : undefined;
       }
       const body: Record<string, string> = {
@@ -162,11 +189,22 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
     },
     onSuccess: async () => {
       startNewOperation();
+      forgetUpload();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'expenses') });
+      // The trip's totals are built from these entries, and its screen is still mounted underneath.
+      for (const name of ['trip-report', 'trip-settlement', 'advance-settlement']) {
+        await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, name) });
+      }
       showSuccess(t('common.saved'));
       guard.leave(() => router.back());
     },
   });
+  // These two system categories are refused by the server without their own field, so it sits beside them.
+  const code = options.data?.expense_categories?.find((item) => String(item.id) === categoryId)?.code;
+  const needsName = code === 'other_driver';
+  const needsDescription = code === 'roadside_garage';
+  const nameInput = <AppInput label={t('ops.expenseName')} value={name} onChangeText={setName} />;
+  const descriptionInput = <AppInput label={t('ops.description')} value={description} onChangeText={setDescription} />;
   const header = { title: t('ops.addExpense'), fallback: '/(app)/expenses' as const, icon: 'expense' as const };
   if (!authenticated || !canEnterExpenses(permissions)) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
@@ -178,7 +216,7 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
       setNotice(t('ops.offline'));
       return;
     }
-    if (!trip || !categoryId || !amount.trim() || !date.trim()) {
+    if (!trip || !categoryId || !amount.trim() || !date.trim() || (needsName && !name.trim()) || (needsDescription && !description.trim())) {
       setNotice(t('validation.required'));
       return;
     }
@@ -193,24 +231,27 @@ export function ExpenseForm({ tripId }: { tripId: string }) {
       footer={
         <>
           {problem ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{problem}</AppText> : null}
-          <AppButton label={t('ops.save')} trailing="›" loading={save.isPending} onPress={submit} />
+          <AppButton label={t('ops.save')} trailing="›" loading={save.isPending || reading} onPress={submit} />
         </>
       }
     >
       <InfoNote text={t('ops.parentExpense')} />
       <AppCard style={{ gap: layout.stackGap }}>
-        <AppInput label={t('ops.tripNumberId')} value={trip} onChangeText={setTrip} keyboardType="number-pad" helper={tripId && trip === tripId ? t('driver.tripPrefilled') : undefined} />
-        {role === 'driver' ? <CategoryShortcuts categories={options.data?.expense_categories ?? []} value={categoryId} onChange={setCategoryId} /> : null}
+        <RecordPicker source="trip" label={t('accounts.pick.trip')} value={trip} onChange={(id) => { setTrip(id); setLoadId(''); }} />
+        {tripId && trip === tripId ? <AppText variant="caption" muted>{t('driver.tripPrefilled')}</AppText> : null}
+        <CategoryShortcuts categories={options.data?.expense_categories ?? []} value={categoryId} onChange={setCategoryId} />
         <SelectInput label={t('ops.category')} value={categoryId} onChange={setCategoryId} options={categories} />
+        {needsName ? nameInput : null}
+        {needsDescription ? descriptionInput : null}
         <AppInput label={t('ops.amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         <DateField label={t('ops.entryDate')} value={date} onChange={setDate} />
       </AppCard>
       <AppCard style={{ gap: layout.stackGap }}>
-        <AppInput label={t('ops.expenseName')} value={name} onChangeText={setName} />
-        <AppInput label={t('ops.description')} value={description} onChangeText={setDescription} />
-        <AppInput label={t('ops.loadOptional')} value={loadId} onChangeText={setLoadId} keyboardType="number-pad" />
+        {needsName ? null : nameInput}
+        {needsDescription ? null : descriptionInput}
+        <RecordPicker source="load" parentId={trip} label={t('ops.loadOptional')} value={loadId} onChange={setLoadId} />
         <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} />
-        <AttachmentField file={file} onChange={setFile} />
+        <AttachmentField file={file} onChange={setFile} onBusyChange={setReading} />
       </AppCard>
       {guard.dialog}
     </AppScreen>
@@ -235,6 +276,8 @@ export function ExpenseDetail({ id }: { id: number }) {
     retry: false,
   });
   const nameOf = useEntryNames(allowed);
+  const client = useQueryClient();
+  const [action, setAction] = useState<SheetAction | null>(null);
   const header = { title: t('ops.expensesTitle'), fallback: '/(app)/expenses' as const, icon: 'expense' as const };
   const denied = <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   if (!allowed) {
@@ -250,6 +293,14 @@ export function ExpenseDetail({ id }: { id: number }) {
   }
   const row = entry.data;
   const receipt = textOf(row, 'receipt_attachment_id');
+  const state = textOf(row, 'approval_status');
+  const decides = state === 'pending' && permissions.includes('expenses.manage');
+  const refresh = async () => {
+    await entry.refetch();
+    for (const name of ['expenses', 'trip-report', 'trip-settlement', 'advance-settlement']) {
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, name) });
+    }
+  };
   return (
     <AppScreen scroll header={header}>
       <FinancialSummaryCard
@@ -258,9 +309,12 @@ export function ExpenseDetail({ id }: { id: number }) {
         value={formatInr(textOf(row, 'amount'))}
         note={readableDate(textOf(row, 'expense_date'), locale)}
       />
+      <ApprovalBadge status={state} />
+      {state === 'pending' && !decides ? <InfoNote text={t('expenseState.awaiting')} /> : null}
       <AppCard>
         <FactRows
           facts={[
+            { label: t('expenseState.reason'), value: textOf(row, 'rejection_reason') },
             { label: t('ops.expenseName'), value: textOf(row, 'expense_name') },
             { label: t('ops.description'), value: textOf(row, 'expense_description') },
             { label: t('ops.appliesTo'), value: valueLabel(t, textOf(row, 'allocation_scope')) },
@@ -271,6 +325,18 @@ export function ExpenseDetail({ id }: { id: number }) {
       <InfoNote text={t('ops.countedOnce')} />
       {receipt ? <AppButton label={t('ops.photo')} icon="document" variant="secondary" onPress={() => { setPhotoFailed(false); void sharePrivateAttachment(Number(receipt)).catch(() => setPhotoFailed(true)); }} /> : null}
       {photoFailed ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{t('error.body')}</AppText> : null}
+      {decides ? (
+        <>
+          <AppButton label={t('expenseState.approve')} onPress={() => setAction({
+            title: t('expenseState.approve'), path: `/trip-expenses/${id}/approve`, note: formatInr(textOf(row, 'amount')),
+          })} />
+          <AppButton label={t('expenseState.reject')} variant="dangerSoft" onPress={() => setAction({
+            title: t('expenseState.reject'), path: `/trip-expenses/${id}/reject`, note: formatInr(textOf(row, 'amount')), danger: true,
+            fields: [{ key: 'reason', label: t('expenseState.reason'), type: 'text' }],
+          })} />
+        </>
+      ) : null}
+      <ActionSheet action={action} onClose={() => setAction(null)} onDone={refresh} />
     </AppScreen>
   );
 }

@@ -1,5 +1,6 @@
 import { createApiClient } from '@/api/client';
 import { getActiveCompanyId } from '@/api/companyContext';
+import { reportPeriodLocked } from '@/api/periodLock';
 import { apiBaseUrl } from '@/config/env';
 import { readToken } from '@/security/memoryStore';
 import { secureStore } from '@/security/secureStore';
@@ -12,6 +13,7 @@ export const api = createApiClient({
   deviceOnline: () => useConnectivityStore.getState().online,
   onSuccess: () => useConnectivityStore.getState().markApiReachable(true),
   onFailure: (error) => {
+    if (error.code === 'period_locked') reportPeriodLocked();
     if (error.kind === 'offline') {
       useConnectivityStore.getState().setOnline(false);
       return;

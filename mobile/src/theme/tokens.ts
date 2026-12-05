@@ -26,7 +26,8 @@ export const lightColors = {
   /** The kit's darker green: the brand green is 3.2:1 on the soft fill. */
   success: '#047857',
   warning: '#9A5A00',
-  error: '#DC2626',
+  /** Darker than the kit's #DC2626, which is 4.2:1 on the soft fill. */
+  error: '#C81E1E',
   onPrimary: '#FFFFFF',
   danger: '#B91C1C',
   onHero: '#FFFFFF',
@@ -75,7 +76,7 @@ export const glass = {
   },
   dark: {
     canvas: 'rgba(23,44,70,0.72)',
-    hero: 'rgba(23,44,70,0.82)',
+    hero: 'rgba(23,44,70,0.86)',
     fallback: 'rgba(23,44,70,0.98)',
     border: 'rgba(131,199,255,0.18)',
     highlight: 'rgba(255,255,255,0.08)',

@@ -9,6 +9,7 @@ import {
   resetIdentityBoundaryForTests,
   transitionIdentity,
 } from '@/session/identityBoundary';
+import { trackingFlag } from '@/gps/queue';
 import { useSessionStore } from '@/stores/sessionStore';
 
 jest.mock('@/api/auth', () => ({
@@ -21,6 +22,24 @@ jest.mock('@/api/auth', () => ({
 
 jest.mock('@/features/documents/privateFile', () => ({
   clearPrivateAttachmentCache: jest.fn(async () => undefined),
+}));
+
+const mockPausedDuringSave: boolean[] = [];
+jest.mock('@/session/offlineSession', () => ({
+  readOfflineSession: jest.fn(async () => null),
+  saveOfflineSession: jest.fn(async () => {
+    const boundary = require('@/session/identityBoundary') as { isProtectedWorkPaused: () => boolean };
+    mockPausedDuringSave.push(boundary.isProtectedWorkPaused());
+  }),
+}));
+
+const mockCoherentAtStop: boolean[] = [];
+jest.mock('@/gps/tracking', () => ({
+  stopTracking: jest.fn(async () => {
+    const store = require('@/stores/sessionStore') as { useSessionStore: { getState: () => { sessionCoherent: boolean } } };
+    mockCoherentAtStop.push(store.useSessionStore.getState().sessionCoherent);
+  }),
+  stopCollecting: jest.fn(async () => undefined),
 }));
 
 jest.mock('@/database/client', () => ({
@@ -121,6 +140,24 @@ describe('company switch boundary', () => {
     expect(useSessionStore.getState().active?.company.id).toBe(20);
     expect(useSessionStore.getState().sessionCoherent).toBe(true);
     expect(isProtectedWorkPaused()).toBe(false);
+  });
+
+  // Screens fetch as soon as the new session is visible; a pause held over the cache write left them failed.
+  it('does not keep requests paused while the offline copy of the session is written', async () => {
+    mockPausedDuringSave.length = 0;
+    selectMembershipMock.mockResolvedValue({ data: { membership: beta }, meta: null, requestId: null });
+    await useSessionStore.getState().chooseCompany(beta.company.id);
+    expect(mockPausedDuringSave).toEqual([false]);
+  });
+
+  // Tracking stops sending once the session is incoherent, so it has to be ended before that.
+  it('ends location sharing while the previous identity is still known', async () => {
+    mockCoherentAtStop.length = 0;
+    trackingFlag.active = true;
+    selectMembershipMock.mockResolvedValue({ data: { membership: beta }, meta: null, requestId: null });
+    await useSessionStore.getState().chooseCompany(beta.company.id);
+    trackingFlag.active = false;
+    expect(mockCoherentAtStop).toEqual([true]);
   });
 
   it('leaves the original company in place when membership selection fails', async () => {

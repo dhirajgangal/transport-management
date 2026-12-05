@@ -86,6 +86,8 @@ export async function runAttachmentDownload(input: {
   headers: Record<string, string>;
   cacheDirectory: string;
   nonce: string;
+  /** Keeps the file type visible to the app that receives the shared file. */
+  extension?: string;
   download: (
     url: string,
     destination: string,
@@ -99,7 +101,7 @@ export async function runAttachmentDownload(input: {
   if (startedIdentity.userId === null) {
     throw staleAttachmentError();
   }
-  const tempUri = `${input.cacheDirectory}${attachmentTempName(startedIdentity, input.attachmentId, input.nonce)}`;
+  const tempUri = `${input.cacheDirectory}${attachmentTempName(startedIdentity, input.attachmentId, input.nonce)}${input.extension ? `.${input.extension}` : ''}`;
   const record: AttachmentDownload = {
     generation: startedIdentity.generation,
     userId: startedIdentity.userId,

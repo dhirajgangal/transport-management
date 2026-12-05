@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable , View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/api/runtime';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
+import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -18,8 +19,10 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { SelectInput } from '@/components/SelectInput';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { showSuccess } from '@/components/Toast';
-import { documentForm, pickPrivateDocument, sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
-import { activeSharesValid, asRecord, masterMutationBlocked, stripDriverRestricted } from '@/features/masters/contract';
+import { useUploadOnce } from '@/features/documents/useUploadOnce';
+import { AttachmentField } from '@/features/documents/AttachmentField';
+import { sharePrivateAttachment, type PickedDocument } from '@/features/documents/privateFile';
+import { activeSharesValid, sharePercentTotal, asRecord, masterMutationBlocked, stripDriverRestricted } from '@/features/masters/contract';
 import { loadDropdowns, type NamedOption } from '@/features/masters/masterApi';
 import { readableDate } from '@/features/masters/presentation';
 import { valueLabel } from '@/features/shared/labels';
@@ -29,7 +32,7 @@ import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { touchTarget } from '@/theme/tokens';
+import { layout, space, touchTarget } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
 /*
@@ -160,12 +163,12 @@ export function AssignmentPanel({ vehicleId, manage, visible, onClose, onDraft }
     <>
       <Problem text={notice || message(assign.error)} />
       <AppButton label={t('masters.assign')} loading={assign.isPending} disabled={driverId === ''} onPress={() => send((done) => assign.mutate(undefined, { onSettled: done }))} />
-      <AppButton label={t('masters.unassign')} variant="dangerSoft" onPress={() => setEnding(true)} />
+      {rows.some((item) => !item.assigned_to) ? <AppButton label={t('masters.unassign')} variant="dangerSoft" onPress={() => setEnding(true)} /> : null}
     </>
   );
   return (
     <BottomSheet visible={visible} title={t('masters.driverHistory')} onClose={close} footer={footer}>
-      {manage && !ending ? <SelectInput label={t('masters.assign')} value={driverId} onChange={setDriverId} options={toOptions(dropdowns.data?.drivers)} /> : null}
+      {manage && !ending ? <SelectInput searchable label={t('masters.assign')} value={driverId} onChange={setDriverId} options={toOptions(dropdowns.data?.drivers)} /> : null}
       {history.isLoading ? <SkeletonLoader rows={2} /> : null}
       {history.isError ? <ErrorState onRetry={() => { void history.refetch(); }} /> : null}
       {history.isSuccess && rows.length === 0 ? <AppText muted>{t('masters.noHistory')}</AppText> : null}
@@ -192,10 +195,15 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
   const first = kinds[0] ?? 'other';
   const [kind, setKind] = useState(first);
   const [expires, setExpires] = useState('');
+  const [issued, setIssued] = useState('');
+  const [number, setNumber] = useState('');
+  const [uploadOnce, forgetUpload] = useUploadOnce();
   const [file, setFile] = useState<PickedDocument | null>(null);
+  // Saving waits until the chosen photo or file has been read.
+  const [reading, setReading] = useState(false);
   const { notice, setNotice, send } = useSheetSend();
   const { userId, companyId, authenticated } = useTenantScope();
-  useDraftReport('documents', file !== null || expires !== '', onDraft);
+  useDraftReport('documents', [expires, issued, number].some((value) => value !== '') || file !== null, onDraft);
   const documents = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'documents', path),
     enabled: authenticated && visible,
@@ -210,11 +218,14 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
       if (!file) {
         throw new Error('file');
       }
-      return api.request({ method: 'POST', path, formData: documentForm(file, { document_type: kind, expires_on: expires }) });
+      return uploadOnce(path, file, { document_type: kind, expires_on: expires, issued_on: issued, document_number: number });
     },
     onSuccess: async () => {
+      forgetUpload();
       setFile(null);
       setExpires('');
+      setIssued('');
+      setNumber('');
       showSuccess(t('common.saved'));
       onClose();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'documents', path) });
@@ -229,7 +240,7 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
       footer={manage ? (
         <>
           <Problem text={notice || message(upload.error)} />
-          <AppButton label={t('masters.upload')} loading={upload.isPending} onPress={() => {
+          <AppButton label={t('masters.upload')} loading={upload.isPending || reading} onPress={() => {
             if (!file) {
               setNotice(t('masters.noFile'));
               return;
@@ -261,8 +272,10 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
         <>
           <InfoNote text={t('masters.fileTypes')} />
           <SelectInput label={t('masters.documentType')} value={kind} onChange={setKind} clearable={false} options={kinds.map((item) => ({ id: item, label: valueLabel(t, item) }))} />
-          <DateField label={t('masters.expires')} value={expires} onChange={setExpires} />
-          <AppButton label={file ? file.name : t('masters.chooseFile')} icon="document" variant="secondary" onPress={() => { void pickPrivateDocument().then((picked) => setFile(picked)); }} />
+          <AppInput label={t('masters.documentNumber')} value={number} onChangeText={setNumber} autoCapitalize="characters" />
+          <DateField label={t('masters.issued')} value={issued} onChange={setIssued} clearable />
+          <DateField label={t('masters.expires')} value={expires} onChange={setExpires} clearable />
+          <AttachmentField file={file} onChange={(next) => { setFile(next); setNotice(''); }} onBusyChange={setReading} cameraLabel={t('stops.takePhoto')} pickLabel={t('masters.chooseFile')} />
         </>
       ) : null}
     </BottomSheet>
@@ -272,7 +285,8 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
 export function CompensationRatesPanel({ driverId, enabled, visible, onClose }: SheetProps & { driverId: number; enabled: boolean }) {
   const { t } = useTranslation();
   const locale = usePreferenceStore((state) => state.locale);
-  const { userId, companyId, authenticated } = useTenantScope();
+  const { userId, companyId, authenticated, role, permissions } = useTenantScope();
+  const canAdd = role !== 'driver' && permissions.includes('trips.manage');
   const rates = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'driver-rates', driverId),
     enabled: authenticated && enabled && visible,
@@ -308,7 +322,40 @@ export function CompensationRatesPanel({ driverId, enabled, visible, onClose }: 
           ))}
         </ListGroup>
       ) : null}
+      {rates.isSuccess && canAdd ? <AddRate driverId={driverId} onAdded={() => { void rates.refetch(); }} /> : null}
     </BottomSheet>
+  );
+}
+
+/** A rate for this driver from a chosen date. The server stores exactly what is typed; nothing is prefilled. */
+function AddRate({ driverId, onAdded }: { driverId: number; onAdded: () => void }) {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState('salaried_driver');
+  const [amount, setAmount] = useState('');
+  const [from, setFrom] = useState('');
+  const { notice, send } = useSheetSend();
+  const add = useMutation({
+    mutationFn: () => api.request({
+      method: 'POST',
+      path: '/driver-compensation/rates',
+      body: { driver_id: driverId, compensation_type: kind, effective_from: from, [kind === 'salaried_driver' ? 'daily_allowance_amount' : 'daily_wage_amount']: amount.trim() },
+    }),
+    onSuccess: () => {
+      setAmount('');
+      setFrom('');
+      showSuccess(t('common.saved'));
+      onAdded();
+    },
+  });
+  return (
+    <AppCard style={{ gap: space.md }}>
+      <AppText variant="label">{t('rateForm.title')}</AppText>
+      <FilterBar value={kind} onChange={setKind} options={[{ id: 'salaried_driver', label: t('rateForm.salaried') }, { id: 'daily_rate_driver', label: t('rateForm.daily') }]} />
+      <AppInput label={t(kind === 'salaried_driver' ? 'rateForm.allowance' : 'rateForm.wage')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+      <DateField label={t('rateForm.from')} value={from} onChange={setFrom} />
+      <Problem text={notice || message(add.error)} />
+      <AppButton label={t('rateForm.add')} loading={add.isPending} disabled={!/^\d{1,9}(\.\d{1,2})?$/.test(amount.trim()) || !from} onPress={() => send((done) => add.mutate(undefined, { onSettled: done }))} />
+    </AppCard>
   );
 }
 
@@ -415,6 +462,9 @@ export function PumpRatesPanel({ pumpId, manage, visible, onClose, onDraft }: Dr
   );
 }
 
+type Holder = { partnerId: string; percent: string };
+const emptyHolders: Holder[] = [{ partnerId: '', percent: '' }];
+
 export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft }: DraftProps<'partnership'> & { vehicleId: number; manage: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -422,13 +472,11 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
   const [shareType, setShareType] = useState('profit');
   const [status, setStatus] = useState('active');
   const [effective, setEffective] = useState('');
-  const [partnerId, setPartnerId] = useState('');
-  const [percent, setPercent] = useState('');
-  const [partnerId2, setPartnerId2] = useState('');
-  const [percent2, setPercent2] = useState('');
+  const [holders, setHolders] = useState<Holder[]>(emptyHolders);
+  const setHolder = (index: number, next: Partial<Holder>) => setHolders((current) => current.map((item, at) => (at === index ? { ...item, ...next } : item)));
   const { userId, companyId, authenticated } = useTenantScope();
   const { notice, send } = useSheetSend();
-  useDraftReport('partnership', [effective, partnerId, percent, partnerId2, percent2].some((value) => value !== ''), onDraft);
+  useDraftReport('partnership', effective !== '' || holders.some((item) => item.partnerId !== '' || item.percent !== ''), onDraft);
   const history = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'vehicle-partnerships', vehicleId),
     enabled: authenticated && visible,
@@ -439,12 +487,7 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
     retry: false,
   });
   const dropdowns = useDropdowns(manage && visible);
-  const second = percent2.trim() !== '';
-  const percents = second ? [percent, percent2] : [percent];
-  const shares = [
-    { partner_id: Number(partnerId), share_percent: percent.trim(), share_type: shareType },
-    ...(second ? [{ partner_id: Number(partnerId2), share_percent: percent2.trim(), share_type: shareType }] : []),
-  ];
+  const shares = holders.map((item) => ({ partner_id: Number(item.partnerId), share_percent: item.percent.trim(), share_type: shareType }));
   const save = useMutation({
     mutationFn: () => api.request({
       method: 'POST',
@@ -457,16 +500,16 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
     }),
     onSuccess: async () => {
       setEffective('');
-      setPartnerId('');
-      setPercent('');
-      setPartnerId2('');
-      setPercent2('');
+      setHolders(emptyHolders);
       showSuccess(t('common.saved'));
       onClose();
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'vehicle-partnerships', vehicleId) });
     },
   });
-  const valid = partnerId !== '' && effective.trim() !== '' && (!second || partnerId2 !== '') && activeSharesValid(percents, status);
+  const percents = holders.map((item) => item.percent.trim());
+  const chosen = holders.map((item) => item.partnerId);
+  const valid = effective.trim() !== '' && chosen.every(Boolean) && new Set(chosen).size === chosen.length && activeSharesValid(percents, status);
+  const total = sharePercentTotal(percents.map((value) => value || '0'));
   const partners = toOptions(dropdowns.data?.partners);
   const rows = history.data ?? [];
   return (
@@ -502,12 +545,129 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
         <>
           <FilterBar value={shareType} onChange={setShareType} options={[{ id: 'profit', label: t('masters.profitShare') }, { id: 'ownership', label: t('masters.ownershipShare') }]} />
           <FilterBar value={status} onChange={setStatus} options={[{ id: 'active', label: t('masters.active') }, { id: 'draft', label: t('masters.draft') }, { id: 'ended', label: t('masters.ended') }]} />
-          <SelectInput label={t('masters.partnerOne')} value={partnerId} onChange={setPartnerId} options={partners} />
-          <AppInput label={t('masters.share')} value={percent} onChangeText={setPercent} keyboardType="decimal-pad" />
-          <SelectInput label={t('masters.partnerTwo')} value={partnerId2} onChange={setPartnerId2} options={partners} />
-          <AppInput label={t('masters.share')} value={percent2} onChangeText={setPercent2} keyboardType="decimal-pad" />
+          {holders.map((holder, index) => (
+            <View key={index} style={{ gap: layout.stackGap }}>
+              <SelectInput
+                searchable
+                label={`${t('masters.partner')} ${index + 1}`}
+                value={holder.partnerId}
+                onChange={(partnerId) => setHolder(index, { partnerId })}
+                options={partners.filter((item) => item.id === holder.partnerId || !chosen.includes(item.id))}
+              />
+              <AppInput label={`${t('masters.share')} ${index + 1}`} value={holder.percent} onChangeText={(percent) => setHolder(index, { percent })} keyboardType="decimal-pad" />
+              {holders.length > 1 ? <RowAction label={`${t('masters.removePartner')} ${index + 1}`} onPress={() => setHolders((current) => current.filter((_item, at) => at !== index))} /> : null}
+            </View>
+          ))}
+          <AppButton label={t('masters.addPartner')} variant="secondary" onPress={() => setHolders((current) => [...current, { partnerId: '', percent: '' }])} />
+          <AppText weight="semibold" tabular>{`${t('masters.shareTotal')}: ${total ?? '—'}%`}</AppText>
           <DateField label={t('masters.effective')} value={effective} onChange={setEffective} />
-          {!valid && percent.trim() !== '' ? <AppText style={{ color: colors.error }}>{t('masters.partnershipHelp')}</AppText> : null}
+          {!valid && holders.some((item) => item.percent.trim() !== '') ? <AppText style={{ color: colors.error }}>{t('masters.partnershipHelp')}</AppText> : null}
+        </>
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+export function GroupMembersPanel({ groupId, manage, visible, onClose, onDraft }: DraftProps<'members'> & { groupId: number; manage: boolean }) {
+  const { t } = useTranslation();
+  const locale = usePreferenceStore((state) => state.locale);
+  const client = useQueryClient();
+  const { userId, companyId, authenticated } = useTenantScope();
+  const [vehicleId, setVehicleId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [notes, setNotes] = useState('');
+  const { notice, setNotice, send } = useSheetSend();
+  useDraftReport('members', [vehicleId, from, to, notes].some((value) => value !== ''), onDraft);
+  const members = useQuery({
+    queryKey: tenantKey({ userId, companyId }, 'group-members', groupId),
+    enabled: authenticated && visible,
+    queryFn: async ({ signal }) => {
+      const response = await api.request<{ vehicle_group: { members?: Record<string, unknown>[] } }>({ method: 'GET', path: `/vehicle-groups/${groupId}`, signal });
+      return response.data.vehicle_group.members ?? [];
+    },
+    retry: false,
+  });
+  const dropdowns = useDropdowns(manage && visible);
+  const [ending, setEnding] = useState<Record<string, unknown> | null>(null);
+  const [endOn, setEndOn] = useState('');
+  const end = useMutation({
+    mutationFn: () => api.request({ method: 'POST', path: `/vehicle-groups/${groupId}/members/${String(ending?.id)}/end`, body: { effective_to: endOn } }),
+    onSuccess: async () => {
+      setEnding(null);
+      setEndOn('');
+      showSuccess(t('common.saved'));
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'group-members', groupId) });
+    },
+  });
+  const add = useMutation({
+    mutationFn: () => api.request({
+      method: 'POST',
+      path: `/vehicle-groups/${groupId}/members`,
+      body: { vehicle_id: Number(vehicleId), effective_from: from, ...(to ? { effective_to: to } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) },
+    }),
+    onSuccess: async () => {
+      setVehicleId('');
+      setFrom('');
+      setTo('');
+      setNotes('');
+      showSuccess(t('common.saved'));
+      onClose();
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'group-members', groupId) });
+    },
+  });
+  const rows = members.data ?? [];
+  return (
+    <BottomSheet
+      visible={visible}
+      title={t('masters.groupVehicles')}
+      onClose={onClose}
+      footer={manage ? (
+        <>
+          <Problem text={notice || message(add.error)} />
+          <AppButton label={t('masters.addToGroup')} loading={add.isPending} onPress={() => {
+            if (!vehicleId || !from) {
+              setNotice(t('validation.required'));
+              return;
+            }
+            send((done) => add.mutate(undefined, { onSettled: done }));
+          }} />
+        </>
+      ) : undefined}
+    >
+      {members.isLoading ? <SkeletonLoader rows={2} /> : null}
+      {members.isError ? <ErrorState onRetry={() => { void members.refetch(); }} /> : null}
+      {members.isSuccess && rows.length === 0 ? <AppText muted>{t('masters.noMembers')}</AppText> : null}
+      {rows.length > 0 ? (
+        <ListGroup>
+          {rows.map((item) => (
+            <ListItem
+              key={String(item.id)}
+              icon="vehicles"
+              title={typeof item.vehicle_registration === 'string' ? item.vehicle_registration : t('masters.notLoaded')}
+              subtitle={[item.effective_from, item.effective_to].filter((value): value is string => typeof value === 'string' && value !== '').map((value) => readableDate(value, locale)).join(' → ') || undefined}
+              right={typeof item.status === 'string' ? <AppText muted>{valueLabel(t, item.status)}</AppText> : undefined}
+              onPress={manage && item.status === 'active' && !item.effective_to ? () => { end.reset(); setEndOn(''); setEnding(item); } : undefined}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+      {manage && ending ? (
+        <AppCard style={{ gap: space.md }}>
+          <AppText weight="semibold">{t('masters.endMembership')} · {String(ending.vehicle_registration ?? '')}</AppText>
+          <AppText variant="caption" muted>{t('masters.endMembershipHelp')}</AppText>
+          <DateField label={t('masters.effectiveTo')} value={endOn} onChange={setEndOn} />
+          <Problem text={message(end.error)} />
+          <AppButton label={t('masters.endMembership')} variant="dangerSoft" loading={end.isPending} disabled={!endOn} onPress={() => send((done) => end.mutate(undefined, { onSettled: done }))} />
+        </AppCard>
+      ) : null}
+      {manage ? (
+        <>
+          <InfoNote text={t('masters.groupHelp')} />
+          <SelectInput searchable label={t('masters.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(dropdowns.data?.vehicles)} />
+          <DateField label={t('masters.effective')} value={from} onChange={setFrom} />
+          <DateField label={t('masters.effectiveTo')} value={to} onChange={setTo} clearable />
+          <AppInput label={t('masters.notes')} value={notes} onChangeText={setNotes} />
         </>
       ) : null}
     </BottomSheet>

@@ -11,6 +11,7 @@ import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google
 import { NotoSansGujarati_400Regular, NotoSansGujarati_600SemiBold, NotoSansGujarati_700Bold } from '@expo-google-fonts/noto-sans-gujarati';
 import { NotoSansDevanagari_400Regular, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold } from '@expo-google-fonts/noto-sans-devanagari';
 
+import '@/gps/tracking';
 import i18n from '@/i18n';
 import { normalizeLocale } from '@/i18n/resources';
 import { secureStore } from '@/security/secureStore';
@@ -18,12 +19,18 @@ import { appQueryClient } from '@/session/identityBoundary';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
-import { ThemeProvider } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { LoadingState } from '@/components/LoadingState';
 import { ToastHost } from '@/components/Toast';
 import { openAppDatabase } from '@/database/client';
 
 void SplashScreen.preventAutoHideAsync();
+
+/** The root screens sit on the theme's background, so a change of screen never flashes white. */
+function ThemedStack() {
+  const { colors } = useTheme();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />;
+}
 
 export default function RootLayout() {
   const theme = usePreferenceStore((state) => state.theme);
@@ -103,7 +110,7 @@ export default function RootLayout() {
       <QueryClientProvider client={appQueryClient}>
         <SafeAreaProvider>
           <ThemeProvider preference={theme}>
-            <Stack screenOptions={{ headerShown: false }} />
+            <ThemedStack />
             <ToastHost />
           </ThemeProvider>
         </SafeAreaProvider>

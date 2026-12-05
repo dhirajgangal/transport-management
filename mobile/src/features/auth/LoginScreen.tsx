@@ -30,7 +30,6 @@ export function LoginScreen() {
   const signIn = useSessionStore((state) => state.signIn);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [help, setHelp] = useState(false);
   const inFlight = useRef(false);
   const { control, handleSubmit, formState } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -131,12 +130,8 @@ export function LoginScreen() {
         ) : null}
       </AppCard>
       <ListGroup>
-        <ListItem
-          icon="lock"
-          title={t('auth.forgot')}
-          detail={help ? t('auth.forgotUnavailable') : undefined}
-          onPress={() => setHelp(true)}
-        />
+        <ListItem icon="lock" title={t('auth.forgot')} onPress={() => router.push('/forgot-password')} />
+        <ListItem icon="profile" title={t('saas.createAccount')} subtitle={t('saas.createAccountHint')} onPress={() => router.push('/register')} />
       </ListGroup>
     </AppScreen>
   );

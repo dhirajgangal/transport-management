@@ -29,7 +29,7 @@ export function DateField({
   /** Off where an emptied field would be left unchanged by the server. */
   clearable?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { t } = useTranslation();
   const locale = usePreferenceStore((state) => state.locale);
   const [open, setOpen] = useState(false);
@@ -76,7 +76,7 @@ export function DateField({
           onClose={() => setOpen(false)}
           footer={<AppButton label={t('common.done')} onPress={() => { onChange(toDateValue(draft)); setOpen(false); }} />}
         >
-          <DateTimePicker value={draft} mode="date" display="inline" onValueChange={(_event, date) => setDraft(date)} />
+          <DateTimePicker value={draft} mode="date" display="inline" themeVariant={scheme} onValueChange={(_event, date) => setDraft(date)} />
         </BottomSheet>
       ) : null}
     </View>

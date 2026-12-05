@@ -29,7 +29,7 @@ import { usePreferenceStore } from '@/stores/preferenceStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
@@ -41,8 +41,8 @@ export function OwnerDashboard() {
 
 function BusinessHome() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const user = useSessionStore((state) => state.user);
   const active = useSessionStore((state) => state.active);
@@ -123,7 +123,7 @@ function BusinessHome() {
         actions: [{ key: 'vehicles', icon: 'truck', label: t('modules.vehicles'), onPress: () => router.push('/(app)/vehicles') }],
       }}
       refreshControl={
-        <RefreshControl
+        <RefreshControl {...refreshColors}
           refreshing={refreshing}
           onRefresh={() => {
             // `refetch` ignores `enabled`, so only the queries this role may run are repeated.
@@ -132,8 +132,6 @@ function BusinessHome() {
             if (owner && accountingAllowed) { void receivables.refetch(); }
             if (verifier) { void toVerify.refetch(); }
           }}
-          tintColor={colors.primary}
-          colors={[colors.primary]}
         />
       }
     >
@@ -211,7 +209,7 @@ function BusinessHome() {
           <ListItem
             icon="subscription"
             title={t('dashboard.plan')}
-            subtitle={subscription.data?.status ? valueLabel(t, subscription.data.status) : t('dashboard.figureUnavailable')}
+            subtitle={subscription.data?.status ? valueLabel(t, subscription.data.status) : subscription.data === null ? t('saas.noSubscriptionTitle') : t('dashboard.figureUnavailable')}
             onPress={() => router.push('/subscription')}
           />
         </ListGroup>

@@ -35,13 +35,36 @@
         }
       ],
       "expo-secure-store",
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-localization",
       "expo-image",
       "expo-font",
       "expo-status-bar",
       "expo-sharing",
-      "@react-native-community/datetimepicker"
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow TransportPro to use the camera to photograph receipts.",
+          "microphonePermission": false,
+          "photosPermission": false
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TransportPro records your location only during a trip you have agreed to share.",
+          "locationAlwaysAndWhenInUsePermission": "TransportPro records your location only during a trip you have agreed to share.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

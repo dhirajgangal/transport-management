@@ -19,7 +19,7 @@ export function SearchField({
   /** Shown only while there is something to reset. */
   clear?: { label: string; onPress: () => void };
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   return (
     <View style={{ minHeight: layout.fieldHeight, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
@@ -30,6 +30,9 @@ export function SearchField({
         onChangeText={onChange}
         placeholder={label}
         placeholderTextColor={colors.muted}
+        cursorColor={colors.primaryText}
+        selectionHandleColor={colors.primaryText}
+        keyboardAppearance={scheme}
         autoCorrect={false}
         returnKeyType="search"
         style={{ flex: 1, minHeight: layout.fieldHeight, color: colors.text, fontSize: 16, fontFamily: fontFor(locale, 'regular') }}

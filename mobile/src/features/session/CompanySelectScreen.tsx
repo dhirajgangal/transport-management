@@ -64,6 +64,7 @@ export function CompanySelectScreen() {
           ))}
         </ListGroup>
       ) : null}
+      <AppButton label={t('team.invitations')} variant="secondary" onPress={() => router.push('/invitations')} />
       <View style={{ backgroundColor: colors.soft, borderRadius: radius.tile, padding: space.md }}>
         <AppText variant="caption" style={{ color: colors.primaryText }}>{t('company.note')}</AppText>
       </View>

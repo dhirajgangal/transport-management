@@ -54,12 +54,16 @@ export function tripCreateAssignment(vehicleId: string, driverId: string): 'ok' 
   return vehicle === driver ? 'ok' : 'both';
 }
 
-export function tripListPath(input: { page: number; perPage?: number; status?: string }): string {
+export function tripListPath(input: { page: number; perPage?: number; status?: string; search?: string }): string {
   const params = new URLSearchParams();
   params.set('page', String(input.page));
   params.set('per_page', String(input.perPage ?? 20));
   if (input.status && input.status !== 'all') {
     params.set('status', input.status);
+  }
+  const search = input.search?.trim();
+  if (search) {
+    params.set('search', search);
   }
   return `/trips?${params.toString()}`;
 }

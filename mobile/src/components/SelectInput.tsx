@@ -25,6 +25,7 @@ export function SelectInput({
   error,
   clearable = true,
   emptyText,
+  searchable = false,
 }: {
   label: string;
   value: string;
@@ -34,6 +35,8 @@ export function SelectInput({
   clearable?: boolean;
   /** Explains why there is nothing to choose. */
   emptyText?: string;
+  /** Record pickers always search, however few records are loaded. */
+  searchable?: boolean;
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -69,7 +72,7 @@ export function SelectInput({
         visible={open}
         title={label}
         onClose={close}
-        header={options.length >= SEARCH_FROM ? <AppInput label={t('masters.search')} value={search} onChangeText={setSearch} autoCorrect={false} /> : undefined}
+        header={searchable || options.length >= SEARCH_FROM ? <AppInput label={t('masters.search')} value={search} onChangeText={setSearch} autoCorrect={false} /> : undefined}
       >
         {options.length === 0 ? <AppText muted>{emptyText ?? t('common.nothingToChoose')}</AppText> : null}
         {options.length > 0 && shown.length === 0 ? <AppText muted>{t('common.noMatch')}</AppText> : null}

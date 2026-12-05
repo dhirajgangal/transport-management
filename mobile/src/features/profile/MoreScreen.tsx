@@ -28,20 +28,33 @@ function MoreHub() {
   const logout = useLogout();
 
   const business: Row[] = [
+    { key: 'drivers', icon: 'driver', title: t('masters.driversTitle'), subtitle: t('masters.driversSubtitle'), onPress: () => router.push('/(app)/drivers') },
+    { key: 'parties', icon: 'party-ledger', title: t('masters.partiesTitle'), subtitle: t('masters.partiesSubtitle'), onPress: () => router.push('/(app)/parties') },
+    { key: 'pumps', icon: 'fuel-pump', title: t('masters.pumpsTitle'), subtitle: t('masters.pumpsSubtitle'), onPress: () => router.push('/(app)/fuel') },
     { key: 'partners', icon: 'partner', title: t('masters.partnersTitle'), subtitle: t('masters.partnersSubtitle'), onPress: () => router.push('/(app)/partners') },
     { key: 'masters', icon: 'settings', title: t('more.masters'), subtitle: t('more.mastersSubtitle'), onPress: () => router.push('/(app)/masters') },
     { key: 'expirations', icon: 'document', title: t('masters.expirations'), subtitle: t('masters.expirationsSubtitle'), onPress: () => router.push('/(app)/masters/expirations') },
   ];
+  if (active?.permissions.includes('company.team.read')) {
+    business.push({ key: 'team', icon: 'profile', title: t('team.title'), subtitle: t('team.subtitle'), onPress: () => router.push('/(app)/team') });
+  }
   const account: Row[] = [
     { key: 'profile', icon: 'profile', title: t('profile.title'), subtitle: t('profile.contact'), onPress: () => router.push('/(app)/profile') },
     { key: 'settings', icon: 'language', title: t('settings.title'), subtitle: t('settings.rowSubtitle'), onPress: () => router.push('/(app)/settings') },
   ];
+  account.push({ key: 'invitations', icon: 'profile', title: t('team.invitations'), subtitle: t('team.invitationsSubtitle'), onPress: () => router.push('/invitations') });
   if (memberships.length > 1) {
     account.push({ key: 'company', icon: 'partner', title: t('profile.switchCompany'), subtitle: t('company.note'), onPress: () => router.push('/companies') });
   }
+  const permissions = active?.permissions ?? [];
+  if (permissions.some((p) => p === 'gps.read' || p === 'gps.track' || p === 'gps.manage')) {
+    account.push({ key: 'tracking', icon: 'route', title: t(permissions.includes('gps.read') ? 'track.fleetTitle' : 'track.sharingTitle'), subtitle: t(permissions.includes('gps.read') ? 'track.fleetSubtitle' : 'track.sharingSubtitle'), onPress: () => router.push('/(app)/tracking') });
+  }
   account.push(
-    { key: 'offline', icon: 'offline', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/offline') },
+    { key: 'offline', icon: 'offline', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
     { key: 'subscription', icon: 'subscription', title: t('subscription.title'), subtitle: t('subscription.livePayment'), onPress: () => router.push('/subscription') },
+    { key: 'support', icon: 'document', title: t('saas.support'), subtitle: t('saas.supportSubtitle'), onPress: () => router.push('/(app)/support') },
+    { key: 'notifications', icon: 'document', title: t('saas.notifications'), subtitle: t('saas.inAppOnly'), onPress: () => router.push('/(app)/notifications') },
   );
   const render = (row: Row) => <ListItem key={row.key} icon={row.icon} title={row.title} subtitle={row.subtitle} onPress={row.onPress} />;
 

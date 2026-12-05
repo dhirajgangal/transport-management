@@ -23,8 +23,8 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { showSuccess } from '@/components/Toast';
 import type { MasterDefinition } from '@/features/masters/catalog';
 import { asRecord, canManageMasters, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
-import { archiveMaster, loadDropdowns, loadMasterRecord, restoreVehicle } from '@/features/masters/masterApi';
-import { AssignmentPanel, CompensationRatesPanel, DocumentsPanel, DriverLoginPanel, PartnershipPanel, PumpRatesPanel } from '@/features/masters/MasterPanels';
+import { archiveMaster, loadDropdowns, loadMasterRecord, restoreMaster } from '@/features/masters/masterApi';
+import { AssignmentPanel, CompensationRatesPanel, DocumentsPanel, DriverLoginPanel, GroupMembersPanel, PartnershipPanel, PumpRatesPanel } from '@/features/masters/MasterPanels';
 import { recordFacts } from '@/features/masters/presentation';
 import { statusTone, valueLabel } from '@/features/shared/labels';
 import { useSendOnce } from '@/features/shared/useSendOnce';
@@ -34,13 +34,15 @@ import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
-type Section = 'assignment' | 'documents' | 'partnership' | 'rates' | 'login' | 'pump-rates';
+type Section = 'assignment' | 'documents' | 'partnership' | 'rates' | 'login' | 'pump-rates' | 'members';
 
 export function MasterDetail({ definition, id, editHref }: { definition: MasterDefinition; id: number; editHref: string }) {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
   const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -77,14 +79,17 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
     mutationFn: () => archiveMaster(definition, id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns') });
       showSuccess(t('common.saved'));
       guard.leave(() => router.back());
     },
   });
   const restore = useMutation({
-    mutationFn: () => restoreVehicle(id),
+    mutationFn: () => restoreMaster(definition, id),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
+      await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns') });
       showSuccess(t('common.saved'));
     },
   });
@@ -117,6 +122,7 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
   const subtitle = definition.kind === 'partners' || definition.kind === 'expense-categories' ? valueLabel(t, rawSubtitle) : rawSubtitle;
   const statusValue = row[definition.statusField];
   const status = typeof statusValue === 'string' ? statusValue : '';
+  const archived = status === 'archived';
   const badge = status ? <StatusBadge label={valueLabel(t, status)} tone={statusTone(status)} /> : undefined;
   const facts = recordFacts(definition, row, { role, locale, t, options: options.data });
   const open = (next: Section) => () => setSection(next);
@@ -140,9 +146,10 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
     <AppScreen
       scroll
       header={{ title, subtitle: subtitle || undefined, fallback: '/(app)/home', icon: definition.icon }}
-      footer={manage ? <AppButton label={t(vehicle ? 'masters.editVehicle' : 'masters.edit')} trailing="›" onPress={() => router.push(editHref as Href)} /> : undefined}
-      refreshControl={<RefreshControl refreshing={record.isRefetching} onRefresh={() => { void record.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+      footer={manage && !archived ? <AppButton label={t(vehicle ? 'masters.editVehicle' : 'masters.edit')} trailing="›" onPress={() => router.push(editHref as Href)} /> : undefined}
+      refreshControl={<RefreshControl {...refreshColors} refreshing={record.isRefetching} onRefresh={() => { void record.refetch(); }} />}
     >
+      {vehicle && role !== 'driver' ? <AppButton label={t('odometer.title')} variant="secondary" onPress={() => router.push(`/(app)/vehicles/${id}/odometer`)} /> : null}
       {vehicle ? (
         <VehicleSummary row={row} status={status} />
       ) : (
@@ -153,7 +160,13 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
       {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
       {facts.length > 0 ? <AppCard><FactRows facts={facts} /></AppCard> : null}
 
-      {vehicle || driver || (definition.kind === 'fuel-pumps' && role !== 'driver') ? (
+      {definition.kind === 'vehicle-groups' && !archived ? (
+        <ListGroup>
+          <ListItem icon="vehicles" title={t('masters.groupVehicles')} onPress={open('members')} />
+        </ListGroup>
+      ) : null}
+
+      {!archived && (vehicle || driver || (definition.kind === 'fuel-pumps' && role !== 'driver')) ? (
         <>
           <SectionHeader title={t(vehicle ? 'masters.management' : 'masters.records')} />
           <ListGroup>
@@ -168,13 +181,16 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
         </>
       ) : null}
 
-      {notice || failure ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{notice || failure?.message}</AppText> : null}
-      {manage && (row.status !== 'archived' || definition.hasRestore) ? (
+      {notice || failure ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{notice || (failure?.code === 'restore_conflict' ? t('masters.restoreConflict') : failure?.message)}</AppText> : null}
+      {definition.kind === 'parties' && (permissions.includes('accounting.read') || permissions.includes('ledger.party.manage')) ? (
+        <AppButton label={t('accounts.partyLedger')} variant="secondary" onPress={() => router.push(`/(app)/accounts/party?id=${id}` as Href)} />
+      ) : null}
+      {manage && (!archived || definition.hasRestore) ? (
         <View style={{ gap: layout.stackGap, marginTop: space.sm }}>
-          {definition.hasRestore && row.status !== 'active' ? (
+          {definition.hasRestore && archived ? (
             <AppButton label={t('masters.restore')} variant="secondary" loading={restore.isPending} onPress={() => setConfirm('restore')} />
           ) : null}
-          {row.status !== 'archived' ? (
+          {!archived ? (
             <AppButton label={t('masters.archive')} variant="dangerSoft" loading={archive.isPending} onPress={() => setConfirm('archive')} />
           ) : null}
         </View>
@@ -189,12 +205,15 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
       ) : null}
       {driver ? (
         <>
+          {permissions.includes('accounting.read') ? <AppButton label={t('pay.title')} variant="secondary" onPress={() => router.push(`/(app)/drivers/${id}/pay`)} /> : null}
           <CompensationRatesPanel driverId={id} enabled={role !== 'driver' || asRecord(row)?.user_id !== undefined} visible={section === 'rates'} onClose={close} />
           <DocumentsPanel path={`/drivers/${id}/documents`} manage={manage && role !== 'driver'} kinds={['photo', 'licence', 'aadhaar', 'other']} visible={section === 'documents'} onClose={close} onDraft={report} />
           {manage && row.user_id == null ? <DriverLoginPanel driverId={id} visible={section === 'login'} onClose={close} onDraft={report} /> : null}
         </>
       ) : null}
       {definition.kind === 'fuel-pumps' && role !== 'driver' ? <PumpRatesPanel pumpId={id} manage={manage} visible={section === 'pump-rates'} onClose={close} onDraft={report} /> : null}
+
+      {definition.kind === 'vehicle-groups' ? <GroupMembersPanel groupId={id} manage={manage} visible={section === 'members'} onClose={close} onDraft={report} /> : null}
 
       <ConfirmationDialog
         visible={confirm !== null}

@@ -27,7 +27,7 @@ export function FilterBar({
               accessibilityState={{ selected }}
               feedback={selected ? undefined : 'selection'}
               onPress={() => onChange(option.id)}
-              style={{ flexGrow: 1, minHeight: touchTarget - space.sm, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.input, backgroundColor: selected ? colors.primary : 'transparent' }}
+              style={{ flexGrow: 1, minHeight: touchTarget, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radius.input, backgroundColor: selected ? colors.primary : 'transparent' }}
             >
               <AppText variant="label" numberOfLines={1} style={{ color: selected ? colors.onPrimary : colors.muted }}>{option.label}</AppText>
             </AnimatedPressable>

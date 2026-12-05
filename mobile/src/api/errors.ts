@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 export type ErrorKind =
   | 'unauthenticated'
   | 'account_inactive'
@@ -58,6 +59,14 @@ const SUBSCRIPTION_CODES = new Set([
 
 export function isSubscriptionCode(code: string): boolean {
   return SUBSCRIPTION_CODES.has(code) || code.startsWith('subscription_');
+}
+
+function subscriptionMessage(code: string) {
+  if (code === 'subscription_quota_exceeded') return 'saas.limitReached' as const;
+  if (code === 'subscription_feature_denied' || code.startsWith('saas_feature')) return 'saas.featureLocked' as const;
+  if (code === 'subscription_trial_already_consumed') return 'saas.trialUsed' as const;
+  if (['subscription_inactive', 'subscription_missing', 'subscription_expired', 'subscription_trial_expired', 'subscription_suspended', 'subscription_cancelled', 'subscription_past_due', 'subscription_pending_payment'].includes(code)) return 'saas.inactive' as const;
+  return 'saas.requestRefused' as const;
 }
 
 export function shouldEndSession(error: ClassifiedError): boolean {
@@ -131,7 +140,8 @@ export function classifyHttpError(input: {
     return { kind: 'account_inactive', status: input.status, code, message, fieldErrors, requestId };
   }
   if (isSubscriptionCode(code)) {
-    return { kind: 'subscription', status: input.status, code, message, fieldErrors, requestId };
+    // Say it in the reader's language: every form shows this message as it is.
+    return { kind: 'subscription', status: input.status, code, message: i18n.t(subscriptionMessage(code)), fieldErrors, requestId };
   }
   if (input.status === 403) {
     return { kind: 'forbidden', status: input.status, code: code || 'forbidden', message, fieldErrors, requestId };

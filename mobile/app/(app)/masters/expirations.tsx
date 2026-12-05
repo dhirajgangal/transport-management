@@ -18,13 +18,13 @@ import { valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout } from '@/theme/tokens';
 
 export default function ExpirationsRoute() {
   const { t } = useTranslation();
+  const refreshColors = useRefreshColors();
   const router = useRouter();
-  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, authenticated } = useTenantScope();
   const query = useQuery({
@@ -44,7 +44,7 @@ export default function ExpirationsRoute() {
         data={rows}
         // Vehicle and driver documents are numbered separately.
         keyExtractor={(row, index) => `${String(row.scope ?? 'doc')}-${String(row.id ?? index)}`}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl {...refreshColors} refreshing={query.isRefetching} onRefresh={() => { void query.refetch(); }} />}
         contentContainerStyle={{ padding: layout.screenPadding }}
         ListHeaderComponent={
           <View style={{ gap: layout.stackGap }}>

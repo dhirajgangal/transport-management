@@ -8,6 +8,8 @@ export const TOKEN_KEY = 'tp.bearer';
 export const DEVICE_KEY = 'tp.device';
 export const LOCALE_KEY = 'tp.locale';
 export const THEME_KEY = 'tp.theme';
+/** Set once the first-run introduction has been read or skipped. */
+export const INTRO_KEY = 'tp.intro';
 
 export function createMemoryStore(): KeyValueStore {
   const values = new Map<string, string>();

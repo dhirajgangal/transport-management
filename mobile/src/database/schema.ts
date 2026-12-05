@@ -1,5 +1,5 @@
-/** Local schema version. Encryption is not applied. Do not store bearer tokens here. */
-export const SCHEMA_VERSION = 1;
+/** Local schema version. The database is opened only with SQLCipher. Do not store bearer tokens here. */
+export const SCHEMA_VERSION = 3;
 export const SYNC_PROTOCOL_VERSION = '1.0';
 
 export const MIGRATION_V1 = `
@@ -75,6 +75,36 @@ CREATE TABLE IF NOT EXISTS gps_outbox (
   payload_hash TEXT,
   session_id TEXT,
   state TEXT NOT NULL
+);
+`;
+
+/** Version 2: receipt bytes live inside the encrypted database, never as loose files. */
+export const MIGRATION_V2 = `
+ALTER TABLE pending_operations ADD COLUMN error_message TEXT;
+ALTER TABLE pending_attachments ADD COLUMN bytes BLOB;
+ALTER TABLE pending_attachments ADD COLUMN mime_type TEXT;
+ALTER TABLE pending_attachments ADD COLUMN file_name TEXT;
+ALTER TABLE pending_attachments ADD COLUMN operation_uuid TEXT;
+ALTER TABLE pending_attachments ADD COLUMN purpose TEXT;
+ALTER TABLE sync_meta ADD COLUMN device_id INTEGER;
+ALTER TABLE sync_meta ADD COLUMN bootstrap_json TEXT;
+CREATE TABLE IF NOT EXISTS session_cache (
+  id INTEGER PRIMARY KEY NOT NULL,
+  json TEXT NOT NULL
+);
+`;
+
+/** Version 3: the one tracking session this phone is running, so a background task can find it. */
+export const MIGRATION_V3 = `
+CREATE TABLE IF NOT EXISTS gps_state (
+  id INTEGER PRIMARY KEY NOT NULL,
+  user_id INTEGER NOT NULL,
+  company_id INTEGER NOT NULL,
+  device_id INTEGER NOT NULL,
+  session_id INTEGER NOT NULL,
+  trip_id INTEGER NOT NULL,
+  vehicle_id INTEGER NOT NULL,
+  stopping INTEGER NOT NULL DEFAULT 0
 );
 `;
 

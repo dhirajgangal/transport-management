@@ -11,6 +11,8 @@ import { formatInr } from '@/utils/money';
 import {
   checkSavedTransfer,
   discardSavedTransfer,
+  FLOWS,
+  type PendingKind,
   removeUnreadableTransfer,
   resendSavedTransfer,
 } from './pendingTransfer';
@@ -20,6 +22,8 @@ type Dialog = 'send' | 'discard' | 'remove';
 
 /** Shown in place of the transfer form until the saved transfer is resolved. */
 export function SavedTransferPanel({
+  kind = 'transfer',
+  subjectName,
   saved,
   guard,
   accountName,
@@ -29,6 +33,9 @@ export function SavedTransferPanel({
   onSent,
   onResolved,
 }: {
+  kind?: PendingKind;
+  /** The party, pump or wallet of a receipt, payment or recharge. */
+  subjectName?: (id: number) => string;
   saved: SavedTransferView;
   guard: ReturnType<typeof useMutationGuard>;
   accountName: (id: number) => string;
@@ -44,12 +51,13 @@ export function SavedTransferPanel({
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<Dialog>();
 
+  const text = FLOWS[kind].text;
   if (saved.state === 'none') return null;
   if (saved.state === 'loading') return <AppText muted>{t('common.loading')}</AppText>;
   if (saved.state === 'unavailable') {
     return (
       <View style={{ gap: 12 }}>
-        <AppText>{t('accounts.transferStorageUnavailable')}</AppText>
+        <AppText>{t(`${text}StorageUnavailable`)}</AppText>
         <AppButton label={t('common.retry')} onPress={onRetry} />
       </View>
     );
@@ -57,16 +65,16 @@ export function SavedTransferPanel({
   if (saved.state === 'unreadable') {
     return (
       <View style={{ gap: 12 }}>
-        <AppText>{t('accounts.transferUnreadable')}</AppText>
+        <AppText>{t(`${text}Unreadable`)}</AppText>
         <AppButton label={t('accounts.transferRemoveRecord')} variant="secondary" disabled={guard.submitting} onPress={() => setDialog('remove')} />
         <ConfirmationDialog
           visible={dialog === 'remove'}
           title={t('accounts.transferRemoveRecord')}
-          body={t('accounts.transferRemoveConfirm')}
+          body={t(`${text}RemoveConfirm`)}
           onCancel={() => setDialog(undefined)}
           onConfirm={() => {
             setDialog(undefined);
-            void guard.submit(() => removeUnreadableTransfer(), onResolved);
+            void guard.submit(() => removeUnreadableTransfer(kind), onResolved);
           }}
         />
       </View>
@@ -74,23 +82,28 @@ export function SavedTransferPanel({
   }
 
   const { record } = saved;
+  const { body } = record;
   const summary = [
-    formatInr(record.body.amount),
-    `${t('accounts.transferFrom')}: ${accountName(record.body.from_payment_account_id)}`,
-    `${t('accounts.transferTo')}: ${accountName(record.body.to_payment_account_id)}`,
-    `${t('ops.entryDate')}: ${record.body.transfer_date}`,
-  ].join('\n');
+    formatInr(body.amount),
+    ...(kind === 'transfer'
+      ? [
+        `${t('accounts.transferFrom')}: ${accountName(body.from_payment_account_id!)}`,
+        `${t('accounts.transferTo')}: ${accountName(body.to_payment_account_id!)}`,
+      ]
+      : [subjectName?.((kind === 'receipt' ? body.party_id : kind === 'payment' ? body.fuel_pump_id : body.fastag_account_id)!) ?? '', accountName(body.payment_account_id!)]),
+    `${t('ops.entryDate')}: ${body[FLOWS[kind].date as 'transfer_date']}`,
+  ].filter(Boolean).join('\n');
 
   const resolved = (result: 'posted' | 'cancelled') => {
-    onInfo(t(result === 'posted' ? 'accounts.transferPosted' : 'accounts.transferCancelled'));
+    onInfo(t(result === 'posted' ? `${text}Posted` : `${text}Cancelled`));
     onResolved();
   };
 
   return (
     <View style={{ gap: 12 }}>
       <AppCard style={{ gap: 8 }}>
-        <AppText weight="bold" style={{ fontSize: 20 }}>{t('accounts.transferPendingTitle')}</AppText>
-        <AppText muted>{t('accounts.transferPendingIntro')}</AppText>
+        <AppText weight="bold" style={{ fontSize: 20 }}>{t(`${text}PendingTitle`)}</AppText>
+        <AppText muted>{t(`${text}PendingIntro`)}</AppText>
         <AppText weight="semibold">{summary}</AppText>
         <AppText muted>{`${t('accounts.transferLastSent')}: ${new Date(record.lastSentAt).toLocaleString()}`}</AppText>
       </AppCard>
@@ -102,7 +115,7 @@ export function SavedTransferPanel({
         onInfo('');
         if (refusedOffline()) return;
         void guard.submit(() => checkSavedTransfer(record), (result) => {
-          if (result === 'not_found') onInfo(t('accounts.transferNotFound'));
+          if (result === 'not_found') onInfo(t(`${text}NotFound`));
           else resolved(result);
         });
       }} />
@@ -113,7 +126,7 @@ export function SavedTransferPanel({
       <ConfirmationDialog
         visible={dialog === 'send'}
         title={t('accounts.transferSendAgain')}
-        body={`${t('accounts.transferSendAgainConfirm')}\n\n${summary}`}
+        body={`${t(`${text}SendAgainConfirm`)}\n\n${summary}`}
         onCancel={() => setDialog(undefined)}
         onConfirm={() => {
           setDialog(undefined);
@@ -126,7 +139,7 @@ export function SavedTransferPanel({
       <ConfirmationDialog
         visible={dialog === 'discard'}
         title={t('accounts.transferDiscard')}
-        body={`${t('accounts.transferDiscardConfirm')}\n\n${summary}`}
+        body={`${t(`${text}DiscardConfirm`)}\n\n${summary}`}
         onCancel={() => setDialog(undefined)}
         onConfirm={() => {
           setDialog(undefined);

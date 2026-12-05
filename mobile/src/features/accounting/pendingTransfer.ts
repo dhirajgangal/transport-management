@@ -3,6 +3,7 @@
  * logout or company switch (ADR-056). Every request made here is a user action. Android's network layer
  * can still redeliver one unchanged; the server's key makes that harmless.
  * Discarding asks the server to cancel the key, so a request still travelling can never post (ADR-057).
+ * Party receipts and pump payments are saved and resolved the same way; `FLOWS` holds the differences.
  */
 import { shouldEndSession, type ClassifiedError } from '@/api/errors';
 import { api } from '@/api/runtime';
@@ -11,15 +12,55 @@ import i18n from '@/i18n';
 import { secureStore } from '@/security/secureStore';
 import { currentIdentity, identityChangedError, isCurrentGeneration, isProtectedWorkPaused } from '@/session/identityBoundary';
 import { newIdempotencyKey } from '@/session/operationIntent';
+import { allocationDecision } from './contract';
 
-const PATH = '/accounting/payment-account-transfers';
+export type PendingKind = 'transfer' | 'receipt' | 'payment' | 'recharge';
 
-/** Rejections the server decides from the request's own content. */
-const CONTENT_REJECTIONS = ['same_payment_account', 'invalid_transfer_amount'];
-const REQUEST_FIELDS = ['client_uuid', 'from_payment_account_id', 'to_payment_account_id', 'transfer_date', 'amount'];
+type Flow = {
+  path: string;
+  /** The key of the document in the server's answers. */
+  resource: string;
+  storage: string;
+  text: 'accounts.transfer' | 'accounts.settlement';
+  cancelled: string;
+  notFound: string;
+  /** Rejections the server decides from the request's own content. */
+  contentRejections: string[];
+  /** Numeric ids that the answer must repeat. */
+  ids: string[];
+  date: string;
+};
+
+export const FLOWS: Record<PendingKind, Flow> = {
+  transfer: {
+    path: '/accounting/payment-account-transfers', resource: 'transfer', storage: 'tp.pendingTransfer',
+    text: 'accounts.transfer', cancelled: 'transfer_cancelled', notFound: 'transfer_not_found',
+    contentRejections: ['same_payment_account', 'invalid_transfer_amount'],
+    ids: ['from_payment_account_id', 'to_payment_account_id'], date: 'transfer_date',
+  },
+  receipt: {
+    path: '/accounting/party-receipts', resource: 'party_receipt', storage: 'tp.pendingReceipt',
+    text: 'accounts.settlement', cancelled: 'posting_cancelled', notFound: 'posting_not_found',
+    contentRejections: ['invalid_receipt_amount', 'invalid_allocation_amount', 'allocation_exceeds_receipt'],
+    ids: ['party_id', 'payment_account_id'], date: 'receipt_date',
+  },
+  payment: {
+    path: '/accounting/pump-payments', resource: 'pump_payment', storage: 'tp.pendingPayment',
+    text: 'accounts.settlement', cancelled: 'posting_cancelled', notFound: 'posting_not_found',
+    contentRejections: ['invalid_payment_amount', 'invalid_allocation_amount', 'allocation_exceeds_payment'],
+    ids: ['fuel_pump_id', 'payment_account_id'], date: 'payment_date',
+  },
+  recharge: {
+    // `:wallet` is the saved record's wallet, so a resend cannot reach a different one.
+    path: '/accounting/fastag-accounts/:wallet/recharges', resource: 'fastag_transaction', storage: 'tp.pendingRecharge',
+    text: 'accounts.settlement', cancelled: 'posting_cancelled', notFound: 'posting_not_found',
+    contentRejections: [],
+    ids: ['fastag_account_id', 'payment_account_id'], date: 'transaction_date',
+  },
+};
 
 /** Conflicts that mean something already holds this key, so the server is asked what. */
-const RECONCILABLE_CONFLICTS = ['transfer_cancelled', 'idempotency_conflict', 'source_posting_conflict'];
+const RECONCILABLE_CONFLICTS = ['transfer_cancelled', 'posting_cancelled', 'idempotency_conflict', 'source_posting_conflict'];
 
 export type TransferOutcome = 'posted' | 'cancelled';
 
@@ -27,18 +68,41 @@ type Failure = Partial<ClassifiedError>;
 
 export type TransferDetails = { fromAccountId: string; toAccountId: string; amount: string; date: string };
 
+export type SettlementDetails = {
+  kind: 'receipt' | 'payment';
+  partyId: string; pumpId: string; paymentAccountId: string;
+  allocationId: string; allocationAmount: string; amount: string; date: string;
+  paymentMethod?: string; reference?: string;
+};
+
+export type RechargeDetails = { walletId: string; paymentAccountId: string; amount: string; date: string };
+
+export type PendingBody = {
+  amount: string;
+  client_uuid: string;
+  from_payment_account_id?: number;
+  to_payment_account_id?: number;
+  transfer_date?: string;
+  party_id?: number;
+  fuel_pump_id?: number;
+  payment_account_id?: number;
+  receipt_date?: string;
+  payment_date?: string;
+  fastag_account_id?: number;
+  transaction_date?: string;
+  payment_method?: string;
+  transaction_reference?: string;
+  allocations?: { receivable_id?: number; payable_id?: number; amount: string }[];
+};
+
 export type PendingTransfer = {
   version: 1;
+  /** Absent on a transfer, so records saved by earlier builds still read. */
+  kind?: PendingKind;
   userId: number;
   companyId: number;
   server: string;
-  body: {
-    amount: string;
-    client_uuid: string;
-    from_payment_account_id: number;
-    to_payment_account_id: number;
-    transfer_date: string;
-  };
+  body: PendingBody;
   createdAt: number;
   lastSentAt: number;
   /** From a Retry-After header, by the device clock. No request is made for this transfer before `until`. */
@@ -69,33 +133,90 @@ export function transferInputProblem(input: TransferDetails): 'validation.requir
   return null;
 }
 
-export async function loadSavedTransfer(): Promise<SavedTransfer> {
-  const owner = currentOwner();
+/** An amount the server accepts: unsigned, up to 2 decimals, above zero. */
+function isAmount(value: string): boolean {
+  return /^\d{1,12}(\.\d{1,2})?$/.test(value) && Number(value) > 0;
+}
+
+export function settlementInputProblem(input: SettlementDetails): 'validation.required' | 'accounts.transferFormat' | 'accounts.allocationIncomplete' | null {
+  const amount = input.amount.trim();
+  const date = input.date.trim();
+  const subject = input.kind === 'receipt' ? input.partyId : input.pumpId;
+  if (!subject || !input.paymentAccountId || !amount || !date) return 'validation.required';
+  const allocation = allocationDecision(input.allocationId, input.allocationAmount);
+  if (allocation.status === 'incomplete') return 'accounts.allocationIncomplete';
+  if (!isAmount(amount) || !isCalendarDate(date)) return 'accounts.transferFormat';
+  if (allocation.status === 'include' && (!/^\d+$/.test(allocation.id) || !isAmount(allocation.amount))) return 'accounts.transferFormat';
+  return null;
+}
+
+export async function loadSavedTransfer(kind: PendingKind = 'transfer'): Promise<SavedTransfer> {
+  const owner = currentOwner(kind);
   const raw = await secureStore.get(owner.key);
   assertSameIdentity(owner.generation);
   if (raw === null) return { state: 'none' };
   const record = parseRecord(raw);
-  const matches = record?.userId === owner.userId && record.companyId === owner.companyId && record.server === apiBaseUrl;
+  const matches = (record?.kind ?? 'transfer') === kind && record?.userId === owner.userId && record.companyId === owner.companyId && record.server === apiBaseUrl;
   return record && matches ? { state: 'pending', record } : { state: 'unreadable' };
 }
 
 export async function sendNewTransfer(input: TransferDetails): Promise<TransferOutcome> {
-  const owner = currentOwner();
-  const saved = await loadSavedTransfer().catch(() => notSaved());
-  if (saved.state !== 'none') fail('transfer_pending', 'accounts.transferPendingExists');
+  return sendNew('transfer', (clientUuid) => ({
+    amount: input.amount.trim(),
+    client_uuid: clientUuid,
+    from_payment_account_id: Number(input.fromAccountId),
+    to_payment_account_id: Number(input.toAccountId),
+    transfer_date: input.date.trim(),
+  }));
+}
+
+export async function sendNewSettlement(input: SettlementDetails): Promise<TransferOutcome> {
+  const receipt = input.kind === 'receipt';
+  const allocation = allocationDecision(input.allocationId, input.allocationAmount);
+  return sendNew(input.kind, (clientUuid) => ({
+    amount: input.amount.trim(),
+    client_uuid: clientUuid,
+    ...(receipt
+      ? { party_id: Number(input.partyId), receipt_date: input.date.trim() }
+      : { fuel_pump_id: Number(input.pumpId), payment_date: input.date.trim() }),
+    payment_account_id: Number(input.paymentAccountId),
+    ...(input.paymentMethod?.trim() ? { payment_method: input.paymentMethod.trim() } : {}),
+    ...(input.reference?.trim() ? { transaction_reference: input.reference.trim() } : {}),
+    ...(allocation.status === 'include'
+      ? { allocations: [{ [receipt ? 'receivable_id' : 'payable_id']: Number(allocation.id), amount: allocation.amount }] }
+      : {}),
+  }));
+}
+
+export function rechargeInputProblem(input: RechargeDetails): 'validation.required' | 'accounts.transferFormat' | null {
+  const amount = input.amount.trim();
+  const date = input.date.trim();
+  if (!input.walletId || !input.paymentAccountId || !amount || !date) return 'validation.required';
+  return isAmount(amount) && isCalendarDate(date) ? null : 'accounts.transferFormat';
+}
+
+export async function sendNewRecharge(input: RechargeDetails): Promise<TransferOutcome> {
+  return sendNew('recharge', (clientUuid) => ({
+    amount: input.amount.trim(),
+    client_uuid: clientUuid,
+    fastag_account_id: Number(input.walletId),
+    payment_account_id: Number(input.paymentAccountId),
+    transaction_date: input.date.trim(),
+  }));
+}
+
+async function sendNew(kind: PendingKind, body: (clientUuid: string) => PendingBody): Promise<TransferOutcome> {
+  const owner = currentOwner(kind);
+  const saved = await loadSavedTransfer(kind).catch(() => notSaved(kind));
+  if (saved.state !== 'none') fail(`${kind}_pending`.replace(/^(receipt|payment|recharge)/, 'settlement'), `${FLOWS[kind].text}PendingExists`);
   const now = Date.now();
   const record: PendingTransfer = {
     version: 1,
+    ...(kind === 'transfer' ? {} : { kind }),
     userId: owner.userId,
     companyId: owner.companyId,
     server: apiBaseUrl,
-    body: {
-      amount: input.amount.trim(),
-      client_uuid: newIdempotencyKey(),
-      from_payment_account_id: Number(input.fromAccountId),
-      to_payment_account_id: Number(input.toAccountId),
-      transfer_date: input.date.trim(),
-    },
+    body: body(newIdempotencyKey()),
     createdAt: now,
     lastSentAt: now,
   };
@@ -131,10 +252,10 @@ export async function checkSavedTransfer(expected: PendingTransfer): Promise<Tra
   } catch (error) {
     rethrowIfSessionEnded(owner, error);
     await rememberWait(owner.key, record, asFailure(error));
-    fail('transfer_check_failed', 'accounts.transferCheckFailed', waitReason(asFailure(error)));
+    fail(codeFor(expected, 'check_failed'), `${flowOf(expected).text}CheckFailed`, waitReason(asFailure(error)));
   }
   if (status === 'not_found') return status;
-  if (status === 'unrecognised') fail('transfer_check_failed', 'accounts.transferCheckFailed');
+  if (status === 'unrecognised') fail(codeFor(expected, 'check_failed'), `${flowOf(expected).text}CheckFailed`);
   await forgetIfPossible(owner.key);
   return status;
 }
@@ -145,32 +266,34 @@ export async function discardSavedTransfer(expected: PendingTransfer): Promise<T
   await assertNotWaiting(owner.key, record);
   let state: TransferOutcome;
   try {
-    const response = await api.request({ method: 'POST', path: `${PATH}/${record.body.client_uuid}/cancel` });
+    const response = await api.request({ method: 'POST', path: `${pathOf(record)}/${record.body.client_uuid}/cancel` });
     state = readCancellation(response.data, record);
   } catch (error) {
     rethrowIfSessionEnded(owner, error);
     await rememberWait(owner.key, record, asFailure(error));
-    fail('transfer_discard_failed', 'accounts.transferDiscardFailed', waitReason(asFailure(error)));
+    fail(codeFor(record, 'discard_failed'), `${flowOf(record).text}DiscardFailed`, waitReason(asFailure(error)));
   }
   await forgetIfPossible(owner.key);
   return state;
 }
 
-export async function removeUnreadableTransfer(): Promise<void> {
-  const owner = currentOwner();
-  if ((await loadSavedTransfer()).state !== 'unreadable') fail('transfer_changed', 'accounts.transferChanged');
+export async function removeUnreadableTransfer(kind: PendingKind = 'transfer'): Promise<void> {
+  const owner = currentOwner(kind);
+  if ((await loadSavedTransfer(kind)).state !== 'unreadable') {
+    fail(kind === 'transfer' ? 'transfer_changed' : 'settlement_changed', `${FLOWS[kind].text}Changed`);
+  }
   await secureStore.remove(owner.key);
   notify();
 }
 
 type Owner = ReturnType<typeof currentOwner>;
 
-function currentOwner() {
+function currentOwner(kind: PendingKind) {
   const { userId, companyId, generation } = currentIdentity();
   if (userId === null || companyId === null || isProtectedWorkPaused()) throw identityChangedError();
   // One record per user, company and API server. SecureStore keys allow a limited character set.
   const server = apiBaseUrl.replace(/[^A-Za-z0-9_-]/g, '_');
-  return { userId, companyId, generation, key: `tp.pendingTransfer.${userId}.${companyId}.${server}` };
+  return { userId, companyId, generation, key: `${FLOWS[kind].storage}.${userId}.${companyId}.${server}` };
 }
 
 function assertSameIdentity(generation: number): void {
@@ -178,11 +301,12 @@ function assertSameIdentity(generation: number): void {
 }
 
 async function requireSaved(expected: PendingTransfer) {
-  const owner = currentOwner();
-  const saved = await loadSavedTransfer();
+  const kind = expected.kind ?? 'transfer';
+  const owner = currentOwner(kind);
+  const saved = await loadSavedTransfer(kind);
   if (saved.state !== 'pending' || saved.record.body.client_uuid !== expected.body.client_uuid) {
     notify();
-    fail('transfer_changed', 'accounts.transferChanged');
+    fail(codeFor(expected, 'changed'), `${flowOf(expected).text}Changed`);
   }
   return { owner, record: saved.record };
 }
@@ -191,7 +315,7 @@ async function save(key: string, record: PendingTransfer): Promise<void> {
   try {
     await secureStore.set(key, JSON.stringify(record));
   } catch {
-    notSaved();
+    notSaved(record.kind ?? 'transfer');
   }
   notify();
 }
@@ -224,30 +348,30 @@ async function submit(owner: Owner, record: PendingTransfer, firstAttempt: boole
         return outcome;
       }
     }
-    if (firstAttempt && provesNeverPosts(failure)) {
+    if (firstAttempt && provesNeverPosts(failure, record)) {
       await forgetIfPossible(owner.key);
       throw error;
     }
-    fail('transfer_unconfirmed', 'accounts.transferUnconfirmed', waitReason(failure) ?? rejectionReason(failure));
+    fail(codeFor(record, 'unconfirmed'), `${flowOf(record).text}Unconfirmed`, waitReason(failure) ?? rejectionReason(failure));
   }
   await forgetIfPossible(owner.key);
   return 'posted';
 }
 
 async function post(record: PendingTransfer): Promise<void> {
-  const response = await api.request({ method: 'POST', path: PATH, body: record.body, idempotencyKey: record.body.client_uuid });
+  const response = await api.request({ method: 'POST', path: pathOf(record), body: record.body, idempotencyKey: record.body.client_uuid });
   if (!isSameTransfer(response.data, record)) throw new Error('unrecognised_transfer_response');
 }
 
 /** What the server holds for this exact key. Only its own answers are recognised. */
 async function queryStatus(record: PendingTransfer): Promise<TransferOutcome | 'not_found' | 'unrecognised'> {
   try {
-    const response = await api.request({ method: 'GET', path: `${PATH}/${record.body.client_uuid}` });
+    const response = await api.request({ method: 'GET', path: `${pathOf(record)}/${record.body.client_uuid}` });
     return isSameTransfer(response.data, record) ? 'posted' : 'unrecognised';
   } catch (error) {
     const failure = asFailure(error);
-    if (failure.status === 409 && failure.code === 'transfer_cancelled') return 'cancelled';
-    if (failure.status === 404 && failure.code === 'transfer_not_found') return 'not_found';
+    if (failure.status === 409 && failure.code === flowOf(record).cancelled) return 'cancelled';
+    if (failure.status === 404 && failure.code === flowOf(record).notFound) return 'not_found';
     throw error;
   }
 }
@@ -268,11 +392,12 @@ async function reconcile(owner: Owner, record: PendingTransfer): Promise<Transfe
  * True only for a rejection that the same bytes would receive on every delivery. An answer that depends
  * on sign-in, permission, rate, account or period state may differ for another delivery of this key.
  */
-function provesNeverPosts(failure: Failure): boolean {
+function provesNeverPosts(failure: Failure, record: PendingTransfer): boolean {
   if (failure.status !== 422) return false;
-  if (CONTENT_REJECTIONS.includes(failure.code ?? '')) return true;
+  if (flowOf(record).contentRejections.includes(failure.code ?? '')) return true;
   const fields = Object.keys(failure.fieldErrors ?? {});
-  return failure.code === 'validation' && fields.length > 0 && fields.every((field) => REQUEST_FIELDS.includes(field));
+  const sent = Object.keys(record.body);
+  return failure.code === 'validation' && fields.length > 0 && fields.every((field) => sent.includes(field.split('.')[0]));
 }
 
 /** An ended or changed session keeps the record and passes the error on, so sign-in recovery can run. */
@@ -334,17 +459,30 @@ async function savedWaitLeft(key: string, record: PendingTransfer): Promise<numb
 
 /** The answer must describe this key and these terms. A success status alone confirms nothing. */
 function isSameTransfer(data: unknown, record: PendingTransfer): boolean {
-  const transfer = (data as { transfer?: Record<string, unknown> } | null)?.transfer;
-  const { body } = record;
-  const amount = canonicalAmount(transfer?.amount);
-  return Boolean(transfer)
-    && isSameKey(transfer?.client_uuid, record)
-    && transfer?.company_id === record.companyId
-    && transfer.from_payment_account_id === body.from_payment_account_id
-    && transfer.to_payment_account_id === body.to_payment_account_id
+  const flow = flowOf(record);
+  const document = (data as Record<string, Record<string, unknown> | undefined> | null)?.[flow.resource];
+  const body = record.body as unknown as Record<string, unknown>;
+  const amount = canonicalAmount(document?.amount);
+  const date = document?.[flow.date];
+  return Boolean(document)
+    && isSameKey(document?.client_uuid, record)
+    && document?.company_id === record.companyId
+    && flow.ids.every((field) => document?.[field] === body[field])
     && amount !== null && amount === canonicalAmount(body.amount)
     // The API serialises the date as midnight UTC.
-    && typeof transfer.transfer_date === 'string' && transfer.transfer_date.slice(0, 10) === body.transfer_date;
+    && typeof date === 'string' && date.slice(0, 10) === body[flow.date];
+}
+
+function flowOf(record: PendingTransfer): Flow {
+  return FLOWS[record.kind ?? 'transfer'];
+}
+
+function pathOf(record: PendingTransfer): string {
+  return flowOf(record).path.replace(':wallet', String(record.body.fastag_account_id));
+}
+
+function codeFor(record: PendingTransfer, event: string): string {
+  return `${(record.kind ?? 'transfer') === 'transfer' ? 'transfer' : 'settlement'}_${event}`;
 }
 
 function canonicalAmount(value: unknown): string | null {
@@ -372,8 +510,10 @@ function parseRecord(raw: string): PendingTransfer | null {
       && typeof value.createdAt === 'number' && typeof value.lastSentAt === 'number'
       && (value.retryWait === undefined
         || (typeof value.retryWait?.from === 'number' && typeof value.retryWait.until === 'number'))
-      && typeof body?.client_uuid === 'string' && typeof body.amount === 'string' && typeof body.transfer_date === 'string'
-      && typeof body.from_payment_account_id === 'number' && typeof body.to_payment_account_id === 'number';
+      && typeof body?.client_uuid === 'string' && typeof body.amount === 'string'
+      && Boolean(FLOWS[value.kind ?? 'transfer'])
+      && typeof body[FLOWS[value.kind ?? 'transfer'].date as 'transfer_date'] === 'string'
+      && FLOWS[value.kind ?? 'transfer'].ids.every((field) => typeof body[field as 'party_id'] === 'number');
     return valid ? value : null;
   } catch {
     return null;
@@ -400,6 +540,6 @@ function conflict(code: string, message: string) {
   return { kind: 'conflict', status: 409, code, message, fieldErrors: {}, requestId: null };
 }
 
-function notSaved(): never {
-  return fail('transfer_not_saved', 'accounts.transferNotSaved');
+function notSaved(kind: PendingKind): never {
+  return fail(kind === 'transfer' ? 'transfer_not_saved' : 'settlement_not_saved', `${FLOWS[kind].text}NotSaved`);
 }

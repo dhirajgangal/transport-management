@@ -94,8 +94,8 @@ export function TripActionSheet({
       {needsOdometer && facts ? <FactRows facts={facts} /> : null}
       {action === 'assign' ? (
         <>
-          <SelectInput label={t('ops.vehicle')} value={vehicleId} onChange={onVehicle} options={vehicles} />
-          <SelectInput label={t('ops.driver')} value={driverId} onChange={onDriver} options={drivers} />
+          <SelectInput searchable label={t('ops.vehicle')} value={vehicleId} onChange={onVehicle} options={vehicles} />
+          <SelectInput searchable label={t('ops.driver')} value={driverId} onChange={onDriver} options={drivers} />
         </>
       ) : null}
       {needsOdometer ? (

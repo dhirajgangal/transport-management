@@ -4,12 +4,9 @@ import { getDocumentAsync, type DocumentPickerResult } from 'expo-document-picke
 import { api } from '@/api/runtime';
 import {
   accrueCompensation,
-  approveFastagLink,
   compensationAccrualScope,
-  fastagReconciliationScope,
   importFastagStatement,
   statementImportScope,
-  suggestFastagLink,
 } from '@/features/accounting/guardedActions';
 import { currentIdentity, pauseProtectedWork, resetIdentityBoundaryForTests, transitionIdentity } from '@/session/identityBoundary';
 import { runGuardedMutation } from '@/session/mutationGuard';
@@ -46,60 +43,44 @@ const selected: DocumentPickerResult = {
 beforeEach(() => {
   jest.resetAllMocks();
   transitionIdentity({ userId: 1, companyId: 2 });
-  request.mockResolvedValue({ data: {} } as never);
+  request.mockResolvedValue({ data: { statement_import: { id: 5 } } } as never);
 });
 
 afterEach(resetIdentityBoundaryForTests);
 
-it.each([
-  [fastagReconciliationScope, () => approveFastagLink('17'), '/accounting/fastag/reconciliation/17/approve'],
-  [compensationAccrualScope, () => accrueCompensation('23'), '/accounting/driver-compensation-entries/23/accrue'],
-] as const)('sends one production request for two immediate %s submissions', async (scope, action, path) => {
-  const state = attempt(scope);
+const upload = (assertCurrent: () => void) => importFastagStatement(assertCurrent, '7');
+
+it('sends one production request for two immediate submissions', async () => {
+  const action = () => accrueCompensation('23');
+  const state = attempt(compensationAccrualScope);
   const pending = deferred<never>();
   request.mockReturnValueOnce(pending.promise);
   const first = runGuardedMutation({ ...state, action });
-  await runGuardedMutation({ ...attempt(scope), action });
+  await runGuardedMutation({ ...attempt(compensationAccrualScope), action });
   expect(request).toHaveBeenCalledTimes(1);
-  expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', path }));
-  if (scope === fastagReconciliationScope) {
-    expect(request).toHaveBeenCalledWith(expect.objectContaining({ body: { create_journal: false } }));
-  }
+  expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', path: '/accounting/driver-compensation-entries/23/accrue' }));
   pending.resolve({ data: {} } as never);
   await first;
   expect(state.publish.mock.calls).toEqual([[{ submitting: true, error: null }], [{ submitting: false, error: null }]]);
 });
 
-it('serializes approval and suggestion, releases on failure, and requires a deliberate second attempt', async () => {
-  const state = attempt(fastagReconciliationScope);
-  request.mockRejectedValueOnce({ kind: 'server', message: 'Unavailable' });
-  const first = runGuardedMutation({ ...state, action: () => approveFastagLink('17') });
-  await runGuardedMutation({ ...state, action: () => suggestFastagLink('11') });
-  await first;
-  expect(request).toHaveBeenCalledTimes(1);
-  expect(state.publish).toHaveBeenLastCalledWith({ submitting: false, error: 'Unavailable' });
-  await runGuardedMutation({ ...state, action: () => suggestFastagLink('11') });
-  expect(request).toHaveBeenCalledTimes(2);
-  expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/accounting/fastag/reconciliation/suggest-individual/11' }));
-});
-
 it('opens one picker and uploads one multipart statement for duplicate taps', async () => {
   const state = attempt(statementImportScope);
   pick.mockResolvedValueOnce(selected);
-  const first = runGuardedMutation({ ...state, action: importFastagStatement });
-  await runGuardedMutation({ ...state, action: importFastagStatement });
+  const first = runGuardedMutation({ ...state, action: upload });
+  await runGuardedMutation({ ...state, action: upload });
   await first;
   expect(pick).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', path: '/accounting/fastag/statement-imports', formData: expect.any(FormData) }));
-  expect(state.onSuccess).toHaveBeenCalledWith(true);
+  expect(state.onSuccess).toHaveBeenCalledWith(5);
 });
 
 it('aborts a deferred upload when the company changes while the picker is open', async () => {
   const state = attempt(statementImportScope);
   const pending = deferred<DocumentPickerResult>();
   pick.mockReturnValueOnce(pending.promise);
-  const first = runGuardedMutation({ ...state, action: importFastagStatement });
+  const first = runGuardedMutation({ ...state, action: upload });
   await Promise.resolve();
   expect(pick).toHaveBeenCalled();
   transitionIdentity({ userId: 1, companyId: 3 });
@@ -125,11 +106,11 @@ it('suppresses a completed accrual callback while protected work is paused for l
 it('releases the import lock after a picker error or cancellation', async () => {
   const state = attempt(statementImportScope);
   pick.mockRejectedValueOnce(new Error('Picker failed'));
-  await runGuardedMutation({ ...state, action: importFastagStatement });
+  await runGuardedMutation({ ...state, action: upload });
   expect(state.publish).toHaveBeenLastCalledWith({ submitting: false, error: 'Unable to complete request' });
   pick.mockResolvedValueOnce({ canceled: true, assets: null });
-  await runGuardedMutation({ ...state, action: importFastagStatement });
-  expect(state.onSuccess).toHaveBeenCalledWith(false);
+  await runGuardedMutation({ ...state, action: upload });
+  expect(state.onSuccess).toHaveBeenCalledWith(null);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -144,8 +125,8 @@ it('reproduces the URI encoder failure and encodes the production CSV and its st
   try {
     pick.mockResolvedValue(selected);
     request.mockRejectedValueOnce({ status: null });
-    await expect(importFastagStatement(() => {})).rejects.toMatchObject({ status: null });
-    await importFastagStatement(() => {});
+    await expect(upload(() => {})).rejects.toMatchObject({ status: null });
+    await upload(() => {});
     const encoded = await Promise.all(request.mock.calls.map(async ([{ formData }]) => {
       const result = await convertFormDataAsync(formData, 'test-boundary');
       return String.fromCharCode(...result.body);
@@ -153,6 +134,7 @@ it('reproduces the URI encoder failure and encodes the production CSV and its st
     expect(encoded[0]).toContain('filename="statement.csv"');
     expect(encoded[0]).toContain('\r\nA\r\n');
     expect(encoded[0]).toContain('name="idempotency_key"');
+    expect(encoded[0]).toContain('name="fastag_account_id"');
     expect(encoded[1]).toBe(encoded[0]);
   } finally {
     globalThis.FormData = previous;

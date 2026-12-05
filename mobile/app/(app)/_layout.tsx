@@ -1,8 +1,11 @@
-import { Redirect, Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Redirect, router, Stack } from 'expo-router';
 import { View } from 'react-native';
 
+import { onPeriodLocked } from '@/api/periodLock';
 import { LoadingState } from '@/components/LoadingState';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useAutoSync } from '@/sync/useAutoSync';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** A deep link opens with the tabs underneath, so back always has somewhere correct to go. */
@@ -18,6 +21,8 @@ export default function SignedInStack() {
   const booting = useSessionStore((state) => state.booting);
   const destination = useSessionStore((state) => state.destination);
   const coherent = useSessionStore((state) => state.sessionCoherent);
+  useAutoSync();
+  useEffect(() => onPeriodLocked(() => router.push('/(app)/period-locked')), []);
   if (!booting && destination === 'expired') {
     return <Redirect href="/expired" />;
   }

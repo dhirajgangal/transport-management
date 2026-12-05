@@ -64,6 +64,8 @@ export function AccountsHome() {
     {
       title: t('accounts.groupBooks'),
       links: [
+        ...link(has('reports.profit.read', 'reports.read', 'accounting.read'), '/(app)/accounts/reports', t('rep.title'), 'analytics'),
+        ...link(has('accounting.manage', 'periods.manage'), '/(app)/accounts/closing', t('rep.closing'), 'trip'),
         ...link(true, '/(app)/accounts/chart', t('accounts.chart'), 'reports'),
         ...link(true, '/(app)/accounts/journals', t('accounts.journals'), 'document'),
         ...link(true, '/(app)/accounts/periods', t('accounts.periods'), 'trip'),
@@ -78,17 +80,17 @@ export function AccountsHome() {
         ...link(true, '/(app)/accounts/receipts', t('accounts.receipts'), 'wallet'),
         ...link(true, '/(app)/accounts/pump', t('accounts.pumpLedger'), 'fuel-pump'),
         ...link(true, '/(app)/accounts/pump-payments', t('accounts.pumpPayments'), 'diesel'),
+        ...link(true, '/(app)/accounts/outstanding?side=receivable', t('ledger.receivables'), 'party-ledger'),
+        ...link(true, '/(app)/accounts/outstanding?side=payable', t('ledger.payables'), 'fuel-pump'),
+        ...link(true, '/(app)/accounts/unallocated', t('ledger.unallocated'), 'filter'),
+        ...link(canManageAccounting(permissions), '/(app)/accounts/opening-balance', t('ledger.opening'), 'document'),
       ],
     },
     {
       title: t('accounts.groupLoans'),
       links: [
         ...link(has('loans.read', 'loans.manage'), '/(app)/accounts/loans', t('accounts.loans'), 'truck'),
-        ...link(has('loans.manage'), '/(app)/accounts/entry?kind=emi', t('accounts.form.emi'), 'wallet'),
         ...link(has('cash_credit.read', 'cash_credit.manage'), '/(app)/accounts/cash-credit', t('accounts.cashCredit'), 'capital'),
-        ...link(has('cash_credit.manage'), '/(app)/accounts/entry?kind=drawdown', t('accounts.form.drawdown'), 'wallet'),
-        ...link(has('cash_credit.manage'), '/(app)/accounts/entry?kind=repay', t('accounts.form.repay'), 'wallet'),
-        ...link(has('cash_credit.manage'), '/(app)/accounts/entry?kind=interest', t('accounts.form.interest'), 'analytics'),
       ],
     },
     {
@@ -109,6 +111,8 @@ export function AccountsHome() {
         ...link(has('fastag.manage'), '/(app)/accounts/entry?kind=refund', t('accounts.form.refund'), 'wallet'),
         ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag-imports', t('accounts.imports'), 'document'),
         ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag-reconciliation', t('accounts.reconciliation'), 'filter'),
+        ...link(has('fastag.read', 'fastag.manage'), '/(app)/accounts/fastag-tolls', t('fastag.tollReport'), 'analytics'),
+        ...link(has('online_toll.manage', 'fastag.manage', 'accounting.manage'), '/(app)/accounts/online-toll', t('toll.title'), 'document'),
       ],
     },
     {

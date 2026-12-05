@@ -41,16 +41,19 @@ export async function loadMasterRecord(
     return stripDriverRestricted(record, role);
   }
 
-  let page = 1;
-  let lastPage = 1;
-  while (page <= lastPage && page <= 10) {
-    const batch = await loadMasterPage(definition, { page, search: '', filter: '', role }, signal);
-    const found = batch.items.find((row) => row.id === id);
-    if (found) {
-      return found;
+  // These have no show route: look in the live list, then among the archived ones.
+  for (const filter of ['', 'archived']) {
+    let page = 1;
+    let lastPage = 1;
+    while (page <= lastPage && page <= 10) {
+      const batch = await loadMasterPage(definition, { page, search: '', filter, role }, signal);
+      const found = batch.items.find((row) => row.id === id);
+      if (found) {
+        return found;
+      }
+      lastPage = batch.lastPage;
+      page += 1;
     }
-    lastPage = batch.lastPage;
-    page += 1;
   }
   throw new Error('missing record');
 }
@@ -59,7 +62,7 @@ export function submitMaster(
   definition: MasterDefinition,
   mode: 'create' | 'edit',
   id: number | null,
-  body: Record<string, string>,
+  body: Record<string, string | null>,
 ): Promise<unknown> {
   if (mode === 'create') {
     return api.request({ method: 'POST', path: definition.resourcePath, body });
@@ -71,8 +74,8 @@ export function archiveMaster(definition: MasterDefinition, id: number): Promise
   return api.request({ method: 'DELETE', path: `${definition.resourcePath}/${id}` });
 }
 
-export function restoreVehicle(id: number): Promise<unknown> {
-  return api.request({ method: 'POST', path: `/vehicles/${id}/restore` });
+export function restoreMaster(definition: MasterDefinition, id: number): Promise<unknown> {
+  return api.request({ method: 'POST', path: `${definition.resourcePath}/${id}/restore` });
 }
 
 export type NamedOption = { id: number; label: string; code?: string };

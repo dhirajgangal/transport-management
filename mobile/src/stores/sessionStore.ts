@@ -1,3 +1,4 @@
+import { trackingFlag } from '@/gps/queue';
 import { create } from 'zustand';
 
 import { getMe, login as loginRequest, logout as logoutRequest, selectMembership, updatePreferences } from '@/api/auth';
@@ -21,6 +22,7 @@ import {
   setSessionExpiryHandler,
   transitionIdentity,
 } from '@/session/identityBoundary';
+import { readOfflineSession, saveOfflineSession } from '@/session/offlineSession';
 import { persistLogin, restoreSession } from '@/session/sessionFlow';
 import { api } from '@/api/runtime';
 
@@ -37,6 +39,10 @@ type SessionState = {
   chooseCompany: (companyId: number) => Promise<void>;
   signOut: () => Promise<void>;
   applyUser: (user: AuthUser) => void;
+  /** True while running on the stored sign-in because the server could not be reached. */
+  offlineSession: boolean;
+  /** Confirms a stored sign-in with the server. False while it cannot be confirmed. */
+  revalidate: () => Promise<boolean>;
 };
 
 function hideTenantData(): void {
@@ -109,9 +115,26 @@ async function finishWithMemberships(
       memberships,
       active: resolved,
       destination,
+      offlineSession: false,
     });
+    // Screens mount as soon as the session is published. Release before awaiting anything, or
+    // their first requests are refused as "identity changed" and, with no retry, stay failed.
+    releaseProtectedWork();
+    await saveOfflineSession(resolved ? { user, memberships, active: resolved } : null).catch(() => undefined);
   } finally {
     releaseProtectedWork();
+  }
+}
+
+/** Location sharing never outlives the identity it was started under. Failure must not block sign-out. */
+async function endTracking(reason: 'logout' | 'company_switch', tellServer: boolean): Promise<void> {
+  try {
+    // A lazy require, not import(), so the tests can run this path too.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const tracking = require('@/gps/tracking') as typeof import('@/gps/tracking');
+    await (tellServer ? tracking.stopTracking(reason, true) : tracking.stopCollecting());
+  } catch {
+    // The background task also refuses to record for anyone else.
   }
 }
 
@@ -121,12 +144,14 @@ async function endAuthenticatedSession(input: {
   userId: number | null;
   companyId: number | null;
 }): Promise<void> {
+  if (trackingFlag.active) await endTracking('logout', input.revoke === true);
   useSessionStore.setState({ sessionCoherent: false });
   pauseProtectedWork();
   try {
     hideTenantData();
     transitionIdentity({ userId: null, companyId: null });
     await clearPrivateAttachmentCache();
+    await saveOfflineSession(null).catch(() => undefined);
     if (input.userId !== null && input.companyId !== null) {
       await quarantinePending(input.userId, input.companyId);
     }
@@ -176,6 +201,22 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   user: null,
   memberships: [],
   active: null,
+  offlineSession: false,
+  async revalidate() {
+    if (!get().offlineSession) return true;
+    try {
+      const me = await getMe(api);
+      await runExclusive(async () => {
+        if (get().offlineSession) {
+          await finishWithMemberships(set, me.data.user, me.data.memberships, me.data.active_membership);
+        }
+      });
+      return true;
+    } catch {
+      // A rejected token already ends the session through the API client.
+      return false;
+    }
+  },
   applyUser(user) {
     set({ user });
   },
@@ -201,6 +242,20 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         transitionIdentity({ userId: null, companyId: null });
         set({ booting: false, sessionCoherent: true, destination: result.destination, user: null, memberships: [], active: null });
         return;
+      }
+      if (result.destination === 'offline') {
+        const cached = await readOfflineSession().catch(() => null);
+        if (cached && isKnownRole(cached.active.role)) {
+          pauseProtectedWork();
+          try {
+            transitionIdentity({ userId: cached.user.id, companyId: cached.active.company.id });
+            await reactivatePending(cached.user.id, cached.active.company.id);
+            set({ booting: false, sessionCoherent: true, destination: 'home', offlineSession: true, ...cached });
+          } finally {
+            releaseProtectedWork();
+          }
+          return;
+        }
       }
       if (result.destination === 'offline' || result.destination === 'error') {
         set({ booting: false, destination: result.destination });
@@ -276,6 +331,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         });
       }
       const previousCompanyId = get().active?.company.id ?? null;
+      // Before the session is marked incoherent: tracking can only tell the server while it
+      // still knows who is signed in.
+      if (trackingFlag.active) await endTracking('company_switch', true);
       set({ sessionCoherent: false });
       hideTenantData();
       pauseProtectedWork();
@@ -299,7 +357,10 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           active: membership,
           destination: isKnownRole(membership.role) ? 'home' : 'denied',
           sessionCoherent: true,
+          offlineSession: false,
         });
+        releaseProtectedWork();
+        await saveOfflineSession(isKnownRole(membership.role) ? { user, memberships: get().memberships, active: membership } : null).catch(() => undefined);
       } catch (error) {
         if (!committed) {
           set({ sessionCoherent: true });

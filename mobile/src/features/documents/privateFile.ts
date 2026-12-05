@@ -11,7 +11,17 @@ export type PickedDocument = {
   uri: string;
   name: string;
   mimeType: string;
+  /** Read as soon as the file is chosen: Android may clear the app cache before it is sent. */
+  bytes?: Uint8Array<ArrayBuffer>;
 };
+
+async function withBytes(file: PickedDocument): Promise<PickedDocument> {
+  try {
+    return { ...file, bytes: await new File(file.uri).bytes() };
+  } catch {
+    return file; // Read again when it is sent, which reports the failure there.
+  }
+}
 
 const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
@@ -30,7 +40,19 @@ export async function pickPrivateDocument(): Promise<PickedDocument | null> {
     return null;
   }
   const mimeType = asset.mimeType && allowed.has(asset.mimeType) ? asset.mimeType : 'application/octet-stream';
-  return { uri: asset.uri, name: asset.name, mimeType };
+  return withBytes({ uri: asset.uri, name: asset.name, mimeType });
+}
+
+/** A new photo of a receipt. `denied` when the camera permission is refused. */
+export async function captureReceiptPhoto(): Promise<PickedDocument | 'denied' | null> {
+  const picker = await import('expo-image-picker');
+  if (!(await picker.requestCameraPermissionsAsync()).granted) return 'denied';
+  // Compressed to stay within the upload limit; no location or other EXIF is requested.
+  const result = await picker.launchCameraAsync({ mediaTypes: 'images', quality: 0.6, exif: false });
+  const asset = result.canceled ? undefined : result.assets[0];
+  if (!asset) return null;
+  const mimeType = asset.mimeType && allowed.has(asset.mimeType) ? asset.mimeType : 'image/jpeg';
+  return withBytes({ uri: asset.uri, name: asset.fileName ?? `receipt-${Date.now()}.${mimeType === 'image/png' ? 'png' : 'jpg'}`, mimeType });
 }
 
 /**
@@ -43,7 +65,7 @@ export function documentForm(file: PickedDocument, fields: Record<string, string
   const part = {
     name: file.name,
     type: file.mimeType,
-    bytes: async () => new File(file.uri).bytes(),
+    bytes: async () => file.bytes ?? new File(file.uri).bytes(),
   };
   form.append('file', part as unknown as Blob);
   for (const [key, value] of Object.entries(fields)) {
@@ -56,6 +78,11 @@ export function documentForm(file: PickedDocument, fields: Record<string, string
 
 /** Downloads through the authorized attachment route into an identity-scoped temp file. The bytes are not written to SQLite. */
 export async function sharePrivateAttachment(attachmentId: number): Promise<void> {
+  await sharePrivateFile(attachmentId, `/attachments/${attachmentId}/download`);
+}
+
+/** Downloads an authorised file for the current identity and hands it to the share sheet. */
+export async function sharePrivateFile(id: number, path: string, extension?: string): Promise<void> {
   const token = await readToken(secureStore);
   if (!token) {
     throw new Error('missing token');
@@ -75,8 +102,9 @@ export async function sharePrivateAttachment(attachmentId: number): Promise<void
     throw new Error('cache unavailable');
   }
   await runAttachmentDownload({
-    attachmentId,
-    url: `${apiBaseUrl}/attachments/${attachmentId}/download`,
+    attachmentId: id,
+    extension,
+    url: `${apiBaseUrl}${path}`,
     headers,
     cacheDirectory: directory,
     nonce: `${Date.now()}-${Math.random().toString(16).slice(2)}`,

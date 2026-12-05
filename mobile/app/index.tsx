@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { LoadingState } from '@/components/LoadingState';
+import { INTRO_KEY } from '@/security/memoryStore';
+import { secureStore } from '@/security/secureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 
 const truck = require('../assets/kit/highway-truck.png') as number;
@@ -55,5 +57,17 @@ export default function Index() {
   if (destination === 'denied') {
     return <Redirect href="/denied" />;
   }
-  return <Redirect href="/login" />;
+  return <SignedOut />;
+}
+
+/** A device that has never been through the introduction sees it once, then goes to sign in. */
+function SignedOut() {
+  const [seen, setSeen] = useState<boolean | null>(null);
+  useEffect(() => {
+    void secureStore.get(INTRO_KEY).then((value) => setSeen(value === '1')).catch(() => setSeen(true));
+  }, []);
+  if (seen === null) {
+    return <LoadingState />;
+  }
+  return <Redirect href={seen ? '/login' : '/welcome'} />;
 }

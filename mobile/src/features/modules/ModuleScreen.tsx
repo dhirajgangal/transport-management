@@ -31,7 +31,7 @@ export function ModuleScreen({
       ) : (
         <View style={{ gap: 16 }}>
           <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
-            <KitIcon name={icon} size={26} color={colors.primary} />
+            <KitIcon name={icon} size={26} color={colors.primaryText} />
           </View>
           <AppText weight="bold" style={{ fontSize: 28 }}>
             {t(titleKey)}
