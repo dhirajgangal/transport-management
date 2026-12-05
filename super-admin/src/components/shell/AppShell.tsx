@@ -17,7 +17,6 @@ import {
   LogOut,
   Menu,
   Radio,
-  Search,
   Settings,
   Shield,
   Truck,
@@ -312,10 +311,6 @@ export function AppShell() {
             <strong className="font-semibold text-[var(--ink)]">{crumbKey ? t(crumbs[crumbKey]) : t('common.superAdmin')}</strong>
           </p>
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <span className="hidden h-9 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-[12px] text-[var(--muted)] lg:inline-flex">
-              <Search size={15} aria-hidden="true" />
-              {t('common.find')}
-            </span>
             <NotificationBell />
             <select
               data-testid="theme-switch"

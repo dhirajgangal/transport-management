@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { changeInvitation, changeRole, listInvitations, listPlatformUsers, resetUserMfa, setPlatformUserActive, type InvitationRow, type PlatformUserRow } from '@/api/platformUsers'
 import type { StepUp } from '@/api/session'
 import { StepUpDialog } from '@/features/auth/StepUpDialog'
-import { DataTableCard, DateRangeFilter, FilterButton, PlatformPageHeader, SearchField, StatusFilter, StatusPill, TablePagination, TableToolbar } from '@/components/platform'
+import { DataTableCard, DeferredNote, PlatformPageHeader, SearchField, StatusFilter, StatusPill, TablePagination, TableToolbar } from '@/components/platform'
 import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
 import { DeliveryNotice, RowMenu, SuperAdminOnly, useErrorText } from '@/features/users/shared'
@@ -91,7 +91,7 @@ function Users() {
             <Button asChild><Link to="/users/invite">{t('team.invite')}</Link></Button>
             <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users/roles">{t('security.rolesTitle')}</Link></Button>
             <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users/sessions">{t('team.sessionsTitle')}</Link></Button>
-            <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('team.exportOff')}>{t('common.export')}</Button>
+            <DeferredNote label={t('common.export')} reason={t('team.exportOff')} />
           </>
         )}
       />
@@ -104,8 +104,7 @@ function Users() {
             <SearchField label={t('team.search')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} />
             <StatusFilter label={t('team.statusFilter')} value={status} onChange={(value) => { setStatus(value); setPage(1) }} options={[{ value: 'all', label: t('plans.allStatuses') }, { value: 'active', label: t('team.active') }, { value: 'inactive', label: t('team.inactive') }]} />
             <StatusFilter label={t('team.role')} value={role} onChange={(value) => { setRole(value); setPage(1) }} options={[{ value: 'all', label: t('team.allRoles') }, { value: 'super_admin', label: t('roles.super_admin') }, { value: 'support', label: t('roles.support') }]} />
-            <DateRangeFilter label={t('common.dateRange')} reason={t('team.filtersOff')} />
-            <FilterButton label={t('common.filters')} reason={t('team.filtersOff')} />
+            <DeferredNote label={t('common.dateRange')} reason={t('team.filtersOff')} />
           </TableToolbar>
         )}
         footer={usersMeta ? pager(usersMeta.current_page, usersMeta.last_page, usersMeta.total, setPage) : undefined}

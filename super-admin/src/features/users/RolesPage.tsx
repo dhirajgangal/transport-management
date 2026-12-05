@@ -28,7 +28,7 @@ function Roles() {
         description={t('security.rolesHelp')}
         actions={<Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users">{t('team.usersTitle')}</Link></Button>}
       />
-      <p className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{t('security.rolesFixed')}</p>
+      <p className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--muted)]">{t('security.rolesFixed')}</p>
       <DataTableCard title={t('security.rolesTitle')}>
         {roles.isLoading ? <Skeleton className="m-5 h-40" /> : null}
         {roles.isError ? <div className="p-5"><ErrorState message={errorText(roles.error)} retryLabel={t('common.retry')} onRetry={() => void roles.refetch()} /></div> : null}

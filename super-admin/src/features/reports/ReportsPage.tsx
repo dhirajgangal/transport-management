@@ -1,14 +1,26 @@
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Activity, Building2, CalendarDays, Crown, FileText, Headset, RefreshCw, ScrollText, Truck, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { downloadPlatformReport, platformReports } from '@/api/platform'
 import { ApiRequestError } from '@/api/errors'
 import { DataTableCard, PlatformPageHeader, TablePagination } from '@/components/platform'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
 
-const unavailable = ['sync', 'service'] as const
 const pageSize = 8
+
+const catalog: Array<{ key: string; hint: string; icon: LucideIcon; href?: string; to?: string; deferred?: boolean }> = [
+  { key: 'lifecycle', hint: 'lifecycleHint', icon: Building2, href: '#lifecycle' },
+  { key: 'subscriptions', hint: 'subscriptionsHint', icon: Crown, href: '#plans' },
+  { key: 'billing', hint: 'billingHint', icon: FileText, href: '#billing' },
+  { key: 'fleet', hint: 'fleetHint', icon: Truck, href: '#fleet' },
+  { key: 'trips', hint: 'tripsHint', icon: CalendarDays, href: '#trips' },
+  { key: 'audit', hint: 'auditHint', icon: ScrollText, to: '/audit' },
+  { key: 'sync', hint: 'unavailable', icon: RefreshCw, deferred: true },
+  { key: 'service', hint: 'unavailable', icon: Activity, deferred: true },
+  { key: 'support', hint: 'supportHint', icon: Headset, href: '#support' },
+]
 
 function quota(used: number, limit: number | null, unlimited: string) {
   return `${used} / ${limit === null ? unlimited : limit}`
@@ -91,16 +103,23 @@ export function ReportsPage() {
         {payload ? <p className="text-xs text-[var(--muted)]">{t('dashboard.periodApplied', { from: payload.period.from, to: payload.period.to, timezone: payload.period.timezone })}</p> : null}
       </div>
       <div className="mb-4 grid gap-3.5 md:grid-cols-3">
-        <a className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4" href="#lifecycle"><h2 className="text-[16px] font-bold">{t('reports.lifecycle')}</h2><p className="mt-1 text-[13px] text-[var(--muted)]">{t('reports.lifecycleHint')}</p></a>
-        <a className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4" href="#billing"><h2 className="text-[16px] font-bold">{t('reports.billing')}</h2><p className="mt-1 text-[13px] text-[var(--muted)]">{t('reports.billingHint')}</p></a>
-        <a className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4" href="#operations"><h2 className="text-[16px] font-bold">{t('reports.fleet')}</h2><p className="mt-1 text-[13px] text-[var(--muted)]">{t('reports.fleetHint')}</p></a>
-        <Link className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4" to="/audit"><h2 className="text-[16px] font-bold">{t('reports.audit')}</h2><p className="mt-1 text-[13px] text-[var(--muted)]">{t('reports.auditHint')}</p></Link>
-        {unavailable.map((key) => (
-          <article key={key} className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4 opacity-70">
-            <h2 className="text-[16px] font-bold">{t(`reports.${key}`)}</h2>
-            <p className="mt-1 text-[13px] text-[var(--muted)]">{t('reports.unavailable')}</p>
-          </article>
-        ))}
+        {catalog.map((card) => {
+          const Icon = card.icon
+          const body = (
+            <>
+              <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#e8f1ff] text-primary dark:bg-[#173454]">
+                <Icon aria-hidden="true" size={16} />
+              </span>
+              <h2 className="mt-3 text-[16px] font-bold">{t(`reports.${card.key}`)}</h2>
+              <p className="mt-1 text-[13px] text-[var(--muted)]">{t(`reports.${card.hint}`)}</p>
+              <p className="mt-3 text-[13px] font-semibold text-primary">{card.deferred ? t('reports.deferred') : t('reports.open')}</p>
+            </>
+          )
+          const className = 'rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4'
+          if (card.deferred) return <article key={card.key} className={className}>{body}</article>
+          if (card.to) return <Link key={card.key} className={className} to={card.to}>{body}</Link>
+          return <a key={card.key} className={className} href={card.href}>{body}</a>
+        })}
       </div>
       {report.isLoading ? <Skeleton className="h-40" /> : null}
       {report.isError ? <ErrorState message={report.error instanceof ApiRequestError ? report.error.message : t('common.error')} onRetry={() => void report.refetch()} retryLabel={t('common.retry')} /> : null}
@@ -198,25 +217,25 @@ export function ReportsPage() {
               </table>
             </DataTableCard>
           </section>
-          <section id="operations" className="mb-4 grid gap-3.5 lg:grid-cols-3">
-            <DataTableCard title={t('reports.fleet')}>
+          <section className="mb-4 grid gap-3.5 lg:grid-cols-3">
+            <div id="fleet"><DataTableCard title={t('reports.fleet')}>
               <table className="data-table"><tbody>
                 <tr><td>{t('reports.vehicles')}</td><td>{payload.operations.fleet.vehicles}</td></tr>
                 <tr><td>{t('reports.drivers')}</td><td>{payload.operations.fleet.drivers}</td></tr>
               </tbody></table>
-            </DataTableCard>
-            <DataTableCard title={t('reports.trips')}>
+            </DataTableCard></div>
+            <div id="trips"><DataTableCard title={t('reports.trips')}>
               <table className="data-table">
                 <thead><tr><th>{t('reports.status')}</th><th>{t('reports.count')}</th></tr></thead>
                 <tbody>{payload.operations.trips.map((row) => <tr key={row.status}><td>{row.status}</td><td>{row.count}</td></tr>)}</tbody>
               </table>
-            </DataTableCard>
-            <DataTableCard title={t('reports.support')}>
+            </DataTableCard></div>
+            <div id="support"><DataTableCard title={t('reports.support')}>
               <table className="data-table">
                 <thead><tr><th>{t('reports.status')}</th><th>{t('reports.count')}</th></tr></thead>
                 <tbody>{payload.operations.support.map((row) => <tr key={row.status}><td>{row.status}</td><td>{row.count}</td></tr>)}</tbody>
               </table>
-            </DataTableCard>
+            </DataTableCard></div>
           </section>
         </>
       ) : null}

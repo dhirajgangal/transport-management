@@ -6,6 +6,7 @@ import { ApiRequestError } from '@/api/errors'
 import { listAuditEvents } from '@/api/platform'
 import {
   DataTableCard,
+  DeferredNote,
   PlatformPageHeader,
   TablePagination,
   TableRowActions,
@@ -44,12 +45,7 @@ export function AuditLogPage() {
         title={t('saas.auditTitle')}
         designGu={t('saas.auditGu')}
         description={t('saas.auditHelp')}
-        actions={(
-          <>
-            <Button type="button" disabled title={t('saas.exportRedactedOff')}>{t('saas.exportRedacted')}</Button>
-            <Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>
-          </>
-        )}
+        actions={<DeferredNote label={t('saas.export')} reason={t('saas.exportOff')} />}
       />
       <DataTableCard
         title={t('saas.auditTitle')}

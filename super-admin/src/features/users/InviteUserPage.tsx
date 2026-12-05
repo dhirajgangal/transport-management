@@ -35,7 +35,7 @@ function InviteForm() {
   })
   const fields = mutation.error instanceof ApiRequestError ? mutation.error.fieldErrors : {}
   const ready = name.trim() !== '' && email.trim() !== '' && delivery?.available === true
-  const label = 'block text-sm font-medium'
+  const label = 'block text-[13px] font-medium'
 
   return (
     <form
@@ -63,7 +63,7 @@ function InviteForm() {
               <FieldError>{fields.email?.[0]}</FieldError>
             </label>
             <label className={label}>{t('team.role')}
-              <select className="mt-2 w-full rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2" name="platform_role" value={role} onChange={(event) => setRole(event.target.value as PlatformRoleName)}>
+              <select className="mt-1 h-10 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 text-[13px]" name="platform_role" value={role} onChange={(event) => setRole(event.target.value as PlatformRoleName)}>
                 <option value="support">{t('roles.support')}</option>
                 <option value="super_admin">{t('roles.super_admin')}</option>
               </select>

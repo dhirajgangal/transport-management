@@ -14,6 +14,7 @@ import {
   TablePagination,
   TableRowActions,
   TableToolbar,
+  DeferredNote,
   UnavailableState,
 } from '@/components/platform'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
@@ -78,7 +79,7 @@ export function SubscriptionListPage() {
         actions={(
           <>
             <Button asChild><Link to="/subscriptions/new">{t('saas.create')}</Link></Button>
-            <Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>
+            <DeferredNote label={t('saas.export')} reason={t('saas.exportOff')} />
           </>
         )}
       />

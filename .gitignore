@@ -67,3 +67,9 @@ yarn-error.log*
 # Confidential customer accounting workbooks — never commit
 /references/
 
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Local verification screenshots: kept on disk and backed up separately, never committed
+/docs/mobile-audit/evidence/

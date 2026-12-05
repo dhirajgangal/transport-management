@@ -100,7 +100,7 @@ export function SupportTicketsPage() {
           </tbody>
         </table>
         <div className="flex items-center justify-between px-4 py-3 text-[12px] text-[var(--muted)]">
-          <TablePagination page={page} pages={pages} previousLabel={t('common.back')} nextLabel={t('common.confirm')} summary={t('supportTickets.showing', { count: rows.length, total })} onPrevious={() => setPage((current) => current - 1)} onNext={() => setPage((current) => current + 1)} />
+          <TablePagination page={page} pages={pages} previousLabel={t('common.previous')} nextLabel={t('common.next')} summary={t('supportTickets.showing', { count: rows.length, total })} onPrevious={() => setPage((current) => current - 1)} onNext={() => setPage((current) => current + 1)} />
         </div>
       </DataTableCard>
     </div>

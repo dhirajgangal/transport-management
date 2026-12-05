@@ -18,6 +18,7 @@ import {
   CompactKpiCard,
   DataTableCard,
   KpiGrid,
+  DeferredNote,
   PlatformPageHeader,
   SearchField,
   StatusFilter,
@@ -75,7 +76,7 @@ export function CompanyListPage() {
             {canManage
               ? <Button asChild><Link to="/companies/new">{t('companies.create')}</Link></Button>
               : <Button type="button" disabled title={t('access.readOnly')}>{t('companies.create')}</Button>}
-            <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('companies.exportOff')}>{t('common.export')}</Button>
+            <DeferredNote label={t('common.export')} reason={t('companies.exportOff')} />
           </>
         )}
       />

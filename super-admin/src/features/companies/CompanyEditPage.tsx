@@ -69,32 +69,32 @@ export function CompanyEditPage() {
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <FormSection title={t('companies.identity')}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">{t('companies.name')}<TextField className="mt-1" name="name" defaultValue={company.name} required disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.legalName')}<TextField className="mt-1" name="legal_name" defaultValue={company.legal_name ?? ''} disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.contactEmail')}<TextField className="mt-1" name="contact_email" type="email" defaultValue={company.contact_email ?? ''} disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.timezone')}<TextField className="mt-1" name="timezone" defaultValue={company.timezone} required disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.locale')}
-                <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" name="locale" defaultValue={company.locale ?? 'en'} disabled={!canManage}>
+              <label className="text-[13px]">{t('companies.name')}<TextField className="mt-1" name="name" defaultValue={company.name} required disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.legalName')}<TextField className="mt-1" name="legal_name" defaultValue={company.legal_name ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.contactEmail')}<TextField className="mt-1" name="contact_email" type="email" defaultValue={company.contact_email ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.timezone')}<TextField className="mt-1" name="timezone" defaultValue={company.timezone} required disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.locale')}
+                <select className="mt-1 h-10 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 text-[13px]" name="locale" defaultValue={company.locale ?? 'en'} disabled={!canManage}>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी</option>
                   <option value="gu">ગુજરાતી</option>
                 </select>
               </label>
-              <label className="text-sm">{t('companies.code')}<TextField className="mt-1" defaultValue={company.code} readOnly /><span className="mt-1 block text-xs text-[var(--muted)]">{t('companies.codeReadOnly')}</span></label>
-              <label className="text-sm">{t('companies.contact')}<TextField className="mt-1" name="contact_name" defaultValue={company.contact_name ?? ''} disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.contactMobile')}<TextField className="mt-1" name="contact_mobile" defaultValue={company.contact_mobile ?? ''} disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.city')}<TextField className="mt-1" name="city" defaultValue={company.city ?? ''} disabled={!canManage} /></label>
-              <label className="text-sm">{t('companies.address')}<TextField className="mt-1" name="address" defaultValue={company.address ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.code')}<TextField className="mt-1" defaultValue={company.code} readOnly /><span className="mt-1 block text-[12px] text-[var(--muted)]">{t('companies.codeReadOnly')}</span></label>
+              <label className="text-[13px]">{t('companies.contact')}<TextField className="mt-1" name="contact_name" defaultValue={company.contact_name ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.contactMobile')}<TextField className="mt-1" name="contact_mobile" defaultValue={company.contact_mobile ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.city')}<TextField className="mt-1" name="city" defaultValue={company.city ?? ''} disabled={!canManage} /></label>
+              <label className="text-[13px]">{t('companies.address')}<TextField className="mt-1" name="address" defaultValue={company.address ?? ''} disabled={!canManage} /></label>
             </div>
           </FormSection>
           <FormSection title={t('companies.lifecycle')}>
-            <div className="grid gap-3">
-              <label className="text-sm">{t('companies.status')}<TextField className="mt-1" defaultValue={t(`status.${company.status}`)} readOnly /></label>
-              <p className="text-sm text-[var(--muted)]">{t('companies.planManaged')}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-[13px]">{t('companies.status')}<TextField className="mt-1" defaultValue={t(`status.${company.status}`)} readOnly /></label>
+              <label className="text-[13px]">{t('companies.plan')}<TextField className="mt-1" defaultValue={t('companies.planManaged')} readOnly /></label>
             </div>
           </FormSection>
         </div>
-        {save.isError ? <p role="alert" className="text-sm text-danger">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</p> : null}
+        {save.isError ? <p role="alert" className="text-[13px] text-danger">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</p> : null}
         <div className="flex justify-end gap-2">
           <Button tone="ghost" asChild><Link to={`/companies/${company.id}`}>{t('common.cancel')}</Link></Button>
           <Button type="submit" disabled={!canManage || save.isPending}>{save.isPending ? t('companies.saving') : t('companies.saveChanges')}</Button>

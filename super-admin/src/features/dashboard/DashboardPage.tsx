@@ -12,10 +12,11 @@ import {
   DashboardChartCard,
   DataTableCard,
   KpiGrid,
+  DeferredNote,
   PlatformPageHeader,
   UnavailableState,
 } from '@/components/platform'
-import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { ErrorState, Skeleton } from '@/components/ui'
 import { ApiRequestError } from '@/api/errors'
 import { formatBusinessDate, formatKolkata } from '@/lib/datetime'
 
@@ -123,7 +124,7 @@ export function DashboardPage() {
         title={t('dashboard.title')}
         designGu={t('dashboard.subtitle')}
         description={t('dashboard.lead')}
-        actions={<Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('dashboard.revenueMissing')}>{t('common.export')}</Button>}
+        actions={<DeferredNote label={t('common.export')} reason={t('dashboard.revenueMissing')} />}
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="text-xs text-[var(--muted)]">

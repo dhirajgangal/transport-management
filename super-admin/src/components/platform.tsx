@@ -151,6 +151,15 @@ export function StatusFilter({
   )
 }
 
+export function DeferredNote({ label, reason }: { label: string; reason: string }) {
+  return (
+    <p className="inline-flex max-w-sm items-center gap-2 text-[13px] text-[var(--muted)]">
+      <span className="font-semibold text-[var(--ink)]">{label}</span>
+      <span>{reason}</span>
+    </p>
+  )
+}
+
 export function DateRangeFilter({ label, reason }: { label: string; reason: string }) {
   return (
     <button type="button" disabled title={reason} className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-sm text-[var(--muted)] opacity-70">

@@ -48,29 +48,24 @@ export function SettingsPage() {
           }}
         >
           <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4">
-            <h2 className="mb-3 text-[16px] font-bold">{t('platformSettings.title')}</h2>
-            <label className="mb-3 block text-[13px]">{t('platformSettings.currency')}<TextField value="INR" readOnly /></label>
-            <label className="mb-3 block text-[13px]">{t('platformSettings.timezone')}<TextField name="default_timezone" defaultValue={current.default_timezone} required /></label>
-            <label className="block text-[13px]">
-              {t('platformSettings.reminders')}
-              <TextField name="reminder_days" defaultValue={current.reminder_days.join(', ')} required />
-              <span className="mt-1 block text-[12px] text-[var(--muted)]">{t('platformSettings.remindersHint')}</span>
-            </label>
+            <h2 className="mb-3 text-[16px] font-bold">{t('platformSettings.platform')}</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-[13px]">{t('platformSettings.currency')}<TextField value="INR" readOnly /></label>
+              <label className="block text-[13px]">{t('platformSettings.timezone')}<TextField name="default_timezone" defaultValue={current.default_timezone} required /></label>
+              <label className="block text-[13px] sm:col-span-2">
+                {t('platformSettings.reminders')}
+                <TextField name="reminder_days" defaultValue={current.reminder_days.join(', ')} required />
+                <span className="mt-1 block text-[12px] text-[var(--muted)]">{t('platformSettings.remindersHint')}</span>
+              </label>
+            </div>
           </section>
           <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4">
             <h2 className="mb-3 text-[16px] font-bold">{t('platformSettings.policies')}</h2>
-            {[
-              ['gateway', current.live_gateway_enabled],
-              ['proration', current.proration_enabled],
-              ['renewal', current.automatic_renewal_charges_enabled],
-              ['grace', current.grace_period_enabled],
-              ['repeatTrial', current.repeat_trial_allowed],
-            ].map(([key, enabled]) => (
-              <p key={String(key)} className="flex justify-between border-b border-[var(--line)] py-2 text-[13px]">
-                <span>{t(`platformSettings.${key}`)}</span>
-                <span>{enabled ? t('common.confirm') : t('platformSettings.off')}</span>
-              </p>
-            ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['gateway', 'proration', 'renewal', 'grace', 'repeatTrial'] as const).map((key) => (
+                <label key={key} className="block text-[13px]">{t(`platformSettings.${key}`)}<TextField value={t('platformSettings.off')} readOnly /></label>
+              ))}
+            </div>
           </section>
           <div className="flex justify-end gap-2 xl:col-span-2">
             <Button type="button" tone="ghost" onClick={() => void settings.refetch()}>{t('common.cancel')}</Button>

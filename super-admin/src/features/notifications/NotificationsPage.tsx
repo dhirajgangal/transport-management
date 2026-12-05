@@ -5,9 +5,10 @@ import { ApiRequestError } from '@/api/errors'
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/inbox'
 import { DataTableCard, PlatformPageHeader, SearchField, StatusFilter, StatusPill, TablePagination } from '@/components/platform'
 import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { formatKolkata } from '@/lib/datetime'
 
 export function NotificationsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('all')
@@ -66,7 +67,7 @@ export function NotificationsPage() {
                 </td>
                 <td>{t(`notifications.types.${row.type}`, row.type)}</td>
                 <td>{t('notifications.admins')}</td>
-                <td>{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</td>
+                <td>{formatKolkata(row.created_at, i18n.language) ?? ''}</td>
                 <td><StatusPill tone={row.read ? 'ok' : 'warn'}>{row.read ? t('notifications.read') : t('notifications.unread')}</StatusPill></td>
                 <td>{row.read ? null : <Button type="button" tone="ghost" onClick={() => void one.mutate(row.id)}>{t('notifications.markRead')}</Button>}</td>
               </tr>
@@ -74,7 +75,7 @@ export function NotificationsPage() {
           </tbody>
         </table>
         <div className="flex items-center justify-between px-4 py-3 text-[12px] text-[var(--muted)]">
-          <TablePagination page={page} pages={pages} previousLabel={t('common.back')} nextLabel={t('common.confirm')} summary={t('notifications.showing', { count: rows.length, total })} onPrevious={() => setPage((current) => current - 1)} onNext={() => setPage((current) => current + 1)} />
+          <TablePagination page={page} pages={pages} previousLabel={t('common.previous')} nextLabel={t('common.next')} summary={t('notifications.showing', { count: rows.length, total })} onPrevious={() => setPage((current) => current - 1)} onNext={() => setPage((current) => current + 1)} />
         </div>
       </DataTableCard>
     </div>

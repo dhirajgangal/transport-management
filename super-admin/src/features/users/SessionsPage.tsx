@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { listSessions, revokeAllSessions, revokeSession, type SessionRow } from '@/api/platformUsers'
-import { DataTableCard, DateRangeFilter, FilterButton, PlatformPageHeader, SearchField, StatusPill, TablePagination, TableToolbar } from '@/components/platform'
+import { DataTableCard, DeferredNote, PlatformPageHeader, StatusPill, TablePagination, TableToolbar } from '@/components/platform'
 import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui'
 import { expireSession } from '@/features/auth/sessionBoundary'
 import { deviceName } from '@/features/users/device'
@@ -51,9 +51,8 @@ function Sessions() {
         description={t('team.sessionsHelp')}
         actions={(
           <>
-            <Button type="button" disabled title={t('team.reviewOff')}>{t('team.review')}</Button>
             <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users">{t('team.usersTitle')}</Link></Button>
-            <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('team.exportOff')}>{t('common.export')}</Button>
+            <DeferredNote label={t('team.review')} reason={t('team.reviewOff')} />
           </>
         )}
       />
@@ -64,9 +63,7 @@ function Sessions() {
         note={t('team.sessionsNote')}
         toolbar={(
           <TableToolbar>
-            <SearchField label={t('common.search')} value="" onChange={() => undefined} disabled title={t('team.filtersOff')} />
-            <DateRangeFilter label={t('common.dateRange')} reason={t('team.filtersOff')} />
-            <FilterButton label={t('common.filters')} reason={t('team.filtersOff')} />
+            <DeferredNote label={t('common.filters')} reason={t('team.filtersOff')} />
           </TableToolbar>
         )}
         footer={meta ? <TablePagination page={meta.current_page} pages={meta.last_page} previousLabel={t('common.previous')} nextLabel={t('common.next')} summary={t('team.total', { total: meta.total })} onPrevious={() => setPage(meta.current_page - 1)} onNext={() => setPage(meta.current_page + 1)} /> : undefined}

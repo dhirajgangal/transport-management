@@ -8,6 +8,7 @@ import { listPlans } from '@/api/saas'
 import { DecimalValue } from '@/components/DecimalValue'
 import {
   DataTableCard,
+  DeferredNote,
   DateRangeFilter,
   FilterButton,
   PlatformPageHeader,
@@ -47,7 +48,7 @@ export function PlanListPage() {
             {canManage
               ? <Button asChild><Link to="/plans/new" data-testid="create-plan">{t('plans.create')}</Link></Button>
               : <Button type="button" data-testid="create-plan" disabled title={t('access.readOnly')}>{t('plans.create')}</Button>}
-            <Button type="button" tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" disabled title={t('plans.exportOff')}>{t('common.export')}</Button>
+            <DeferredNote label={t('common.export')} reason={t('plans.exportOff')} />
           </>
         )}
       />

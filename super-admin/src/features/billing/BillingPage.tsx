@@ -7,6 +7,7 @@ import { showBilling } from '@/api/platform'
 import { DecimalValue } from '@/components/DecimalValue'
 import {
   DataTableCard,
+  DeferredNote,
   PlatformPageHeader,
   SearchField,
   StatusFilter,
@@ -15,7 +16,7 @@ import {
   TableToolbar,
   UnavailableState,
 } from '@/components/platform'
-import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { ErrorState, Skeleton } from '@/components/ui'
 import { fromCents, outstandingCents } from '@/features/billing/amounts'
 import { isSyntheticProvider } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
@@ -84,7 +85,7 @@ export function BillingPage() {
         title={t('saas.billingTitle')}
         designGu={t('saas.billingGu')}
         description={t('saas.billingHelp')}
-        actions={<Button type="button" tone="ghost" disabled title={t('saas.exportOff')}>{t('saas.export')}</Button>}
+        actions={<DeferredNote label={t('saas.export')} reason={t('saas.exportOff')} />}
       />
       <p className="text-sm text-[var(--muted)]">{t('saas.gatewayOff')}</p>
       {billing.isLoading ? <Skeleton className="h-40" /> : null}

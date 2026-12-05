@@ -15,21 +15,22 @@ function money(rows: MoneyTotal[] | undefined) {
 export function BillingIndexPage() {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('all')
+  const [invoiceStatus, setInvoiceStatus] = useState('all')
+  const [paymentStatus, setPaymentStatus] = useState('all')
   const [invoicePage, setInvoicePage] = useState(1)
   const [paymentPage, setPaymentPage] = useState(1)
   const invoices = useQuery({
-    queryKey: ['platform-invoices', search, status, invoicePage],
-    queryFn: () => listPlatformInvoices({ search, status, page: invoicePage, per_page: 20 }),
+    queryKey: ['platform-invoices', search, invoiceStatus, invoicePage],
+    queryFn: () => listPlatformInvoices({ search, status: invoiceStatus, page: invoicePage, per_page: 20 }),
   })
   const payments = useQuery({
-    queryKey: ['platform-payments', search, status, paymentPage],
-    queryFn: () => listPlatformPayments({ search, status, page: paymentPage, per_page: 20 }),
+    queryKey: ['platform-payments', search, paymentStatus, paymentPage],
+    queryFn: () => listPlatformPayments({ search, status: paymentStatus, page: paymentPage, per_page: 20 }),
   })
-  const invoiceTotal = invoices.data?.meta.total ?? 0
-  const paymentTotal = payments.data?.meta.total ?? 0
-  const invoicePages = Math.max(1, Math.ceil(invoiceTotal / (invoices.data?.meta.per_page ?? 20)))
-  const paymentPages = Math.max(1, Math.ceil(paymentTotal / (payments.data?.meta.per_page ?? 20)))
+  const invoiceTotal = invoices.data?.meta?.total ?? 0
+  const paymentTotal = payments.data?.meta?.total ?? 0
+  const invoicePages = Math.max(1, Math.ceil(invoiceTotal / (invoices.data?.meta?.per_page ?? 20)))
+  const paymentPages = Math.max(1, Math.ceil(paymentTotal / (payments.data?.meta?.per_page ?? 20)))
 
   return (
     <div>
@@ -46,22 +47,22 @@ export function BillingIndexPage() {
       </KpiGrid>
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchField label={t('billing.search')} value={search} onChange={(event) => { setSearch(event.target.value); setInvoicePage(1); setPaymentPage(1) }} />
-        <StatusFilter
-          label={t('billing.status')}
-          value={status}
-          onChange={(value) => { setStatus(value); setInvoicePage(1); setPaymentPage(1) }}
-          options={[
-            { value: 'all', label: t('billing.statusAll') },
-            { value: 'issued', label: t('billing.issued') },
-            { value: 'paid', label: t('billing.paid') },
-            { value: 'pending', label: t('billing.pending') },
-            { value: 'succeeded', label: t('billing.succeeded') },
-          ]}
-        />
       </div>
       <DataTableCard
         title={t('billing.invoices')}
         note={t('billing.providerOff')}
+        toolbar={(
+          <StatusFilter
+            label={t('billing.status')}
+            value={invoiceStatus}
+            onChange={(value) => { setInvoiceStatus(value); setInvoicePage(1) }}
+            options={[
+              { value: 'all', label: t('billing.statusAll') },
+              { value: 'issued', label: t('billing.issued') },
+              { value: 'paid', label: t('billing.paid') },
+            ]}
+          />
+        )}
         footer={(
           <TablePagination
             page={invoicePage}
@@ -99,7 +100,7 @@ export function BillingIndexPage() {
                     <Link className="font-semibold text-[var(--ink)] hover:text-primary" to={`/subscriptions/${invoice.company_id}/invoices/${invoice.id}`}>{invoice.invoice_number}</Link>
                   </td>
                   <td>{invoice.company_name}</td>
-                  <td>{invoice.status}</td>
+                  <td>{t(`saas.billingStatus.${invoice.status}`, { defaultValue: invoice.status })}</td>
                   <td>{invoice.currency} {invoice.total}</td>
                   <td>{invoice.currency} {invoice.outstanding}</td>
                   <td>
@@ -114,6 +115,18 @@ export function BillingIndexPage() {
       <div className="mt-4">
         <DataTableCard
           title={t('billing.payments')}
+          toolbar={(
+            <StatusFilter
+              label={t('billing.status')}
+              value={paymentStatus}
+              onChange={(value) => { setPaymentStatus(value); setPaymentPage(1) }}
+              options={[
+                { value: 'all', label: t('billing.statusAll') },
+                { value: 'pending', label: t('billing.pending') },
+                { value: 'succeeded', label: t('billing.succeeded') },
+              ]}
+            />
+          )}
           footer={(
             <TablePagination
               page={paymentPage}
@@ -149,7 +162,7 @@ export function BillingIndexPage() {
                     <td>{payment.provider_reference ?? payment.provider}</td>
                     <td>{payment.invoice_number}</td>
                     <td>{payment.company_name}</td>
-                    <td>{payment.status}</td>
+                    <td>{t(`saas.billingStatus.${payment.status}`, { defaultValue: payment.status })}</td>
                     <td>{payment.currency} {payment.amount}</td>
                   </tr>
                 ))}
