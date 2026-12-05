@@ -4,7 +4,20 @@ namespace App\Domain\Accounting\Services\Reporting;
 
 use App\Domain\Accounting\Enums\ReportExportStatus;
 use App\Domain\Accounting\Exceptions\AccountingException;
+use App\Domain\Accounting\Models\DistributionRun;
+use App\Domain\Accounting\Models\FastagAccount;
+use App\Domain\Accounting\Models\PaymentAccount;
 use App\Domain\Accounting\Models\ReportExport;
+use App\Domain\Accounting\Services\DriverSalaryLedgerService;
+use App\Domain\Accounting\Services\FastagAccountService;
+use App\Domain\Accounting\Services\PartnerCapitalService;
+use App\Domain\Accounting\Services\PartnerCurrentAccountService;
+use App\Domain\Accounting\Services\PartyLedgerService;
+use App\Domain\Accounting\Services\PaymentAccountStatementService;
+use App\Domain\Accounting\Services\PumpLedgerService;
+use App\Domain\Fleet\Models\Driver;
+use App\Domain\Fuel\Models\FuelPump;
+use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Services\RoundTripReportBuilder;
@@ -24,11 +37,21 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 final class ReportExportService
 {
+    /** Account statements: `scope_id` names the record and the dates are optional. */
+    public const STATEMENTS = ['party_ledger', 'pump_ledger', 'payment_account_statement', 'fastag_statement', 'driver_ledger'];
+
     public function __construct(
         private readonly ProfitAndLossReportService $pnl,
         private readonly FinancialStatementService $statements,
         private readonly MonthlyClosingReadinessService $readiness,
         private readonly RoundTripReportBuilder $roundTrips,
+        private readonly PartyLedgerService $partyLedger,
+        private readonly PumpLedgerService $pumpLedger,
+        private readonly PaymentAccountStatementService $paymentStatements,
+        private readonly FastagAccountService $fastag,
+        private readonly ReportTableService $tables,
+        private readonly PartnerCapitalService $capital,
+        private readonly PartnerCurrentAccountService $current,
     ) {}
 
     /**
@@ -119,8 +142,23 @@ final class ReportExportService
     private function buildPayload(int $companyId, ReportExport $export): array
     {
         $type = $export->report_type;
+        if (str_starts_with($type, 'table_')) {
+            return $this->tablePayload($companyId, $export);
+        }
+        if ($type === 'partner_current_statement') {
+            return $this->currentPayload($companyId, $export);
+        }
+        if ($type === 'distribution_run') {
+            return $this->distributionPayload($companyId, $export);
+        }
+        if ($type === 'capital_statement') {
+            return $this->capitalPayload($companyId, $export);
+        }
         $period = (string) ($export->period_code ?? now('Asia/Kolkata')->format('Y-m'));
         [$from, $to] = $this->pnl->periodBounds($period);
+        if (in_array($type, self::STATEMENTS, true)) {
+            return $this->statementPayload($companyId, $export);
+        }
         $from = $export->fromDateString() ?? $from;
         $to = $export->toDateString() ?? $to;
 
@@ -138,6 +176,203 @@ final class ReportExportService
             'profit_and_loss' => $this->statements->profitAndLoss($companyId, $from, $to),
             default => throw new AccountingException('Unknown report type.', 'unknown_report_type', 422),
         };
+    }
+
+    /**
+     * The same rows and totals the screen shows, with every row instead of one page.
+     *
+     * @return array<string, mixed>
+     */
+    private function tablePayload(int $companyId, ReportExport $export): array
+    {
+        $type = substr($export->report_type, 6);
+        if (! in_array($type, ReportTableService::TYPES, true)) {
+            throw new AccountingException('Unknown report type.', 'unknown_report_type', 422);
+        }
+        $filters = (array) $export->filters;
+        $report = $this->tables->build($companyId, $type, array_filter([
+            'from_date' => $export->fromDateString(),
+            'to_date' => $export->toDateString(),
+            'vehicle_id' => $filters['vehicle_id'] ?? null,
+            'driver_id' => $filters['driver_id'] ?? null,
+            'vehicle_group_id' => $filters['vehicle_group_id'] ?? null,
+            'q' => $filters['q'] ?? null,
+        ]));
+        $locale = $export->locale;
+        $word = fn (string $key): string => ReportLabels::word($key, $locale);
+        $keys = array_column($report['columns'], 'key');
+        $codes = array_column(array_filter($report['columns'], fn (array $c): bool => $c['kind'] === 'code'), 'key');
+        $rows = array_map(fn (array $row): array => array_map(
+            fn (string $k): mixed => in_array($k, $codes, true) ? $word((string) $row[$k]) : $row[$k], $keys), $report['rows']);
+        $rows[] = array_fill(0, count($keys), '');
+        foreach ($report['summary'] as $s) {
+            $rows[] = array_pad([$word($s['key']), $s['kind'] === 'code' ? $word($s['value']) : $s['value']], count($keys), '');
+        }
+
+        return [
+            'status' => $word('draft'),
+            'name' => $word($type),
+            'period' => $report['from_date'] === null ? $report['to_date'] : $report['from_date'].' – '.$report['to_date'],
+            'headers' => array_map($word, $keys),
+            'rows' => $rows,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function capitalPayload(int $companyId, ReportExport $export): array
+    {
+        return $this->partnerStatement($companyId, $export, $this->capital->statement($companyId, (int) $export->scope_id), 'capital_statement');
+    }
+
+    /** @return array<string, mixed> */
+    private function currentPayload(int $companyId, ReportExport $export): array
+    {
+        return $this->partnerStatement($companyId, $export, $this->current->statement($companyId, (int) $export->scope_id), 'partner_current_statement');
+    }
+
+    /**
+     * A saved calculation exactly as it was stored. Nothing is recalculated.
+     *
+     * @return array<string, mixed>
+     */
+    private function distributionPayload(int $companyId, ReportExport $export): array
+    {
+        $run = DistributionRun::query()->with('items')->where('company_id', $companyId)->whereKey((int) $export->scope_id)->firstOrFail();
+        $names = DB::table('partners')->where('company_id', $companyId)->pluck('name', 'id');
+        $word = fn (string $key): string => ReportLabels::word($key, $export->locale);
+        $rows = [];
+        foreach ($run->items->sortBy(['stage_sort_order', 'member_sort_order']) as $item) {
+            $rows[] = [$item->stage_name, (string) ($names[$item->partner_id] ?? ''), Money::toApiString((string) $item->basis_amount),
+                $item->percentage === null ? $word('equal_split') : rtrim(rtrim((string) $item->percentage, '0'), '.').'%', Money::toApiString((string) $item->amount)];
+        }
+        $rows[] = ['', '', '', '', ''];
+        $rows[] = [$word('input_amount'), '', '', '', Money::toApiString((string) $run->input_distributable_amount)];
+        foreach ((array) $run->beneficiary_totals as $total) {
+            $rows[] = [$word('partner_total'), (string) ($names[$total['partner_id']] ?? ''), '', '', (string) $total['total_amount']];
+        }
+
+        return [
+            'status' => $word('preview_not_posted'),
+            'name' => $word('distribution_run').' · '.($run->scheme_snapshot['scheme']['name'] ?? ''),
+            'period' => (string) ($run->period_label ?? $run->calculated_at?->toDateString()),
+            'headers' => array_map($word, ['stage', 'partner', 'basis', 'percentage', 'amount']),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function partnerStatement(int $companyId, ReportExport $export, array $data, string $title): array
+    {
+        $locale = $export->locale;
+        $from = $export->fromDateString();
+        $to = $export->toDateString();
+        $rows = [];
+        // Running balances cover all history; the dates only choose which entries are listed.
+        foreach ($data['lines'] as $l) {
+            if (($from !== null && $l['date'] < $from) || ($to !== null && $l['date'] > $to)) {
+                continue;
+            }
+            $key = $l['type'] === 'contribution' ? 'contribution_entry' : $l['type'];
+            $rows[] = [$l['date'], ReportLabels::word($key, $locale), $l['signed_amount'], $l['running_balance']];
+        }
+        $partner = (string) DB::table('partners')->where('company_id', $companyId)->where('id', $data['partner_id'])->value('name');
+
+        return [
+            'status' => 'posted',
+            'name' => ReportLabels::word($title, $locale).' · '.$partner,
+            'headers' => array_map(fn (string $k): string => ReportLabels::word($k, $locale), ['date', 'kind', 'amount', 'balance']),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Rows as [date, reference, in or debit, out or credit, balance].
+     *
+     * @return array<string, mixed>
+     */
+    private function statementPayload(int $companyId, ReportExport $export): array
+    {
+        $id = (int) $export->scope_id;
+        $from = $export->fromDateString();
+        $to = $export->toDateString();
+        $dates = ['from' => $from, 'to' => $to];
+        if ($export->report_type === 'driver_ledger') {
+            return $this->driverLedgerPayload($companyId, $export);
+        }
+        $model = match ($export->report_type) {
+            'party_ledger' => Party::withTrashed(),
+            'pump_ledger' => FuelPump::withTrashed(),
+            'payment_account_statement' => PaymentAccount::query(),
+            default => FastagAccount::query(),
+        };
+        $name = (string) $model->where('company_id', $companyId)->whereKey($id)->firstOrFail()->getAttribute('name');
+        $rows = [];
+
+        if ($export->report_type === 'payment_account_statement') {
+            $data = $this->paymentStatements->statement($companyId, $id, $from, $to);
+            $rows[] = ['', 'OPENING', '', '', $data['opening_balance']];
+            foreach ($data['lines'] as $line) {
+                $rows[] = [$line['date'], $line['journal_number'], $line['debit'], $line['credit'], $line['running_balance']];
+            }
+        } elseif ($export->report_type === 'fastag_statement') {
+            // The wallet balance runs over all history; the dates only choose which rows are shown.
+            foreach ($this->fastag->statement($companyId, $id)['transactions'] as $txn) {
+                if (($from !== null && $txn['date'] < $from) || ($to !== null && $txn['date'] > $to)) {
+                    continue;
+                }
+                $out = str_starts_with((string) $txn['signed_amount'], '-');
+                $rows[] = [$txn['date'], ReportLabels::word($txn['type'], $export->locale), $out ? '' : $txn['amount'], $out ? $txn['amount'] : '', $txn['running_balance']];
+            }
+        } else {
+            $party = $export->report_type === 'party_ledger';
+            $data = $party ? $this->partyLedger->statement($companyId, $id, $dates) : $this->pumpLedger->statement($companyId, $id, $dates);
+            if ($party && $from !== null) {
+                $rows[] = ['', 'OPENING', '', '', $data['opening_balance']];
+            }
+            // The same match the screen uses. Balances stay those of the whole statement.
+            $needle = mb_strtolower(trim((string) (((array) $export->filters)['q'] ?? '')));
+            foreach ($data['lines'] as $line) {
+                if ($needle !== '' && ! str_contains(mb_strtolower($line['reference'].' '.$line['debit'].' '.$line['credit']), $needle)) {
+                    continue;
+                }
+                $rows[] = [$line['date'], $line['reference'], $line['debit'], $line['credit'], $line['running_balance'] ?? ''];
+            }
+            if ($needle !== '') {
+                $name .= ' · "'.$needle.'"';
+            }
+        }
+
+        return ['status' => 'posted', 'name' => $name, 'rows' => $rows];
+    }
+
+    /** @return array<string, mixed> */
+    private function driverLedgerPayload(int $companyId, ReportExport $export): array
+    {
+        $driver = Driver::withTrashed()->where('company_id', $companyId)->whereKey((int) $export->scope_id)->firstOrFail();
+        $data = app(DriverSalaryLedgerService::class)->statement($companyId, $driver->id, [
+            'from' => $export->fromDateString(),
+            'to' => $export->toDateString(),
+            'type' => (string) (((array) $export->filters)['type'] ?? ''),
+        ]);
+        [$headers, $words] = match ($export->locale) {
+            'hi' => [['तारीख', 'प्रविष्टि', 'अर्जित', 'निकाला', 'शेष'], ['salary' => 'वेतन', 'payment' => 'वेतन भुगतान', 'advance' => 'वेतन अग्रिम', 'opening' => 'पिछला शेष', 'month' => 'महीना']],
+            'gu' => [['તારીખ', 'નોંધ', 'કમાણી', 'ઉપાડ', 'બેલેન્સ'], ['salary' => 'પગાર', 'payment' => 'પગાર ચૂકવણી', 'advance' => 'પગાર એડવાન્સ', 'opening' => 'આગળની બાકી', 'month' => 'મહિનો']],
+            default => [['Date', 'Entry', 'Earned', 'Drawn', 'Balance'], ['salary' => 'Salary', 'payment' => 'Salary paid', 'advance' => 'Salary advance', 'opening' => 'Carried forward', 'month' => 'Month']],
+        };
+        $rows = [['', $words['opening'], '', '', $data['opening_balance']]];
+        foreach ($data['lines'] as $line) {
+            $rows[] = [$line['date'], trim($words[$line['type']].' '.$line['label']), $line['earned'], $line['given'], $line['balance']];
+        }
+        // Each month starts from what the one before it closed with.
+        $rows[] = ['', '', '', '', ''];
+        foreach ($data['months'] as $month) {
+            $rows[] = [$month['month'], $words['month'].' · '.$words['opening'].' '.$month['opening'], $month['earned'], $month['given'], $month['closing']];
+        }
+
+        return ['status' => 'posted', 'name' => $driver->name, 'headers' => $headers, 'rows' => $rows];
     }
 
     /**
@@ -160,7 +395,7 @@ final class ReportExportService
         $sheet->setTitle(substr($export->report_type, 0, 31));
 
         $locale = $export->locale;
-        $headers = $this->headersFor($export->report_type, $locale);
+        $headers = $payload['headers'] ?? $this->headersFor($export->report_type, $locale);
         $col = 1;
         foreach ($headers as $header) {
             $safe = $this->sanitizeCell((string) $header);
@@ -169,7 +404,7 @@ final class ReportExportService
         }
         $sheet->freezePane('A2');
 
-        $rows = $this->flattenRows($export->report_type, $payload);
+        $rows = $payload['rows'] ?? $this->flattenRows($export->report_type, $payload);
         $rowNum = 2;
         foreach ($rows as $row) {
             $col = 1;
@@ -236,8 +471,17 @@ final class ReportExportService
             'hi' => 'notosansdevanagari',
             default => 'dejavusans',
         };
-        $title = $this->headersFor($export->report_type, $export->locale)[0] ?? $export->report_type;
-        $rows = $this->flattenRows($export->report_type, $payload);
+        // Statements and report tables carry their own title; the older types keep the font sample.
+        $isStatement = isset($payload['name']);
+        $title = $isStatement ? (string) $payload['name'] : ($this->headersFor($export->report_type, $export->locale)[0] ?? $export->report_type);
+        $headers = $payload['headers'] ?? $this->headersFor($export->report_type, $export->locale);
+        $rows = $payload['rows'] ?? $this->flattenRows($export->report_type, $payload);
+        // FreeSerif shapes Hindi and Gujarati vowel signs correctly and also carries English and ₹,
+        // whatever the language of the file. Its bold face has no Gujarati, so nothing is bold.
+        if ($isStatement) {
+            $font = 'freeserif';
+        }
+        $weight = $isStatement ? 'h1,th{font-weight:normal}' : '';
         $html = '<html><head><meta charset="UTF-8"><style>
             body{font-family:'.$font.',dejavusans,sans-serif;font-size:10pt}
             h1{font-size:14pt}
@@ -246,21 +490,23 @@ final class ReportExportService
             th{background:#F1F7FD}
             .meta{color:#555;margin-bottom:12px}
             .indic{font-size:11pt;margin:8px 0}
+            '.$weight.'
         </style></head><body>';
         $html .= '<h1>'.htmlspecialchars($this->sanitizeCell((string) $title), ENT_QUOTES, 'UTF-8').'</h1>';
         $html .= '<div class="meta">'.htmlspecialchars(
-            'Period: '.($export->period_code ?? ($export->from_date.'–'.$export->to_date)),
+            ReportLabels::word('period', $locale).': '.($payload['period'] ?? $export->period_code ?? ($export->fromDateString().' – '.$export->toDateString())),
             ENT_QUOTES,
             'UTF-8',
         ).' | '.htmlspecialchars(now()->toIso8601String(), ENT_QUOTES, 'UTF-8').' | '
             .htmlspecialchars((string) ($payload['status'] ?? 'draft'), ENT_QUOTES, 'UTF-8').'</div>';
 
-        // Indic samples for glyph/conjunct/vowel verification (not header-only).
-        $html .= '<div class="indic">'.htmlspecialchars('ભાડું · ગ્રીસ ફોડાય · ટિકિટ ભાડું · માસિક નફો', ENT_QUOTES, 'UTF-8').'</div>';
-        $html .= '<div class="indic">'.htmlspecialchars('भाड़ा · ड्राइवर भत्ता · मासिक लाभ · ग्रीस फोडाय', ENT_QUOTES, 'UTF-8').'</div>';
+        if (! $isStatement) {
+            // Indic samples for glyph/conjunct/vowel verification (not header-only).
+            $html .= '<div class="indic">'.htmlspecialchars('ભાડું · ગ્રીસ ફોડાય · ટિકિટ ભાડું · માસિક નફો', ENT_QUOTES, 'UTF-8').'</div>';
+            $html .= '<div class="indic">'.htmlspecialchars('भाड़ा · ड्राइवर भत्ता · मासिक लाभ · ग्रीस फोडाय', ENT_QUOTES, 'UTF-8').'</div>';
+        }
 
         $html .= '<table><thead><tr>';
-        $headers = $this->headersFor($export->report_type, $export->locale);
         foreach ($headers as $h) {
             $html .= '<th>'.htmlspecialchars($this->sanitizeCell((string) $h), ENT_QUOTES, 'UTF-8').'</th>';
         }
@@ -268,7 +514,9 @@ final class ReportExportService
         foreach ($rows as $row) {
             $html .= '<tr>';
             foreach ($row as $cell) {
-                $html .= '<td>'.htmlspecialchars($this->sanitizeCell($cell === null ? '' : (string) $cell), ENT_QUOTES, 'UTF-8').'</td>';
+                $text = $cell === null ? '' : (string) $cell;
+                // A negative amount is a number, not a formula, so it keeps its plain minus sign.
+                $html .= '<td>'.htmlspecialchars(is_numeric($text) ? $text : $this->sanitizeCell($text), ENT_QUOTES, 'UTF-8').'</td>';
             }
             $html .= '</tr>';
         }
@@ -377,6 +625,14 @@ final class ReportExportService
             default => 'Freight',
         };
 
+        if (in_array($reportType, self::STATEMENTS, true)) {
+            return match ($locale) {
+                'gu' => ['તારીખ', 'સંદર્ભ', 'ડેબિટ', 'ક્રેડિટ', 'બેલેન્સ'],
+                'hi' => ['तारीख', 'संदर्भ', 'डेबिट', 'क्रेडिट', 'शेष'],
+                default => ['Date', 'Reference', 'Debit', 'Credit', 'Balance'],
+            };
+        }
+
         return match ($reportType) {
             'round_trip_detail' => ['Sequence', 'Origin', 'Destination', 'Party', $freight, 'Empty', 'Notes'],
             'trial_balance' => ['Code', 'Name', 'Classification', 'Debit', 'Credit', 'Balance'],
@@ -396,6 +652,10 @@ final class ReportExportService
      */
     private function flattenRows(string $reportType, array $payload): array
     {
+        if (in_array($reportType, self::STATEMENTS, true)) {
+            return $payload['rows'];
+        }
+
         return match ($reportType) {
             'round_trip_detail' => $this->roundTripRows($payload),
             'trial_balance' => collect($payload['lines'] ?? [])->map(fn (array $l): array => [

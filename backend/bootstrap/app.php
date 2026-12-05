@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsurePlatformMfaSatisfied;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsurePlatformSuperAdmin;
 use App\Http\Middleware\EnsureSubscriptionAccess;
+use App\Http\Middleware\EnsureSubscriptionWrites;
 use App\Http\Middleware\EnsureTenantContext;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
@@ -38,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'platform.super' => EnsurePlatformSuperAdmin::class,
             'account.active' => EnsureActiveAccount::class,
             'subscription' => EnsureSubscriptionAccess::class,
+            'subscription.records' => EnsureSubscriptionWrites::class,
         ]);
     })
     ->withSchedule(function (Schedule $schedule): void {

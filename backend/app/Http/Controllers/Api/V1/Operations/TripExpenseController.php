@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
-use App\Domain\Fleet\Models\ExpenseCategory;
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
-use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripExpense;
-use App\Domain\Trips\Models\TripLoad;
+use App\Domain\Trips\Services\DriverAdvanceSettlementService;
+use App\Domain\Trips\Services\TripExpenseEntryService;
 use App\Http\Controllers\Api\V1\Operations\Concerns\PaginatesOperations;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Operations\TripExpenseResource;
@@ -30,6 +30,8 @@ class TripExpenseController extends Controller
         private readonly OperationalAccess $access,
         private readonly IdempotencyService $idempotency,
         private readonly AuditLogger $auditLogger,
+        private readonly DriverAdvanceSettlementService $settlements,
+        private readonly TripExpenseEntryService $entries,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -49,10 +51,23 @@ class TripExpenseController extends Controller
             $query->where('trip_id', $request->integer('trip_id'));
         }
 
+        // Totals cover everything the caller may see (and the trip, if given), not just this page or status.
+        $sums = (clone $query)->reorder()->selectRaw('approval_status, SUM(amount) as total')
+            ->groupBy('approval_status')->toBase()->pluck('total', 'approval_status');
+        $totals = [];
+        foreach (['pending', 'approved', 'rejected'] as $status) {
+            $totals[$status.'_amount'] = Money::toApiString((string) ($sums[$status] ?? '0'));
+        }
+
+        if ($request->filled('approval_status')) {
+            $query->where('approval_status', $request->string('approval_status')->toString());
+        }
+
         $paginator = $query->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
             'trip_expenses' => TripExpenseResource::collection($paginator->items())->resolve(),
+            'totals' => $totals,
         ], $this->paginationMeta($paginator));
     }
 
@@ -76,59 +91,11 @@ class TripExpenseController extends Controller
                 'receipt_attachment_id' => ['nullable', 'integer'],
             ]);
 
-            $trip = Trip::query()->findOrFail($data['trip_id']);
-
-            if ($this->access->isDriver($request->user())) {
-                $this->policy->authorizeExpenseTrip($request->user(), $trip->id);
-            }
-
-            if ($trip->status === TripStatus::Cancelled) {
-                return ApiResponse::error('validation_error', 'Cannot add expense to cancelled trip.', 422);
-            }
-
-            $category = ExpenseCategory::query()->findOrFail($data['expense_category_id']);
-            if ($category->requires_custom_name && empty($data['expense_name'])) {
-                return ApiResponse::error('validation_error', 'expense_name is required for this category.', 422);
-            }
-            if ($category->requires_description && empty($data['expense_description'])) {
-                return ApiResponse::error('validation_error', 'expense_description is required for this category.', 422);
-            }
-
             try {
-                $amount = Money::normalize($data['amount']);
-            } catch (InvalidArgumentException $e) {
-                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+                $expense = $this->entries->create($data, $request->user());
+            } catch (DomainConflictException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status());
             }
-
-            $tripLoadId = null;
-            if (! empty($data['trip_load_id'])) {
-                $load = TripLoad::query()
-                    ->where('trip_id', $trip->id)
-                    ->whereKey((int) $data['trip_load_id'])
-                    ->firstOrFail();
-                $tripLoadId = $load->id;
-            }
-
-            // Repeated same-category expenses are allowed; only client_uuid / idempotency prevent duplicates.
-            // Optional trip_load_id is traceability only — contribution still counts the amount once (ADR-034).
-            $expense = TripExpense::query()->create([
-                'company_id' => $trip->company_id,
-                'client_uuid' => $data['client_uuid'] ?? null,
-                'trip_id' => $trip->id,
-                'trip_load_id' => $tripLoadId,
-                'allocation_scope' => 'trip',
-                'expense_category_id' => $category->id,
-                'amount' => $amount,
-                'expense_name' => $data['expense_name'] ?? null,
-                'expense_description' => $data['expense_description'] ?? null,
-                'expense_date' => $data['expense_date'],
-                'notes' => $data['notes'] ?? null,
-                'receipt_attachment_id' => $data['receipt_attachment_id'] ?? null,
-                'created_by' => $request->user()->id,
-                'updated_by' => $request->user()->id,
-            ]);
-
-            $this->auditLogger->log('trip_expense.created', $request->user(), $expense->company_id, $expense);
 
             return ApiResponse::success([
                 'trip_expense' => (new TripExpenseResource($expense))->resolve(),
@@ -177,6 +144,12 @@ class TripExpenseController extends Controller
         if ($this->access->isDriver($request->user())) {
             $this->policy->authorizeExpenseTrip($request->user(), $expense->trip_id);
         }
+        if ($expense->isLocked()) {
+            return ApiResponse::error('expense_locked', 'A posted or settled expense cannot be changed.', 422);
+        }
+        if ($this->access->isDriver($request->user()) && $expense->approval_status !== TripExpense::PENDING) {
+            return ApiResponse::error('expense_decided', 'The office has already decided this expense.', 422);
+        }
         $data = $request->validate([
             'expense_category_id' => ['sometimes', 'integer'],
             'amount' => ['sometimes', 'string'],
@@ -210,6 +183,48 @@ class TripExpenseController extends Controller
         ]);
     }
 
+    public function approve(Request $request, int $tripExpense): JsonResponse
+    {
+        return $this->decide($request, $tripExpense, TripExpense::APPROVED, null);
+    }
+
+    public function reject(Request $request, int $tripExpense): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+
+        return $this->decide($request, $tripExpense, TripExpense::REJECTED, $data['reason']);
+    }
+
+    /** A decision is final: repeating it changes nothing, and the opposite one is refused. */
+    private function decide(Request $request, int $id, string $status, ?string $reason): JsonResponse
+    {
+        if (! $this->access->can($request->user(), 'expenses.manage')) {
+            return ApiResponse::error('forbidden', 'Not allowed to decide expenses.', 403);
+        }
+
+        return DB::transaction(function () use ($request, $id, $status, $reason): JsonResponse {
+            $expense = TripExpense::query()->lockForUpdate()->findOrFail($id);
+            if ($expense->approval_status !== $status) {
+                if ($expense->approval_status !== TripExpense::PENDING) {
+                    return ApiResponse::error('expense_decided', 'This expense has already been decided.', 409);
+                }
+                if ($this->settlements->isPosted($expense->trip_id)) {
+                    return ApiResponse::error('settlement_posted', 'The advance settlement of this trip is already posted.', 422);
+                }
+                $expense->forceFill([
+                    'approval_status' => $status,
+                    'approved_by' => $request->user()->id,
+                    'approved_at' => now(),
+                    'rejection_reason' => $reason,
+                    'updated_by' => $request->user()->id,
+                ])->save();
+                $this->auditLogger->log('trip_expense.'.$status, $request->user(), $expense->company_id, $expense);
+            }
+
+            return ApiResponse::success(['trip_expense' => (new TripExpenseResource($expense))->resolve()]);
+        });
+    }
+
     public function destroy(Request $request, int $tripExpense): JsonResponse
     {
         if (! $this->access->can($request->user(), 'expenses.manage')) {
@@ -217,6 +232,9 @@ class TripExpenseController extends Controller
         }
 
         $expense = TripExpense::query()->findOrFail($tripExpense);
+        if ($expense->isLocked()) {
+            return ApiResponse::error('expense_locked', 'A posted or settled expense cannot be removed.', 422);
+        }
         $expense->delete();
         $this->auditLogger->log('trip_expense.archived', $request->user(), $expense->company_id, $expense);
 

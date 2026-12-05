@@ -26,6 +26,7 @@ final class FastagAccountService
     public function __construct(
         private readonly JournalPoster $poster,
         private readonly AuditLogger $auditLogger,
+        private readonly PostingIntent $intents,
     ) {}
 
     /**
@@ -97,6 +98,31 @@ final class FastagAccountService
     }
 
     /**
+     * Name, provider, tag and open or closed. Money, opening balance, vehicle history and transactions never change here.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateAccount(int $companyId, int $accountId, array $data, User $actor): FastagAccount
+    {
+        return DB::transaction(function () use ($companyId, $accountId, $data, $actor) {
+            $account = FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->lockForUpdate()->firstOrFail();
+            $account->fill(array_intersect_key($data, array_flip(['name', 'provider_name', 'masked_tag_id', 'status'])));
+            $account->updated_by = $actor->id;
+            $account->save();
+            $this->auditLogger->log('fastag.account_updated', $actor, $companyId, $account, ['changes' => array_keys($account->getChanges())]);
+
+            return $account;
+        });
+    }
+
+    public function assertOpen(FastagAccount $account): void
+    {
+        if ($account->status === 'closed') {
+            throw new AccountingException('This FASTag wallet is closed.', 'fastag_account_closed', 422);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function postRecharge(int $companyId, int $accountId, array $data, User $actor): FastagTransaction
@@ -109,15 +135,34 @@ final class FastagAccountService
                 ->whereKey($data['payment_account_id'])
                 ->firstOrFail();
 
-            $this->assertExternalIdUnique($companyId, $data['external_transaction_id'] ?? null, $account->fastag_connection_id);
-            $this->assertClientUuidUnique($companyId, $data['client_uuid'] ?? null);
+            $clientUuid = (string) $data['client_uuid'];
+            $intent = PostingIntent::hash([
+                (int) $actor->id,
+                $account->id,
+                $paymentAccount->id,
+                $amount,
+                (string) $data['transaction_date'],
+                (string) ($data['accounting_date'] ?? $data['transaction_date']),
+                $data['vehicle_id'] ?? null,
+                $data['external_transaction_id'] ?? null,
+                $data['payment_reference'] ?? null,
+                $data['notes'] ?? null,
+            ]);
+            if ($this->intents->posted($companyId, 'fastag_transaction', $clientUuid, 'recharge', $intent)) {
+                return FastagTransaction::query()->where('company_id', $companyId)->where('client_uuid', $clientUuid)->firstOrFail();
+            }
 
-            $sourceId = (string) ($data['client_uuid'] ?? 'fastag_recharge_'.Str::uuid());
+            $this->assertOpen($account);
+            $this->assertExternalIdUnique($companyId, $data['external_transaction_id'] ?? null, $account->fastag_connection_id);
+            $this->assertClientUuidUnique($companyId, $clientUuid);
+
             $journal = $this->poster->post([
                 'company_id' => $companyId,
                 'accounting_date' => (string) ($data['accounting_date'] ?? $data['transaction_date']),
                 'source_type' => 'fastag_transaction',
-                'source_id' => $sourceId,
+                'source_id' => $clientUuid,
+                'payload_hash' => $intent,
+                'operation_key' => $clientUuid,
                 'purpose' => 'recharge',
                 'description' => 'FASTag recharge',
                 'lines' => [
@@ -138,7 +183,7 @@ final class FastagAccountService
             ], $actor);
 
             $txn = $this->createTxnRow($companyId, $account, $actor, [
-                'client_uuid' => $data['client_uuid'] ?? null,
+                'client_uuid' => $clientUuid,
                 'external_transaction_id' => $data['external_transaction_id'] ?? null,
                 'payment_reference' => $data['payment_reference'] ?? null,
                 'transaction_type' => FastagTransactionType::Recharge,
@@ -216,6 +261,7 @@ final class FastagAccountService
     {
         return DB::transaction(function () use ($companyId, $accountId, $data, $actor) {
             $account = FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->lockForUpdate()->firstOrFail();
+            $this->assertOpen($account);
             $amount = Money::normalize((string) $data['amount']);
             $kind = (string) ($data['refund_of'] ?? 'toll'); // toll|recharge
 
@@ -333,7 +379,9 @@ final class FastagAccountService
 
             $amt = Money::toApiString($txn->amount);
             $signed = match ($txn->transaction_type) {
-                FastagTransactionType::Recharge, FastagTransactionType::Refund, FastagTransactionType::Opening => $amt,
+                FastagTransactionType::Recharge, FastagTransactionType::Opening => $amt,
+                // A refunded recharge goes back to the bank; a refunded toll comes back to the wallet.
+                FastagTransactionType::Refund => ($txn->meta['refund_of'] ?? 'toll') === 'recharge' ? Money::subtract('0.00', $amt) : $amt,
                 FastagTransactionType::Toll => Money::subtract('0.00', $amt),
                 FastagTransactionType::Adjustment => $amt,
             };
@@ -390,6 +438,7 @@ final class FastagAccountService
     ): FastagTransaction {
         return DB::transaction(function () use ($companyId, $accountId, $data, $actor, $granularity) {
             $account = FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->lockForUpdate()->firstOrFail();
+            $this->assertOpen($account);
             $amount = Money::normalize((string) $data['amount']);
             $vehicleId = $data['vehicle_id'] ?? $account->vehicle_id;
 
@@ -461,6 +510,7 @@ final class FastagAccountService
 
             if (! empty($data['trip_expense_id'])) {
                 TripExpense::query()->whereKey($data['trip_expense_id'])->update([
+                    'approval_status' => TripExpense::APPROVED,
                     'posting_status' => 'posted_via_fastag',
                     'journal_entry_id' => $journal->id,
                 ]);
@@ -489,6 +539,7 @@ final class FastagAccountService
             $account = null;
             if ($accountId !== null) {
                 $account = FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->lockForUpdate()->firstOrFail();
+                $this->assertOpen($account);
             } else {
                 // Ledger row still needs an account reference for statement history optional link —
                 // create ephemeral? Spec says reuse ledger. Require account for manual aggregates linked to a company wallet book,

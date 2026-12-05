@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Shared\Support\ApiResponse;
+use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Models\CompanySetting;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
@@ -31,6 +32,10 @@ class CompanySettingController extends Controller
 
     public function upsert(Request $request): JsonResponse
     {
+        if (app(TenantContext::class)->role() !== TenantRole::Owner->value) {
+            return ApiResponse::error('forbidden', 'Only a company owner may change company settings.', 403);
+        }
+
         $data = $request->validate([
             'key' => ['required', 'string', 'max:100'],
             'value' => ['nullable', 'array'],

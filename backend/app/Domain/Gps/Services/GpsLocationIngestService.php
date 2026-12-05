@@ -133,7 +133,12 @@ final class GpsLocationIngestService
 
             // Re-check session under lock — ended sessions reject new accepts but keep queued offline recoverable via ack.
             $lockedSession = GpsTrackingSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
-            if (! $lockedSession->status->acceptsLocations()) {
+            // A point captured while the session ran may arrive after it ended (offline queue).
+            $capturedBeforeStop = $lockedSession->status === GpsSessionStatus::Stopped
+                && $lockedSession->stopped_at !== null
+                && $validated['recorded_at']->gte($lockedSession->started_at->copy()->startOfSecond())
+                && $validated['recorded_at']->lt($lockedSession->stopped_at);
+            if (! $lockedSession->status->acceptsLocations() && ! $capturedBeforeStop) {
                 $point = GpsLocationPoint::query()->create(array_merge($validated, [
                     'company_id' => $companyId,
                     'client_location_uuid' => $uuid,

@@ -60,7 +60,32 @@ final class DriverAdvanceSettlementService
             'missing_settlement_evidence' => (bool) $settlement->missing_settlement_evidence,
             'accounting_note' => 'Only actual expenses reduce profit; advances are assets until settled. Journals deferred to Phase 4.',
             'events' => $events,
+            'pending_expense_amount' => $this->expenseTotal($trip, TripExpense::PENDING),
+            'rejected_expense_amount' => $this->expenseTotal($trip, TripExpense::REJECTED),
+            'unused_advance_amount' => $this->unusedAdvance($settlement),
+            'posting_status' => (string) ($settlement->posting_status ?: 'unposted'),
         ];
+    }
+
+    private function expenseTotal(Trip $trip, string $status): string
+    {
+        return Money::toApiString(TripExpense::query()->where('trip_id', $trip->id)->where('approval_status', $status)->sum('amount'));
+    }
+
+    /** Advance not covered by approved expenses and not yet handed back. */
+    public function unusedAdvance(DriverAdvanceSettlement $settlement): string
+    {
+        $unused = Money::subtract(
+            Money::subtract(Money::toApiString($settlement->total_advance_amount), Money::toApiString($settlement->utilized_amount)),
+            Money::toApiString($settlement->returned_amount),
+        );
+
+        return Money::compare($unused, '0.00') === 1 ? $unused : '0.00';
+    }
+
+    public function isPosted(int $tripId): bool
+    {
+        return DriverAdvanceSettlement::query()->where('trip_id', $tripId)->where('posting_status', 'posted')->exists();
     }
 
     public function recalculate(Trip $trip, ?User $actor = null): DriverAdvanceSettlement
@@ -82,7 +107,7 @@ final class DriverAdvanceSettlementService
             $locked = DriverAdvanceSettlement::query()->whereKey($settlement->id)->lockForUpdate()->firstOrFail();
 
             $totalAdvance = TripAdvance::query()->where('trip_id', $trip->id)->sum('amount');
-            $totalExpenses = TripExpense::query()->where('trip_id', $trip->id)->sum('amount');
+            $totalExpenses = TripExpense::query()->approved()->where('trip_id', $trip->id)->sum('amount');
             $returned = DriverAdvanceSettlementEvent::query()
                 ->where('settlement_id', $locked->id)
                 ->where('event_type', DriverAdvanceEventType::AdvanceReturned->value)
@@ -145,26 +170,36 @@ final class DriverAdvanceSettlementService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function recordReturn(Trip $trip, array $data, User $actor): DriverAdvanceSettlement
+    public function recordReturn(Trip $trip, array $data, User $actor, ?callable $afterRecord = null): DriverAdvanceSettlement
     {
         $amount = Money::normalize((string) $data['amount']);
         if ((float) $amount <= 0) {
             throw new InvalidArgumentException('Return amount must be positive.');
         }
 
-        return DB::transaction(function () use ($trip, $data, $actor, $amount) {
+        return DB::transaction(function () use ($trip, $data, $actor, $amount, $afterRecord) {
+            // Serialises returns for the trip, so two requests cannot both take the same unused money.
+            Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
             $settlement = $this->recalculate($trip, $actor);
-            DriverAdvanceSettlementEvent::query()->create([
+            if (Money::compare($amount, $this->unusedAdvance($settlement)) === 1) {
+                throw new InvalidArgumentException('Return amount exceeds the unused advance.');
+            }
+            $event = DriverAdvanceSettlementEvent::query()->create([
                 'company_id' => $trip->company_id,
                 'settlement_id' => $settlement->id,
                 'event_type' => DriverAdvanceEventType::AdvanceReturned->value,
                 'amount' => $amount,
+                'payment_account_id' => $data['payment_account_id'] ?? null,
                 'payment_mode' => $data['payment_mode'] ?? null,
                 'event_date' => $data['event_date'],
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $actor->id,
                 'created_at' => now(),
             ]);
+            // A return recorded after posting is journaled in the same transaction.
+            if ($afterRecord !== null) {
+                $afterRecord($event);
+            }
 
             return $this->recalculate($trip, $actor);
         });

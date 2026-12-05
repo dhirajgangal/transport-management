@@ -14,19 +14,25 @@ use App\Domain\Accounting\Services\DriverCompensationPostingService;
 use App\Domain\Accounting\Services\DriverSalaryAccountingService;
 use App\Domain\Accounting\Services\FastagAccountService;
 use App\Domain\Accounting\Services\FinancialReadinessService;
+use App\Domain\Accounting\Services\PostingIntent;
 use App\Domain\Accounting\Services\VehicleFixedExpenseService;
 use App\Domain\Accounting\Services\VehicleLoanService;
 use App\Domain\Fleet\Models\DriverCompensationEntry;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\TripAdvance;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class Phase4EController extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly AccountingAccess $access,
         private readonly TenantContext $tenant,
@@ -37,6 +43,8 @@ class Phase4EController extends Controller
         private readonly DriverAdvanceAccountingService $advances,
         private readonly VehicleFixedExpenseService $fixedExpenses,
         private readonly FinancialReadinessService $readiness,
+        private readonly PostingIntent $intents,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function indexLoans(Request $request): JsonResponse
@@ -70,12 +78,13 @@ class Phase4EController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
         try {
-            $loan = $this->loans->createLoan([...$data, 'company_id' => (int) $this->tenant->companyId()], $request->user());
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success(
+                ['vehicle_loan' => $this->loan($this->loans->createLoan([...$data, 'company_id' => (int) $this->tenant->companyId()], $request->user()))],
+                status: 201,
+            )));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success(['vehicle_loan' => $this->loan($loan)], status: 201);
     }
 
     public function showLoan(Request $request, int $vehicleLoan): JsonResponse
@@ -104,13 +113,17 @@ class Phase4EController extends Controller
             'client_uuid' => ['nullable', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $payment = $this->loans->postDisbursement((int) $this->tenant->companyId(), $vehicleLoan, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['loan_payment' => $this->loanPayment($payment)], status: 201);
+        // A retry with the same Idempotency-Key replays the first answer instead of posting again.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $vehicleLoan): JsonResponse {
+            try {
+                $payment = $this->loans->postDisbursement((int) $this->tenant->companyId(), $vehicleLoan, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['loan_payment' => $this->loanPayment($payment)], status: 201);
+        }));
     }
 
     public function payLoanEmi(Request $request, int $vehicleLoan): JsonResponse
@@ -133,13 +146,40 @@ class Phase4EController extends Controller
             'client_uuid' => ['nullable', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $payment = $this->loans->postEmiPayment((int) $this->tenant->companyId(), $vehicleLoan, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['loan_payment' => $this->loanPayment($payment)], status: 201);
+        // A retry with the same Idempotency-Key replays the first answer instead of posting again.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $vehicleLoan): JsonResponse {
+            try {
+                $payment = $this->loans->postEmiPayment((int) $this->tenant->companyId(), $vehicleLoan, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['loan_payment' => $this->loanPayment($payment)], status: 201);
+        }));
+    }
+
+    public function classifyLoanPayment(Request $request, int $loanPayment): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'loans')) {
+            return $deny;
+        }
+        $data = $request->validate([
+            'principal_amount' => ['required', 'string'],
+            'interest_amount' => ['required', 'string'],
+            'fee_amount' => ['nullable', 'string'],
+            'payment_account_id' => ['nullable', 'integer'],
+        ]);
+
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $loanPayment): JsonResponse {
+            try {
+                $payment = $this->loans->classifyPendingPayment((int) $this->tenant->companyId(), $loanPayment, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['loan_payment' => $this->loanPayment($payment)]);
+        }));
     }
 
     public function indexFastag(Request $request): JsonResponse
@@ -151,6 +191,23 @@ class Phase4EController extends Controller
             ->map(fn (FastagAccount $a) => $this->fastagAccount($a));
 
         return ApiResponse::success(['fastag_accounts' => $rows]);
+    }
+
+    public function updateFastag(Request $request, int $fastagAccount): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'fastag')) {
+            return $deny;
+        }
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:160'],
+            'provider_name' => ['sometimes', 'required', 'string', 'max:120'],
+            'masked_tag_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'status' => ['sometimes', 'in:active,closed'],
+        ]);
+
+        return ApiResponse::success(['fastag_account' => $this->fastagAccount(
+            $this->fastag->updateAccount((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user()),
+        )]);
     }
 
     public function storeFastag(Request $request): JsonResponse
@@ -178,12 +235,13 @@ class Phase4EController extends Controller
             $data['provider_name'] = 'Manual';
         }
         try {
-            $account = $this->fastag->createAccount([...$data, 'company_id' => (int) $this->tenant->companyId()], $request->user());
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success(
+                ['fastag_account' => $this->fastagAccount($this->fastag->createAccount([...$data, 'company_id' => (int) $this->tenant->companyId()], $request->user()))],
+                status: 201,
+            )));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success(['fastag_account' => $this->fastagAccount($account)], status: 201);
     }
 
     public function fastagStatement(Request $request, int $fastagAccount): JsonResponse
@@ -212,24 +270,68 @@ class Phase4EController extends Controller
             return $deny;
         }
         $data = $request->validate([
-            'amount' => ['required', 'string'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?\z/'],
             'transaction_date' => ['required', 'date'],
             'accounting_date' => ['nullable', 'date'],
             'payment_account_id' => ['required', 'integer'],
             'vehicle_id' => ['nullable', 'integer'],
-            'client_uuid' => ['nullable', 'uuid'],
+            'client_uuid' => ['required', 'uuid'],
             'external_transaction_id' => ['nullable', 'string', 'max:191'],
             'payment_reference' => ['nullable', 'string', 'max:191'],
             'evidence_path' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
         try {
-            $txn = $this->fastag->postRecharge((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user());
+            $txn = $this->retryContention(fn () => $this->fastag->postRecharge((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user()));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
 
         return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+    }
+
+    public function showRecharge(Request $request, int $fastagAccount, string $clientUuid): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'fastag')) {
+            return $deny;
+        }
+        $companyId = (int) $this->tenant->companyId();
+        $txn = $this->recharge($companyId, $fastagAccount, $clientUuid);
+        if ($txn !== null) {
+            return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)]);
+        }
+        if ($this->intents->isCancelled($companyId, 'fastag_transaction', $clientUuid, 'recharge')) {
+            $cancelled = PostingIntent::cancelled();
+
+            return ApiResponse::error($cancelled->errorCode, $cancelled->getMessage(), $cancelled->status);
+        }
+
+        return ApiResponse::error('posting_not_found', 'Nothing has been posted with this client_uuid.', 404);
+    }
+
+    public function cancelRecharge(Request $request, int $fastagAccount, string $clientUuid): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'fastag')) {
+            return $deny;
+        }
+        $companyId = (int) $this->tenant->companyId();
+        FastagAccount::query()->where('company_id', $companyId)->whereKey($fastagAccount)->firstOrFail();
+        if ($this->retryContention(fn () => $this->intents->cancel($companyId, 'fastag_transaction', $clientUuid, $request->user(), 'recharge'))) {
+            return ApiResponse::success(['state' => 'cancelled', 'client_uuid' => $clientUuid]);
+        }
+        $txn = $this->recharge($companyId, $fastagAccount, $clientUuid);
+        abort_if($txn === null, 404);
+
+        return ApiResponse::success(['state' => 'posted', 'fastag_transaction' => $this->fastagTxn($txn)]);
+    }
+
+    private function recharge(int $companyId, int $fastagAccount, string $clientUuid): ?FastagTransaction
+    {
+        return FastagTransaction::query()
+            ->where('company_id', $companyId)
+            ->where('fastag_account_id', $fastagAccount)
+            ->where('client_uuid', $clientUuid)
+            ->first();
     }
 
     public function fastagToll(Request $request, int $fastagAccount): JsonResponse
@@ -252,13 +354,17 @@ class Phase4EController extends Controller
             'evidence_path' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $txn = $this->fastag->postToll((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        // A retried request under the same key records the money once.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $fastagAccount): JsonResponse {
+            try {
+                $txn = $this->fastag->postToll((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        }));
     }
 
     public function fastagAggregateToll(Request $request, int $fastagAccount): JsonResponse
@@ -284,18 +390,22 @@ class Phase4EController extends Controller
             'plaza_name' => ['nullable', 'string', 'max:160'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $txn = $this->fastag->postAggregateToll(
-                (int) $this->tenant->companyId(),
-                $fastagAccount,
-                $data,
-                $request->user(),
-            );
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        // A retried request under the same key records the money once.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $fastagAccount): JsonResponse {
+            try {
+                $txn = $this->fastag->postAggregateToll(
+                    (int) $this->tenant->companyId(),
+                    $fastagAccount,
+                    $data,
+                    $request->user(),
+                );
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        }));
     }
 
     public function fastagRefund(Request $request, int $fastagAccount): JsonResponse
@@ -315,13 +425,17 @@ class Phase4EController extends Controller
             'external_transaction_id' => ['nullable', 'string', 'max:191'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $txn = $this->fastag->postRefund((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        // A retried request under the same key records the money once.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $fastagAccount): JsonResponse {
+            try {
+                $txn = $this->fastag->postRefund((int) $this->tenant->companyId(), $fastagAccount, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['fastag_transaction' => $this->fastagTxn($txn)], status: 201);
+        }));
     }
 
     public function salaryHistory(Request $request, int $driver): JsonResponse
@@ -364,6 +478,60 @@ class Phase4EController extends Controller
         return ApiResponse::success(['salary_history' => ['id' => $row->id]], status: 201);
     }
 
+    public function storeSalaryAdvance(Request $request, int $driver): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'driver_salary')) {
+            return $deny;
+        }
+        $data = $request->validate([
+            'amount' => ['required', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
+            'advance_date' => ['required', 'date_format:Y-m-d'],
+            'payment_account_id' => ['required', 'integer'],
+            'client_uuid' => ['nullable', 'uuid'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return DB::transaction(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driver): JsonResponse {
+            try {
+                $advance = $this->salary->recordAdvance((int) $this->tenant->companyId(), $driver, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['driver_salary_advance' => [
+                'id' => $advance->id,
+                'amount' => Money::toApiString($advance->amount),
+                'journal_entry_id' => $advance->journal_entry_id,
+            ]], status: 201);
+        }));
+    }
+
+    public function allocateSalaryAdvance(Request $request, int $driverSalaryAdvance): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'driver_salary')) {
+            return $deny;
+        }
+        $data = $request->validate([
+            'salary_record_id' => ['required', 'integer'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
+            'allocation_date' => ['required', 'date_format:Y-m-d'],
+            'client_uuid' => ['nullable', 'uuid'],
+        ]);
+
+        return DB::transaction(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driverSalaryAdvance): JsonResponse {
+            try {
+                $allocation = $this->salary->allocateAdvance((int) $this->tenant->companyId(), $driverSalaryAdvance, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success([
+                'allocation' => ['id' => $allocation->id, 'amount' => Money::toApiString($allocation->amount)],
+                'driver_salary_record' => $this->salaryRecord(DriverSalaryRecord::query()->findOrFail($allocation->driver_salary_record_id)),
+            ], status: 201);
+        }));
+    }
+
     public function accrueSalary(Request $request): JsonResponse
     {
         if ($deny = $this->denyManage($request, 'driver_salary')) {
@@ -401,21 +569,25 @@ class Phase4EController extends Controller
             'client_uuid' => ['nullable', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $payment = $this->salary->paySalary((int) $this->tenant->companyId(), $driverSalaryRecord, $data, $request->user());
-            $record = DriverSalaryRecord::query()->findOrFail($driverSalaryRecord);
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success([
-            'driver_salary_payment' => [
-                'id' => $payment->id,
-                'amount' => Money::toApiString($payment->amount),
-                'journal_entry_id' => $payment->journal_entry_id,
-            ],
-            'driver_salary_record' => $this->salaryRecord($record->fresh() ?? $record),
-        ], status: 201);
+        // A retry with the same Idempotency-Key replays the first answer instead of paying again.
+        return DB::transaction(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driverSalaryRecord) {
+            try {
+                $payment = $this->salary->paySalary((int) $this->tenant->companyId(), $driverSalaryRecord, $data, $request->user());
+                $record = DriverSalaryRecord::query()->findOrFail($driverSalaryRecord);
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success([
+                'driver_salary_payment' => [
+                    'id' => $payment->id,
+                    'amount' => Money::toApiString($payment->amount),
+                    'journal_entry_id' => $payment->journal_entry_id,
+                ],
+                'driver_salary_record' => $this->salaryRecord($record->fresh() ?? $record),
+            ], status: 201);
+        }));
     }
 
     public function accrueCompensation(Request $request, int $compensationEntry): JsonResponse
@@ -443,13 +615,38 @@ class Phase4EController extends Controller
             'amount' => ['nullable', 'string'],
             'client_uuid' => ['nullable', 'uuid'],
         ]);
-        try {
-            $entry = $this->compensation->pay((int) $this->tenant->companyId(), $compensationEntry, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['driver_compensation_entry' => $this->compEntry($entry)]);
+        // A retry with the same Idempotency-Key replays the first answer instead of paying again.
+        return DB::transaction(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $compensationEntry) {
+            try {
+                $entry = $this->compensation->pay((int) $this->tenant->companyId(), $compensationEntry, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['driver_compensation_entry' => $this->compEntry($entry)]);
+        }));
+    }
+
+    public function reverseSettlement(Request $request, int $driverAdvanceSettlement): JsonResponse
+    {
+        if ($deny = $this->denyManage($request, 'driver_settlements')) {
+            return $deny;
+        }
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+            'reversal_date' => ['nullable', 'date'],
+        ]);
+
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driverAdvanceSettlement): JsonResponse {
+            try {
+                $row = $this->advances->reverseSettlement((int) $this->tenant->companyId(), $driverAdvanceSettlement, $data['reason'], $data['reversal_date'] ?? null, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['driver_advance_settlement' => ['id' => $row->id, 'posting_status' => $row->posting_status]]);
+        });
     }
 
     public function postAdvance(Request $request, int $tripAdvance): JsonResponse
@@ -458,18 +655,27 @@ class Phase4EController extends Controller
             return $deny;
         }
         $data = $request->validate(['payment_account_id' => ['required', 'integer']]);
-        try {
-            $adv = $this->advances->postIssuance((int) $this->tenant->companyId(), $tripAdvance, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['trip_advance' => [
-            'id' => $adv->id,
-            'amount' => Money::toApiString($adv->amount),
-            'posting_status' => $adv->posting_status,
-            'journal_entry_id' => $adv->journal_entry_id,
-        ]]);
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $tripAdvance): JsonResponse {
+            try {
+                $adv = $this->advances->postIssuance((int) $this->tenant->companyId(), $tripAdvance, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['trip_advance' => [
+                'id' => $adv->id,
+                'amount' => Money::toApiString($adv->amount),
+                'posting_status' => $adv->posting_status,
+                'journal_entry_id' => $adv->journal_entry_id,
+            ]]);
+        }));
+    }
+
+    /** The user gives up on an unconfirmed money entry sent under an Idempotency-Key. */
+    public function cancelSubmission(Request $request, string $key): JsonResponse
+    {
+        return $this->retryContention(fn () => ApiResponse::success($this->idempotency->cancel($request->user(), $key)));
     }
 
     public function postAdvanceSettlement(Request $request, int $trip): JsonResponse
@@ -483,23 +689,27 @@ class Phase4EController extends Controller
             'record_return' => ['nullable', 'boolean'],
             'return_amount' => ['nullable', 'string'],
         ]);
-        try {
-            $settlement = $this->advances->postSettlement((int) $this->tenant->companyId(), $trip, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['driver_advance_settlement' => [
-            'id' => $settlement->id,
-            'utilized_amount' => Money::toApiString($settlement->utilized_amount),
-            'returned_amount' => Money::toApiString($settlement->returned_amount),
-            'reimbursement_payable_amount' => Money::toApiString($settlement->reimbursement_payable_amount),
-            'outstanding_amount' => Money::toApiString($settlement->outstanding_amount),
-            'posting_status' => $settlement->posting_status,
-            'utilization_journal_entry_id' => $settlement->utilization_journal_entry_id,
-            'return_journal_entry_id' => $settlement->return_journal_entry_id,
-            'reimbursement_accrual_journal_entry_id' => $settlement->reimbursement_accrual_journal_entry_id,
-        ]]);
+        // A retried request under the same key records the money once.
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $trip): JsonResponse {
+            try {
+                $settlement = $this->advances->postSettlement((int) $this->tenant->companyId(), $trip, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['driver_advance_settlement' => [
+                'id' => $settlement->id,
+                'utilized_amount' => Money::toApiString($settlement->utilized_amount),
+                'returned_amount' => Money::toApiString($settlement->returned_amount),
+                'reimbursement_payable_amount' => Money::toApiString($settlement->reimbursement_payable_amount),
+                'outstanding_amount' => Money::toApiString($settlement->outstanding_amount),
+                'posting_status' => $settlement->posting_status,
+                'utilization_journal_entry_id' => $settlement->utilization_journal_entry_id,
+                'return_journal_entry_id' => $settlement->return_journal_entry_id,
+                'reimbursement_accrual_journal_entry_id' => $settlement->reimbursement_accrual_journal_entry_id,
+            ]]);
+        });
     }
 
     public function payReimbursement(Request $request, int $driverAdvanceSettlement): JsonResponse
@@ -514,21 +724,25 @@ class Phase4EController extends Controller
             'client_uuid' => ['nullable', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $event = $this->advances->payReimbursement(
-                (int) $this->tenant->companyId(),
-                $driverAdvanceSettlement,
-                $data,
-                $request->user(),
-            );
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['reimbursement_event' => [
-            'id' => $event->id,
-            'amount' => Money::toApiString($event->amount),
-        ]], status: 201);
+        // A retried request under the same key records the money once.
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driverAdvanceSettlement): JsonResponse {
+            try {
+                $event = $this->advances->payReimbursement(
+                    (int) $this->tenant->companyId(),
+                    $driverAdvanceSettlement,
+                    $data,
+                    $request->user(),
+                );
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['reimbursement_event' => [
+                'id' => $event->id,
+                'amount' => Money::toApiString($event->amount),
+            ]], status: 201);
+        });
     }
 
     public function storeFixedExpense(Request $request): JsonResponse
@@ -674,6 +888,11 @@ class Phase4EController extends Controller
     {
         return [
             'id' => $txn->id,
+            'company_id' => $txn->company_id,
+            'client_uuid' => $txn->client_uuid,
+            'fastag_account_id' => $txn->fastag_account_id,
+            'payment_account_id' => $txn->payment_account_id,
+            'transaction_date' => $txn->transaction_date?->toDateString(),
             'type' => $txn->transaction_type->value,
             'source' => $txn->source,
             'granularity' => $txn->granularity,
@@ -696,6 +915,7 @@ class Phase4EController extends Controller
             'gross_amount' => Money::toApiString($r->gross_amount),
             'payable_amount' => Money::toApiString($r->payable_amount),
             'paid_amount' => Money::toApiString($r->paid_amount),
+            'advance_allocated_amount' => Money::toApiString($r->advance_allocated_amount ?? '0'),
             'outstanding_amount' => Money::toApiString($r->outstanding_amount),
             'status' => $r->status,
             'accrual_journal_entry_id' => $r->accrual_journal_entry_id,

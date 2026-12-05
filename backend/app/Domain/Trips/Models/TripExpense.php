@@ -35,6 +35,10 @@ class TripExpense extends CompanyScopedModel
         'allocation_scope',
         'expense_category_id',
         'amount',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+        'rejection_reason',
         'expense_name',
         'expense_description',
         'expense_date',
@@ -49,6 +53,25 @@ class TripExpense extends CompanyScopedModel
         'updated_by',
     ];
 
+    public const PENDING = 'pending';
+
+    public const APPROVED = 'approved';
+
+    public const REJECTED = 'rejected';
+
+    /** Only approved expenses are actual expenses: totals, profit and settlement use this. */
+    public function scopeApproved(Builder $query): void
+    {
+        $query->where('approval_status', self::APPROVED);
+    }
+
+    /** A posted or settled expense is accounting history and is never changed in place. */
+    public function isLocked(): bool
+    {
+        return $this->journal_entry_id !== null || $this->settled_against_advance
+            || in_array((string) $this->posting_status, ['posted', 'posted_via_fastag'], true);
+    }
+
     protected function casts(): array
     {
         return [
@@ -56,6 +79,7 @@ class TripExpense extends CompanyScopedModel
             'expense_date' => 'date',
             'allocation_scope' => AllocationScope::class,
             'settled_against_advance' => 'boolean',
+            'approved_at' => 'datetime',
         ];
     }
 

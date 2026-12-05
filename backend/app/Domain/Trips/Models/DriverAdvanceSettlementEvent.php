@@ -16,7 +16,7 @@ class DriverAdvanceSettlementEvent extends CompanyScopedModel
         'settlement_id',
         'event_type',
         'amount',
-        'payment_mode',
+        'payment_mode', 'journal_entry_id', 'payment_account_id',
         'event_date',
         'trip_advance_id',
         'trip_expense_id',

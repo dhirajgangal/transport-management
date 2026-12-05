@@ -64,8 +64,12 @@ class CompanySubscriptionController extends Controller
         ]);
     }
 
-    public function usage(): JsonResponse
+    public function usage(Request $request): JsonResponse
     {
+        if (! $this->canReadBilling($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed.', 403);
+        }
+
         $snap = $this->entitlements->snapshot((int) $this->tenant->companyId());
 
         return ApiResponse::success([
@@ -88,9 +92,9 @@ class CompanySubscriptionController extends Controller
         }
         $data = $request->validate([
             'plan_id' => ['required', 'integer'],
-            'trial_days' => ['nullable', 'integer', 'min:1', 'max:365'],
         ]);
 
+        // The trial length is the plan's. Only the platform may choose or extend it.
         try {
             $sub = $this->lifecycle->startTrial((int) $this->tenant->companyId(), (int) $data['plan_id'], $request->user(), $data);
         } catch (SaaSException $e) {
@@ -166,8 +170,12 @@ class CompanySubscriptionController extends Controller
         ], status: 201);
     }
 
-    public function paymentStatus(string $uuid): JsonResponse
+    public function paymentStatus(Request $request, string $uuid): JsonResponse
     {
+        if (! $this->canReadBilling($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed.', 403);
+        }
+
         $attempt = SaasPaymentAttempt::query()
             ->where('company_id', (int) $this->tenant->companyId())
             ->where('uuid', $uuid)
@@ -219,6 +227,10 @@ class CompanySubscriptionController extends Controller
 
     public function invoices(Request $request): JsonResponse
     {
+        if (! $this->canReadBilling($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed.', 403);
+        }
+
         $rows = SaasInvoice::query()
             ->where('company_id', (int) $this->tenant->companyId())
             ->orderByDesc('id')
@@ -227,6 +239,12 @@ class CompanySubscriptionController extends Controller
             ->map(fn (SaasInvoice $i) => $this->serializeInvoice($i));
 
         return ApiResponse::success(['invoices' => $rows]);
+    }
+
+    private function canReadBilling(Request $request): bool
+    {
+        return $this->access->can($request->user(), 'subscription.read')
+            || $this->access->can($request->user(), 'company.settings.manage');
     }
 
     private function requireCurrentSubscription(): SaasSubscription
@@ -283,6 +301,7 @@ class CompanySubscriptionController extends Controller
             'uuid' => $s->uuid,
             'status' => $s->status->value,
             'plan_id' => $s->saas_plan_id,
+            'plan_name' => $s->plan?->name,
             'plan_version_id' => $s->saas_plan_version_id,
             'billing_interval' => $s->billing_interval?->value,
             'currency' => $s->currency,

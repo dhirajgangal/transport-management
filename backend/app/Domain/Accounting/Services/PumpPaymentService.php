@@ -21,6 +21,7 @@ final class PumpPaymentService
         private readonly JournalPoster $poster,
         private readonly JournalReversalService $reversals,
         private readonly AuditLogger $auditLogger,
+        private readonly PostingIntent $intents,
     ) {}
 
     /**
@@ -32,7 +33,7 @@ final class PumpPaymentService
      *     amount: string,
      *     payment_method?: string|null,
      *     transaction_reference?: string|null,
-     *     client_uuid?: string|null,
+     *     client_uuid: string,
      *     notes?: string|null,
      *     allocations?: list<array{payable_id: int, amount: string}>
      * }  $data
@@ -46,6 +47,23 @@ final class PumpPaymentService
                 throw new AccountingException('Payment amount must be positive.', 'invalid_payment_amount', 422);
             }
 
+            $clientUuid = (string) $data['client_uuid'];
+            $intent = PostingIntent::hash([
+                (int) $actor->id,
+                (int) $data['fuel_pump_id'],
+                (int) $data['payment_account_id'],
+                (string) $data['payment_date'],
+                $amount,
+                null,
+                $data['payment_method'] ?? null,
+                $data['transaction_reference'] ?? null,
+                $data['notes'] ?? null,
+                array_map(fn (array $row): array => [(int) $row['payable_id'], Money::normalize((string) $row['amount'])], array_values($data['allocations'] ?? [])),
+            ]);
+            if ($this->intents->posted($companyId, 'pump_payment', $clientUuid, 'post', $intent)) {
+                return PumpPayment::query()->where('company_id', $companyId)->where('client_uuid', $clientUuid)->firstOrFail();
+            }
+
             $pump = FuelPump::query()->where('company_id', $companyId)->whereKey($data['fuel_pump_id'])->firstOrFail();
             $paymentAccount = PaymentAccount::query()
                 ->where('company_id', $companyId)
@@ -55,7 +73,7 @@ final class PumpPaymentService
             $allocations = $data['allocations'] ?? [];
             $allocatedTotal = '0.00';
             foreach ($allocations as $row) {
-                $allocatedTotal = Money::add($allocatedTotal, Money::normalize((string) $row['amount']));
+                $allocatedTotal = Money::add($allocatedTotal, self::positive((string) $row['amount']));
             }
             if (Money::compare($allocatedTotal, $amount) === 1) {
                 throw new AccountingException('Allocated amount exceeds payment amount.', 'allocation_exceeds_payment', 422);
@@ -83,15 +101,17 @@ final class PumpPaymentService
                 'company_id' => $companyId,
                 'accounting_date' => (string) $data['payment_date'],
                 'source_type' => 'pump_payment',
-                'source_id' => (string) ($data['client_uuid'] ?? uniqid('pp_', true)),
+                'source_id' => $clientUuid,
+                'payload_hash' => $intent,
                 'purpose' => 'post',
+                'operation_key' => $clientUuid,
                 'description' => 'Pump payment '.$pump->name,
                 'lines' => $lines,
             ], $actor);
 
             $payment = PumpPayment::query()->create([
                 'company_id' => $companyId,
-                'client_uuid' => $data['client_uuid'] ?? null,
+                'client_uuid' => $clientUuid,
                 'fuel_pump_id' => $pump->id,
                 'payment_account_id' => $paymentAccount->id,
                 'payment_date' => $data['payment_date'],
@@ -118,15 +138,20 @@ final class PumpPaymentService
         });
     }
 
-    public function allocate(PumpPayment $payment, int $payableId, string $amount, User $actor): PumpPayment
+    public function allocate(PumpPayment $payment, int $payableId, string $amount, string $clientUuid, User $actor): PumpPayment
     {
-        return DB::transaction(function () use ($payment, $payableId, $amount, $actor) {
+        return DB::transaction(function () use ($payment, $payableId, $amount, $clientUuid, $actor) {
             $locked = PumpPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $allocAmount = self::positive($amount);
+            $companyId = (int) $locked->company_id;
+            $intent = PostingIntent::hash([(int) $locked->id, $payableId, $allocAmount]);
+            if ($this->intents->posted($companyId, 'pump_payment_allocation', $clientUuid, 'allocate', $intent)) {
+                return $locked;
+            }
             if ($locked->status === DocumentStatus::Reversed) {
                 throw new AccountingException('Cannot allocate a reversed payment.', 'payment_reversed', 422);
             }
 
-            $allocAmount = Money::normalize($amount);
             if (Money::compare($allocAmount, Money::toApiString($locked->unallocated_amount)) === 1) {
                 throw new AccountingException('Allocation exceeds unallocated payment amount.', 'allocation_exceeds_unallocated', 422);
             }
@@ -137,6 +162,8 @@ final class PumpPaymentService
             $locked->unallocated_amount = Money::subtract(Money::toApiString($locked->amount), Money::toApiString($locked->allocated_amount));
             $locked->updated_by = $actor->id;
             $locked->save();
+            // The payment already debited the pump ledger, so an allocation posts no journal of its own.
+            $this->intents->record($companyId, 'pump_payment_allocation', $clientUuid, 'allocate', $intent);
 
             return $locked->fresh();
         });
@@ -232,5 +259,15 @@ final class PumpPaymentService
         $payable->save();
 
         return $allocation;
+    }
+
+    private static function positive(string $amount): string
+    {
+        $normalized = Money::normalize($amount);
+        if (! Money::isPositive($normalized)) {
+            throw new AccountingException('Allocation amount must be positive.', 'invalid_allocation_amount', 422);
+        }
+
+        return $normalized;
     }
 }

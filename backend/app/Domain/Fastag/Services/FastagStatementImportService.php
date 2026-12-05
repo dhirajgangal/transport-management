@@ -11,6 +11,7 @@ use App\Domain\Fastag\Models\FastagStatementMappingProfile;
 use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -90,7 +91,9 @@ final class FastagStatementImportService
 
             $accountId = isset($options['fastag_account_id']) ? (int) $options['fastag_account_id'] : null;
             if ($accountId !== null) {
-                FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->firstOrFail();
+                if (FastagAccount::query()->where('company_id', $companyId)->whereKey($accountId)->firstOrFail()->status === 'closed') {
+                    throw new AccountingException('This FASTag wallet is closed.', 'fastag_account_closed', 422);
+                }
             }
 
             $duplicate = FastagStatementImport::query()
@@ -169,8 +172,12 @@ final class FastagStatementImportService
      */
     public function preview(FastagStatementImport $import, User $actor, ?int $profileId = null, array $columnMapOverride = []): FastagStatementImport
     {
+        if ($import->status === 'staged') {
+            throw new AccountingException('This statement is already staged.', 'fastag_statement_already_staged', 422);
+        }
         $profile = $this->resolveProfile($import->company_id, $profileId ?? $import->mapping_profile_id);
-        $map = $columnMapOverride !== [] ? $columnMapOverride : ($profile->column_map ?? []);
+        $custom = $columnMapOverride !== [] ? $columnMapOverride : ($import->preview['column_map'] ?? []);
+        $map = $custom !== [] ? $custom : ($profile->column_map ?? []);
         $path = Storage::disk($import->disk)->path($import->storage_path);
         $matrix = $this->readMatrix($path, $import->file_format, self::MAX_ROWS + 1);
         $headers = array_map(fn ($h) => trim((string) $h), $matrix[0] ?? []);
@@ -192,6 +199,7 @@ final class FastagStatementImportService
             'preview' => array_merge($import->preview ?? [], [
                 'headers' => $headers,
                 'resolved_indexes' => $resolved,
+                'column_map' => $custom,
                 'mapped_sample' => $previewRows,
             ]),
             'updated_by' => $actor->id,
@@ -200,9 +208,29 @@ final class FastagStatementImportService
         return $import->fresh();
     }
 
+    /** Counts and row problems exactly as staging would find them, keeping nothing. */
+    public function dryRun(FastagStatementImport $import, User $actor): FastagStatementImport
+    {
+        DB::beginTransaction();
+        try {
+            $result = $this->validateAndStage($import, $actor);
+        } finally {
+            DB::rollBack();
+        }
+        $result->setAttribute('status', 'validated');
+
+        return $result;
+    }
+
     public function validateAndStage(FastagStatementImport $import, User $actor): FastagStatementImport
     {
-        if ($import->duplicate_content) {
+        $alreadyImported = $import->status !== 'staged' && FastagStatementImport::query()
+            ->where('company_id', $import->company_id)
+            ->where('content_sha256', $import->content_sha256)
+            ->where('id', '!=', $import->id)
+            ->where('status', 'staged')
+            ->exists();
+        if ($alreadyImported) {
             throw new AccountingException(
                 'Duplicate statement content fingerprint. Retry after review or use a different file.',
                 'fastag_statement_duplicate_file',
@@ -218,7 +246,11 @@ final class FastagStatementImportService
         }
 
         $headers = array_map(fn ($h) => trim((string) $h), $matrix[0] ?? []);
-        $resolved = $this->resolveHeaderIndexes($headers, $profile->column_map ?? []);
+        $custom = $import->preview['column_map'] ?? [];
+        $resolved = $this->resolveHeaderIndexes($headers, $custom !== [] ? $custom : ($profile->column_map ?? []));
+        if (! isset($resolved['transaction_at']) || ! (isset($resolved['amount']) || isset($resolved['debit']) || isset($resolved['credit']))) {
+            throw new AccountingException('Map the date and amount columns first.', 'fastag_statement_mapping_incomplete', 422);
+        }
         $issues = [];
         $staged = 0;
         $minDate = null;
@@ -239,6 +271,25 @@ final class FastagStatementImportService
                 $norm = $this->normalizer->normalizeRow($assoc, $profile->timezone ?? 'Asia/Kolkata');
                 if (($norm['amount'] ?? '0.00') === '0.00' && empty($norm['external_transaction_id'])) {
                     $issues[] = ['row' => $rowNum, 'code' => 'empty_or_zero', 'message' => 'Empty/zero row skipped.'];
+
+                    continue;
+                }
+
+                if ($norm['transaction_at'] === null || ($norm['amount'] ?? '0.00') === '0.00') {
+                    $issues[] = ['row' => $rowNum, 'code' => $norm['transaction_at'] === null ? 'missing_date' : 'empty_or_zero', 'message' => 'Row has no usable date or amount.'];
+
+                    continue;
+                }
+                // Without a bank transaction id, the same wallet, time, amount and plaza in another file is the same row.
+                if (empty($norm['external_transaction_id']) && $locked->fastag_account_id !== null && FastagStagedTransaction::query()
+                    ->where('company_id', $locked->company_id)
+                    ->where('fastag_account_id', $locked->fastag_account_id)
+                    ->where('statement_import_id', '!=', $locked->id)
+                    ->where('amount', $norm['amount'])
+                    ->where('transaction_at', $norm['transaction_at'])
+                    ->where('plaza_name', $norm['plaza_name'])
+                    ->exists()) {
+                    $issues[] = ['row' => $rowNum, 'code' => 'duplicate_row', 'message' => 'Already imported from an earlier statement.'];
 
                     continue;
                 }
@@ -296,9 +347,7 @@ final class FastagStatementImportService
                         'debit_credit' => $norm['debit_credit'],
                         'transaction_at' => $norm['transaction_at'],
                         'provider_posted_at' => $norm['provider_posted_at'],
-                        'accounting_date' => $norm['transaction_at'] !== null
-                            ? substr((string) $norm['transaction_at'], 0, 10)
-                            : null,
+                        'accounting_date' => substr((string) $norm['transaction_at'], 0, 10),
                         'original_reference' => $norm['original_reference'],
                         'provider_status' => $norm['provider_status'],
                         'source_evidence_ref' => 'statement://'.$locked->uuid.'/row/'.$rowNum,
@@ -312,16 +361,14 @@ final class FastagStatementImportService
                         'journal_created' => false,
                     ]);
                     $staged++;
-                    if ($norm['transaction_at'] !== null) {
-                        $d = substr((string) $norm['transaction_at'], 0, 10);
-                        $minDate = $minDate === null || $d < $minDate ? $d : $minDate;
-                        $maxDate = $maxDate === null || $d > $maxDate ? $d : $maxDate;
-                    }
+                    $d = substr((string) $norm['transaction_at'], 0, 10);
+                    $minDate = $minDate === null || $d < $minDate ? $d : $minDate;
+                    $maxDate = $maxDate === null || $d > $maxDate ? $d : $maxDate;
                 } catch (\Throwable $e) {
                     $issues[] = [
                         'row' => $rowNum,
-                        'code' => 'stage_failed',
-                        'message' => 'Duplicate or invalid staged row: '.$e->getMessage(),
+                        'code' => $e instanceof UniqueConstraintViolationException ? 'duplicate_row' : 'stage_failed',
+                        'message' => $e instanceof UniqueConstraintViolationException ? 'Already imported.' : 'The row could not be staged.',
                     ];
                 }
             }

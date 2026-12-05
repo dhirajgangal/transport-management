@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Operations;
 
 use App\Domain\Fleet\Enums\OdometerSource;
+use App\Domain\Fleet\Models\DriverVehicleAssignment;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleOdometerLog;
 use App\Domain\Fleet\Services\OdometerService;
@@ -34,6 +35,9 @@ class OdometerLogController extends Controller
         }
 
         $model = Vehicle::query()->findOrFail($vehicle);
+        if ($deny = $this->denyUnassignedDriver($request, $model)) {
+            return $deny;
+        }
         $logs = VehicleOdometerLog::query()
             ->where('vehicle_id', $model->id)
             ->orderByDesc('recorded_at')
@@ -97,6 +101,18 @@ class OdometerLogController extends Controller
         ], status: 201);
     }
 
+    /** A driver sees only the vehicle they are assigned to now. */
+    private function denyUnassignedDriver(Request $request, Vehicle $vehicle): ?JsonResponse
+    {
+        if (! $this->access->isDriver($request->user())) {
+            return null;
+        }
+        $assigned = DriverVehicleAssignment::query()->where('vehicle_id', $vehicle->id)
+            ->where('driver_id', $this->access->driverProfileId($request->user()))->whereNull('assigned_to')->exists();
+
+        return $assigned ? null : ApiResponse::error('forbidden', 'Not your vehicle.', 403);
+    }
+
     public function fuelMileage(Request $request, int $vehicle): JsonResponse
     {
         if (! $this->access->canManageDiesel($request->user()) && ! $this->access->canReadTrips($request->user())) {
@@ -108,6 +124,9 @@ class OdometerLogController extends Controller
         }
 
         $model = Vehicle::query()->findOrFail($vehicle);
+        if ($deny = $this->denyUnassignedDriver($request, $model)) {
+            return $deny;
+        }
         $toEntryId = $request->filled('to_entry_id') ? $request->integer('to_entry_id') : null;
 
         try {

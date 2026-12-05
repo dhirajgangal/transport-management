@@ -46,7 +46,7 @@ case "$step" in
   # Attempts one TCP connection under the database rule. Only the allowed port may succeed.
   canary) /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" -r '$s=@fsockopen("127.0.0.1",(int)$argv[1],$e,$m,3); echo $s ? "connected" : "refused: $m ($e)", PHP_EOL;' "${1:?port}" ;;
   db) backend_env /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" "$here/artisan.php" "$@" ;;
-  seed|seed-c32|state|race) backend_env /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" "$here/$step.php" "$@" ;;
+  seed|seed-c32|seed-gps|seed-accounting|state|race) backend_env /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" "$here/$step.php" "$@" ;;
   api) backend_env /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" -S "127.0.0.1:$api_port" -t "$repo/backend/public" "$here/router.php" ;;
   # Targeted PHPUnit on the disposable server. The generated config replaces phpunit.xml's port 3306.
   test)
@@ -64,6 +64,23 @@ case "$step" in
         APP_CONFIG_CACHE="$C31_WORK/no-config-cache.php" \
         DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT="$db_port" DB_DATABASE=transportpro_c31_phpunit DB_URL= DB_SOCKET= DB_USERNAME=root DB_PASSWORD= \
         C31_ENV_DIR="$C31_WORK/env" C31_STORAGE="$C31_WORK/storage" C31_DATADIR="$C31_DATADIR" \
+        /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" vendor/bin/phpunit -c "$config" --do-not-cache-result "$file"
+    done ;;
+  # Same sandbox and server; only the database name differs, because the concurrency tests require it.
+  concurrency)
+    config="$C31_WORK/phpunit-concurrency.xml"
+    sed -e "s|bootstrap=\"vendor/autoload.php\"|bootstrap=\"$here/concurrency-bootstrap.php\"|" \
+      -e "s|<directory>tests/|<directory>$repo/backend/tests/|" -e "s|<directory>app</directory>|<directory>$repo/backend/app</directory>|" \
+      -e 's|name="DB_PORT" value="3306"|name="DB_PORT" value="33417" force="true"|' \
+      "$repo/backend/phpunit.xml" > "$config"
+    if grep -q '3306' "$config"; then echo "ISOLATION GUARD: generated config still names the shared server" >&2; exit 97; fi
+    cd "$repo/backend"
+    for file in "$@"; do
+      env -i PATH="/usr/bin:/bin" HOME="$C31_WORK/home" APP_ENV=testing APP_KEY="$(cat "$C31_WORK/app.key")" LOG_CHANNEL=null \
+        APP_CONFIG_CACHE="$C31_WORK/no-config-cache.php" \
+        DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT="$db_port" DB_DATABASE=transportpro_testing DB_URL= DB_SOCKET= DB_USERNAME=root DB_PASSWORD= DB_ENGINE=InnoDB \
+        CACHE_STORE=array SESSION_DRIVER=array QUEUE_CONNECTION=sync MAIL_MAILER=array BCRYPT_ROUNDS=4 \
+        C31_DATADIR="$C31_DATADIR" \
         /usr/bin/sandbox-exec -p "$db_rule" "$php_bin" vendor/bin/phpunit -c "$config" --do-not-cache-result "$file"
     done ;;
   web) /usr/bin/sandbox-exec -p "$(profile "$api_port")" "$node_bin" "$here/web.mjs" "${1:?dist directory}" ;;

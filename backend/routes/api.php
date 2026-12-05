@@ -42,11 +42,13 @@ use App\Http\Controllers\Api\V1\Masters\VehicleController;
 use App\Http\Controllers\Api\V1\Masters\VehicleGroupController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MembershipController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\Operations\AttachmentController;
 use App\Http\Controllers\Api\V1\Operations\DashboardController;
 use App\Http\Controllers\Api\V1\Operations\DieselEntryController;
 use App\Http\Controllers\Api\V1\Operations\DriverCompensationController;
 use App\Http\Controllers\Api\V1\Operations\DriverOperationsController;
+use App\Http\Controllers\Api\V1\Operations\DriverPayController;
 use App\Http\Controllers\Api\V1\Operations\FreightQuoteController;
 use App\Http\Controllers\Api\V1\Operations\OdometerLogController;
 use App\Http\Controllers\Api\V1\Operations\TripController;
@@ -137,11 +139,18 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
 
         Route::get('/memberships', [MembershipController::class, 'index']);
         Route::post('/memberships/select', [MembershipController::class, 'select']);
+        Route::get('/memberships/invitations', [MembershipController::class, 'invitations']);
+        Route::post('/memberships/invitations/{membership}/accept', [MembershipController::class, 'accept'])->whereNumber('membership');
+        Route::post('/memberships/invitations/{membership}/decline', [MembershipController::class, 'decline'])->whereNumber('membership');
     });
 
-    Route::middleware(['auth:sanctum', 'account.active', 'tenant'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'account.active', 'tenant', 'subscription.records'])->group(function (): void {
         Route::post('/memberships/invite', [MembershipController::class, 'invite'])
             ->middleware('subscription:,users');
+
+        Route::get('/memberships/team', [MembershipController::class, 'team']);
+        Route::patch('/memberships/{membership}', [MembershipController::class, 'changeRole'])->whereNumber('membership');
+        Route::delete('/memberships/{membership}', [MembershipController::class, 'revoke'])->whereNumber('membership');
 
         Route::get('/company', [CompanyController::class, 'show']);
         Route::patch('/company', [CompanyController::class, 'update']);
@@ -169,6 +178,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/vehicle-types', [SupportingMasterController::class, 'vehicleTypesStore']);
         Route::patch('/vehicle-types/{vehicleType}', [SupportingMasterController::class, 'vehicleTypesUpdate'])
             ->whereNumber('vehicleType');
+        Route::post('/vehicle-types/{vehicleType}/restore', [SupportingMasterController::class, 'vehicleTypesRestore'])->whereNumber('vehicleType');
         Route::delete('/vehicle-types/{vehicleType}', [SupportingMasterController::class, 'vehicleTypesArchive'])
             ->whereNumber('vehicleType');
 
@@ -178,7 +188,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])->whereNumber('vehicle');
         Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update'])->whereNumber('vehicle');
         Route::delete('/vehicles/{vehicle}', [VehicleController::class, 'archive'])->whereNumber('vehicle');
-        Route::post('/vehicles/{vehicle}/restore', [VehicleController::class, 'restore'])->whereNumber('vehicle');
+        Route::post('/vehicles/{vehicle}/restore', [VehicleController::class, 'restore'])
+            ->middleware('subscription:vehicles.manage,vehicles')->whereNumber('vehicle');
         Route::post('/vehicles/{vehicle}/assign-driver', [VehicleController::class, 'assignDriver'])->whereNumber('vehicle');
         Route::post('/vehicles/{vehicle}/unassign-driver', [VehicleController::class, 'unassignDriver'])->whereNumber('vehicle');
         Route::get('/vehicles/{vehicle}/assignments', [VehicleController::class, 'assignmentHistory'])->whereNumber('vehicle');
@@ -193,6 +204,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::patch('/drivers/{driver}', [DriverController::class, 'update'])->whereNumber('driver');
         Route::delete('/drivers/{driver}', [DriverController::class, 'archive'])->whereNumber('driver');
+        Route::post('/drivers/{driver}/restore', [DriverController::class, 'restore'])
+            ->middleware('subscription:drivers.manage,drivers')->whereNumber('driver');
         Route::post('/drivers/{driver}/create-login', [DriverController::class, 'createLogin'])->whereNumber('driver');
         Route::get('/drivers/{driver}/documents', [DocumentController::class, 'listDriverDocuments'])->whereNumber('driver');
         Route::post('/drivers/{driver}/documents', [DocumentController::class, 'uploadDriverDocument'])->whereNumber('driver');
@@ -201,12 +214,14 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/parties', [PartyController::class, 'store']);
         Route::get('/parties/{party}', [PartyController::class, 'show'])->whereNumber('party');
         Route::patch('/parties/{party}', [PartyController::class, 'update'])->whereNumber('party');
+        Route::post('/parties/{party}/restore', [PartyController::class, 'restore'])->whereNumber('party');
         Route::delete('/parties/{party}', [PartyController::class, 'archive'])->whereNumber('party');
 
         Route::get('/fuel-pumps', [FuelPumpController::class, 'index']);
         Route::post('/fuel-pumps', [FuelPumpController::class, 'store']);
         Route::get('/fuel-pumps/{fuelPump}', [FuelPumpController::class, 'show'])->whereNumber('fuelPump');
         Route::patch('/fuel-pumps/{fuelPump}', [FuelPumpController::class, 'update'])->whereNumber('fuelPump');
+        Route::post('/fuel-pumps/{fuelPump}/restore', [FuelPumpController::class, 'restore'])->whereNumber('fuelPump');
         Route::delete('/fuel-pumps/{fuelPump}', [FuelPumpController::class, 'archive'])->whereNumber('fuelPump');
         Route::get('/fuel-pumps/{fuelPump}/rates', [FuelPumpController::class, 'rates'])->whereNumber('fuelPump');
         Route::post('/fuel-pumps/{fuelPump}/rates', [FuelPumpController::class, 'storeRate'])->whereNumber('fuelPump');
@@ -216,14 +231,18 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/partners', [PartnerController::class, 'store']);
         Route::get('/partners/{partner}', [PartnerController::class, 'show'])->whereNumber('partner');
         Route::patch('/partners/{partner}', [PartnerController::class, 'update'])->whereNumber('partner');
+        Route::post('/partners/{partner}/restore', [PartnerController::class, 'restore'])->whereNumber('partner');
         Route::delete('/partners/{partner}', [PartnerController::class, 'archive'])->whereNumber('partner');
 
         Route::get('/vehicle-groups', [VehicleGroupController::class, 'index']);
         Route::post('/vehicle-groups', [VehicleGroupController::class, 'store']);
         Route::get('/vehicle-groups/{vehicleGroup}', [VehicleGroupController::class, 'show'])->whereNumber('vehicleGroup');
         Route::patch('/vehicle-groups/{vehicleGroup}', [VehicleGroupController::class, 'update'])->whereNumber('vehicleGroup');
+        Route::post('/vehicle-groups/{vehicleGroup}/restore', [VehicleGroupController::class, 'restore'])->whereNumber('vehicleGroup');
         Route::delete('/vehicle-groups/{vehicleGroup}', [VehicleGroupController::class, 'archive'])->whereNumber('vehicleGroup');
         Route::post('/vehicle-groups/{vehicleGroup}/members', [VehicleGroupController::class, 'addMember'])->whereNumber('vehicleGroup');
+        Route::post('/vehicle-groups/{vehicleGroup}/members/{member}/end', [VehicleGroupController::class, 'endMember'])
+            ->whereNumber('vehicleGroup')->whereNumber('member');
 
         Route::get('/entity-identity-maps', [EntityIdentityMapController::class, 'index']);
         Route::post('/entity-identity-maps', [EntityIdentityMapController::class, 'store']);
@@ -232,22 +251,26 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/expense-categories', [SupportingMasterController::class, 'expenseCategoriesStore']);
         Route::patch('/expense-categories/{expenseCategory}', [SupportingMasterController::class, 'expenseCategoriesUpdate'])
             ->whereNumber('expenseCategory');
+        Route::post('/expense-categories/{expenseCategory}/restore', [SupportingMasterController::class, 'expenseCategoriesRestore'])->whereNumber('expenseCategory');
         Route::delete('/expense-categories/{expenseCategory}', [SupportingMasterController::class, 'expenseCategoriesArchive'])
             ->whereNumber('expenseCategory');
 
         Route::get('/locations', [SupportingMasterController::class, 'locationsIndex']);
         Route::post('/locations', [SupportingMasterController::class, 'locationsStore']);
         Route::patch('/locations/{location}', [SupportingMasterController::class, 'locationsUpdate'])->whereNumber('location');
+        Route::post('/locations/{location}/restore', [SupportingMasterController::class, 'locationsRestore'])->whereNumber('location');
         Route::delete('/locations/{location}', [SupportingMasterController::class, 'locationsArchive'])->whereNumber('location');
 
         Route::get('/routes', [SupportingMasterController::class, 'routesIndex']);
         Route::post('/routes', [SupportingMasterController::class, 'routesStore']);
         Route::patch('/routes/{route}', [SupportingMasterController::class, 'routesUpdate'])->whereNumber('route');
+        Route::post('/routes/{route}/restore', [SupportingMasterController::class, 'routesRestore'])->whereNumber('route');
         Route::delete('/routes/{route}', [SupportingMasterController::class, 'routesArchive'])->whereNumber('route');
 
         Route::get('/materials', [SupportingMasterController::class, 'materialsIndex']);
         Route::post('/materials', [SupportingMasterController::class, 'materialsStore']);
         Route::patch('/materials/{material}', [SupportingMasterController::class, 'materialsUpdate'])->whereNumber('material');
+        Route::post('/materials/{material}/restore', [SupportingMasterController::class, 'materialsRestore'])->whereNumber('material');
         Route::delete('/materials/{material}', [SupportingMasterController::class, 'materialsArchive'])->whereNumber('material');
 
         // —— Phase 3: Operations ——
@@ -270,6 +293,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/trips/{trip}/fuel-mileage/preview', [TripMileageController::class, 'preview'])->whereNumber('trip');
         Route::get('/trips/{trip}/fuel-mileage', [TripMileageController::class, 'result'])->whereNumber('trip');
         Route::post('/trips/{trip}/fuel-mileage/calculate', [TripMileageController::class, 'calculate'])->whereNumber('trip');
+        Route::get('/trips/{trip}/fuel-readings', [TripMileageController::class, 'showFuelReading'])->whereNumber('trip');
         Route::post('/trips/{trip}/fuel-readings', [TripMileageController::class, 'storeFuelReading'])->whereNumber('trip');
         Route::get('/fuel-tank-movements', [TripMileageController::class, 'indexTankMovements']);
         Route::post('/fuel-tank-movements', [TripMileageController::class, 'storeTankMovement']);
@@ -293,6 +317,9 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/trips/{trip}/stops', [TripStopController::class, 'store'])->whereNumber('trip');
         Route::patch('/trips/{trip}/stops/{stop}', [TripStopController::class, 'update'])->whereNumber('trip')->whereNumber('stop');
         Route::delete('/trips/{trip}/stops/{stop}', [TripStopController::class, 'destroy'])->whereNumber('trip')->whereNumber('stop');
+        Route::post('/trips/{trip}/stops/{stop}/progress', [TripStopController::class, 'progress'])->whereNumber('trip')->whereNumber('stop');
+        Route::post('/trips/{trip}/stops/{stop}/evidence', [TripStopController::class, 'storeEvidence'])->whereNumber('trip')->whereNumber('stop');
+        Route::get('/trips/{trip}/stops/{stop}/evidence/{attachment}', [TripStopController::class, 'downloadEvidence'])->whereNumber('trip')->whereNumber('stop')->whereNumber('attachment');
         Route::post('/freight/quote', [FreightQuoteController::class, 'quote']);
         Route::post('/driver-compensation/quote', [DriverCompensationController::class, 'quote']);
         Route::get('/driver-compensation/rates', [DriverCompensationController::class, 'indexRates']);
@@ -310,6 +337,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/trip-expenses', [TripExpenseController::class, 'index']);
         Route::post('/trip-expenses', [TripExpenseController::class, 'store']);
         Route::get('/trip-expenses/{tripExpense}', [TripExpenseController::class, 'show'])->whereNumber('tripExpense');
+        Route::post('/trip-expenses/{tripExpense}/approve', [TripExpenseController::class, 'approve'])->whereNumber('tripExpense');
+        Route::post('/trip-expenses/{tripExpense}/reject', [TripExpenseController::class, 'reject'])->whereNumber('tripExpense');
         Route::patch('/trip-expenses/{tripExpense}', [TripExpenseController::class, 'update'])->whereNumber('tripExpense');
         Route::delete('/trip-expenses/{tripExpense}', [TripExpenseController::class, 'destroy'])->whereNumber('tripExpense');
 
@@ -323,6 +352,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/vehicles/{vehicle}/odometer-logs', [OdometerLogController::class, 'store'])->whereNumber('vehicle');
         Route::get('/vehicles/{vehicle}/fuel-mileage', [OdometerLogController::class, 'fuelMileage'])->whereNumber('vehicle');
 
+        Route::get('/driver/compensation', [DriverPayController::class, 'mine']);
+        Route::get('/drivers/{driver}/compensation', [DriverPayController::class, 'show'])->whereNumber('driver');
         Route::get('/driver/trips', [DriverOperationsController::class, 'trips']);
         Route::get('/driver/trips/{trip}', [TripController::class, 'show'])->whereNumber('trip');
         Route::post('/driver/trips/{trip}/start', [TripController::class, 'start'])->whereNumber('trip');
@@ -339,6 +370,10 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/support/tickets', [SupportTicketController::class, 'tenantStore']);
         Route::get('/support/tickets/{ticket}', [SupportTicketController::class, 'tenantShow'])->whereNumber('ticket');
         Route::post('/support/tickets/{ticket}/replies', [SupportTicketController::class, 'tenantReply'])->whereNumber('ticket');
+
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereNumber('notification');
 
         Route::prefix('subscription')->group(function (): void {
             Route::get('/plans', [CompanySubscriptionController::class, 'plans']);
@@ -382,6 +417,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::get('/conflicts', [SyncController::class, 'conflicts']);
             Route::post('/conflicts/{conflict}/resolve', [SyncController::class, 'resolveConflict'])->whereNumber('conflict');
             Route::post('/attachments', [SyncController::class, 'uploadAttachment'])->middleware('throttle:20,1');
+            Route::delete('/attachments/{clientUuid}', [SyncController::class, 'discardAttachment'])->whereUuid('clientUuid');
         });
 
         // —— Phase 4A: Accounting foundation ——
@@ -390,6 +426,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/accounts/seed', [AccountController::class, 'seed']);
         Route::get('/accounting/accounts/{account}', [AccountController::class, 'show'])->whereNumber('account');
         Route::patch('/accounting/accounts/{account}', [AccountController::class, 'update'])->whereNumber('account');
+        Route::post('/accounting/accounts/{account}/cash-kind', [AccountController::class, 'classifyCash'])->whereNumber('account');
         Route::delete('/accounting/accounts/{account}', [AccountController::class, 'destroy'])->whereNumber('account');
 
         Route::get('/accounting/journal-entries', [JournalEntryController::class, 'index']);
@@ -402,6 +439,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
 
         Route::get('/accounting/payment-accounts', [PaymentAccountController::class, 'index']);
         Route::post('/accounting/payment-accounts', [PaymentAccountController::class, 'store']);
+        Route::patch('/accounting/payment-accounts/{paymentAccount}', [PaymentAccountController::class, 'update'])->whereNumber('paymentAccount');
         Route::get('/accounting/payment-accounts/{paymentAccount}/statement', [AccountingReportController::class, 'paymentAccountStatement'])
             ->whereNumber('paymentAccount');
         Route::post('/accounting/payment-account-transfers', [AccountingReportController::class, 'transfer']);
@@ -425,6 +463,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/parties/{party}/opening-balance/post', [PartyAccountingController::class, 'postOpening'])->whereNumber('party');
 
         Route::get('/accounting/party-receipts', [PartyAccountingController::class, 'indexReceipts']);
+        Route::get('/accounting/party-receipts/{clientUuid}', [PartyAccountingController::class, 'showByClientUuid'])->whereUuid('clientUuid');
+        Route::post('/accounting/party-receipts/{clientUuid}/cancel', [PartyAccountingController::class, 'cancelByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/party-receipts', [PartyAccountingController::class, 'storeReceipt']);
         Route::get('/accounting/party-receipts/{partyReceipt}', [PartyAccountingController::class, 'showReceipt'])->whereNumber('partyReceipt');
         Route::post('/accounting/party-receipts/{partyReceipt}/allocate', [PartyAccountingController::class, 'allocateReceipt'])->whereNumber('partyReceipt');
@@ -437,6 +477,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/fuel-pumps/{fuelPump}/opening-balance/post', [PumpAccountingController::class, 'postOpening'])->whereNumber('fuelPump');
 
         Route::get('/accounting/pump-payments', [PumpAccountingController::class, 'indexPayments']);
+        Route::get('/accounting/pump-payments/{clientUuid}', [PumpAccountingController::class, 'showByClientUuid'])->whereUuid('clientUuid');
+        Route::post('/accounting/pump-payments/{clientUuid}/cancel', [PumpAccountingController::class, 'cancelByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/pump-payments', [PumpAccountingController::class, 'storePayment']);
         Route::get('/accounting/pump-payments/{pumpPayment}', [PumpAccountingController::class, 'showPayment'])->whereNumber('pumpPayment');
         Route::post('/accounting/pump-payments/{pumpPayment}/allocate', [PumpAccountingController::class, 'allocatePayment'])->whereNumber('pumpPayment');
@@ -504,13 +546,17 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
 
         Route::get('/accounting/fastag-accounts', [Phase4EController::class, 'indexFastag']);
         Route::post('/accounting/fastag-accounts', [Phase4EController::class, 'storeFastag']);
+        Route::patch('/accounting/fastag-accounts/{fastagAccount}', [Phase4EController::class, 'updateFastag'])->whereNumber('fastagAccount');
         Route::get('/accounting/fastag-accounts/{fastagAccount}/statement', [Phase4EController::class, 'fastagStatement'])->whereNumber('fastagAccount');
         Route::post('/accounting/fastag-accounts/{fastagAccount}/recharges', [Phase4EController::class, 'fastagRecharge'])->whereNumber('fastagAccount');
+        Route::get('/accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}', [Phase4EController::class, 'showRecharge'])->whereNumber('fastagAccount')->whereUuid('clientUuid');
+        Route::post('/accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}/cancel', [Phase4EController::class, 'cancelRecharge'])->whereNumber('fastagAccount')->whereUuid('clientUuid');
         Route::post('/accounting/fastag-accounts/{fastagAccount}/toll-transactions', [Phase4EController::class, 'fastagToll'])->whereNumber('fastagAccount');
         Route::post('/accounting/fastag-accounts/{fastagAccount}/aggregate-tolls', [Phase4EController::class, 'fastagAggregateToll'])->whereNumber('fastagAccount');
         Route::post('/accounting/fastag-accounts/{fastagAccount}/refunds', [Phase4EController::class, 'fastagRefund'])->whereNumber('fastagAccount');
         Route::get('/accounting/fastag-accounts/{fastagAccount}/vehicle-mappings', [FastagIntegrationController::class, 'listMappings'])->whereNumber('fastagAccount');
 
+        Route::get('/accounting/fastag/vehicle-toll-report', [FastagReconciliationController::class, 'vehicleTolls']);
         Route::get('/accounting/fastag/providers', [FastagIntegrationController::class, 'providers']);
         Route::get('/accounting/fastag/reconciliation-contract', [FastagIntegrationController::class, 'reconciliationContract']);
         Route::get('/accounting/fastag/connections', [FastagIntegrationController::class, 'indexConnections']);
@@ -537,17 +583,24 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/fastag/reconciliation/{reconciliation}/review', [FastagReconciliationController::class, 'review'])->whereNumber('reconciliation');
         Route::post('/accounting/fastag/reconciliation/{reconciliation}/approve', [FastagReconciliationController::class, 'approve'])->whereNumber('reconciliation');
         Route::get('/accounting/fastag-accounts/{fastagAccount}/balance-reconciliation', [FastagReconciliationController::class, 'balance'])->whereNumber('fastagAccount');
+        Route::get('/accounting/fastag-accounts/{fastagAccount}/balance-checks', [FastagReconciliationController::class, 'balanceChecks'])->whereNumber('fastagAccount');
+        Route::post('/accounting/fastag-accounts/{fastagAccount}/balance-checks', [FastagReconciliationController::class, 'storeBalanceCheck'])->whereNumber('fastagAccount');
 
         Route::get('/accounting/drivers/{driver}/salary-history', [Phase4EController::class, 'salaryHistory'])->whereNumber('driver');
         Route::post('/accounting/drivers/{driver}/salary-history', [Phase4EController::class, 'storeSalaryHistory'])->whereNumber('driver');
         Route::post('/accounting/driver-salary-records', [Phase4EController::class, 'accrueSalary']);
+        Route::post('/accounting/drivers/{driver}/salary-advances', [Phase4EController::class, 'storeSalaryAdvance'])->whereNumber('driver');
+        Route::post('/accounting/driver-salary-advances/{driverSalaryAdvance}/allocate', [Phase4EController::class, 'allocateSalaryAdvance'])->whereNumber('driverSalaryAdvance');
         Route::post('/accounting/driver-salary-records/{driverSalaryRecord}/payments', [Phase4EController::class, 'paySalary'])->whereNumber('driverSalaryRecord');
 
         Route::post('/accounting/driver-compensation-entries/{compensationEntry}/accrue', [Phase4EController::class, 'accrueCompensation'])->whereNumber('compensationEntry');
         Route::post('/accounting/driver-compensation-entries/{compensationEntry}/payments', [Phase4EController::class, 'payCompensation'])->whereNumber('compensationEntry');
 
         Route::post('/accounting/trip-advances/{tripAdvance}/post', [Phase4EController::class, 'postAdvance'])->whereNumber('tripAdvance');
+        Route::post('/submissions/{key}/cancel', [Phase4EController::class, 'cancelSubmission'])->whereUuid('key');
         Route::post('/accounting/trips/{trip}/advance-settlements/post', [Phase4EController::class, 'postAdvanceSettlement'])->whereNumber('trip');
+        Route::post('/accounting/driver-advance-settlements/{driverAdvanceSettlement}/reverse', [Phase4EController::class, 'reverseSettlement'])->whereNumber('driverAdvanceSettlement');
+        Route::post('/accounting/loan-payments/{loanPayment}/classify', [Phase4EController::class, 'classifyLoanPayment'])->whereNumber('loanPayment');
         Route::post('/accounting/driver-advance-settlements/{driverAdvanceSettlement}/reimbursement-payments', [Phase4EController::class, 'payReimbursement'])
             ->whereNumber('driverAdvanceSettlement');
 
@@ -574,6 +627,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::get('/accounting/drivers/{driver}/financial-ledger', [Phase4EController::class, 'driverLedger'])->whereNumber('driver');
 
         // —— Phase 4F: reports, monthly closing, exports ——
+        Route::get('/reports/tables/{type}', [Phase4FReportController::class, 'table']);
         Route::get('/reports/monthly-vehicle-profit', [Phase4FReportController::class, 'monthlyVehicleProfit']);
         Route::get('/reports/monthly-group-profit', [Phase4FReportController::class, 'monthlyGroupProfit']);
         Route::get('/reports/monthly-company-profit', [Phase4FReportController::class, 'monthlyCompanyProfit']);

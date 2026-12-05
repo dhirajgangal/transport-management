@@ -211,6 +211,50 @@ class Phase61GpsTrackingTest extends TestCase
         $this->assertNotEmpty($history['distance_notes']);
     }
 
+    public function test_points_captured_before_a_stop_are_accepted_late_but_later_ones_are_not(): void
+    {
+        $ctx = $this->seedOperationalFleet('G61L');
+        $deviceId = $this->registerDevice($ctx, 'driver');
+        $sessionId = $this->startTracking($ctx, $deviceId);
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->asDriverJson($ctx, 'POST', "/api/v1/gps/sessions/{$sessionId}/stop", [], ['X-Sync-Device-Id' => (string) $deviceId])->assertOk();
+        Carbon::setTestNow(now()->addMinutes(5));
+
+        $this->asDriverJson($ctx, 'POST', '/api/v1/gps/locations/batch', [
+            'session_id' => $sessionId,
+            'points' => [
+                $this->pointPayload(23.0225, 72.5714, null, now()->subMinutes(7)->toIso8601String()),
+                $this->pointPayload(23.0235, 72.5724, null, now()->subMinute()->toIso8601String()),
+            ],
+        ], ['X-Sync-Device-Id' => (string) $deviceId])->assertOk()
+            ->assertJsonPath('data.results.0.status', 'accepted')
+            ->assertJsonPath('data.results.1.reject_code', 'gps_session_not_accepting');
+        Carbon::setTestNow();
+    }
+
+    public function test_observed_distance_ignores_jumps_poor_accuracy_and_noise(): void
+    {
+        $ctx = $this->seedOperationalFleet('G61D');
+        $deviceId = $this->registerDevice($ctx, 'driver');
+        $sessionId = $this->startTracking($ctx, $deviceId);
+        $at = fn (int $secondsAgo) => now()->subSeconds($secondsAgo)->toIso8601String();
+        $this->asDriverJson($ctx, 'POST', '/api/v1/gps/locations/batch', ['session_id' => $sessionId, 'points' => [
+            $this->pointPayload(37.4220, -122.0840, null, $at(120)), // emulator default, half a world away
+            $this->pointPayload(23.0000, 72.5000, null, $at(100)),
+            $this->pointPayload(23.0050, 72.5000, null, $at(70)),   // about 556 m
+            array_merge($this->pointPayload(23.5000, 72.5000, null, $at(60)), ['horizontal_accuracy_m' => 900]), // poor accuracy
+            $this->pointPayload(23.00502, 72.5000, null, $at(40)),  // 2 m of noise
+        ]], ['X-Sync-Device-Id' => (string) $deviceId])->assertOk();
+
+        $data = $this->asOwnerJson($ctx, 'GET', '/api/v1/gps/vehicles/'.$ctx['vehicle']->id.'/history', [
+            'from' => now()->subHour()->toIso8601String(), 'to' => now()->toIso8601String(), 'per_page' => 2,
+        ])->assertOk()->json('data');
+
+        $this->assertEqualsWithDelta(556.0, (float) str_replace(',', '', $data['observed_distance_m']), 3.0);
+        $this->assertSame(1, $data['distance_excluded']['jump']);
+        $this->assertSame(1, $data['distance_excluded']['accuracy']);
+    }
+
     public function test_trip_completion_stops_tracking(): void
     {
         $ctx = $this->seedOperationalFleet('G61T');

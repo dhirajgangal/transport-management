@@ -14,6 +14,13 @@ return [
     'max_future_skew_seconds' => (int) env('GPS_MAX_FUTURE_SKEW_SECONDS', 300),
     'stale_after_seconds' => (int) env('GPS_STALE_AFTER_SECONDS', 300),
     'moving_speed_mps' => (float) env('GPS_MOVING_SPEED_MPS', 1.5),
+    // Technical quality limits for observed GPS distance only. Not an approved business rule.
+    'distance' => [
+        'max_accuracy_m' => (float) env('GPS_DISTANCE_MAX_ACCURACY_M', 50),
+        'max_speed_mps' => (float) env('GPS_DISTANCE_MAX_SPEED_MPS', 55),
+        'max_gap_seconds' => (int) env('GPS_DISTANCE_MAX_GAP_SECONDS', 600),
+        'min_move_m' => (float) env('GPS_DISTANCE_MIN_MOVE_M', 10),
+    ],
     'history_max_days' => (int) env('GPS_HISTORY_MAX_DAYS', 31),
     'history_page_size' => (int) env('GPS_HISTORY_PAGE_SIZE', 500),
     // null = retention purge disabled until policy approved; when set, purge older than N days.

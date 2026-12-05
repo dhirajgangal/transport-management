@@ -58,6 +58,7 @@ final class PumpLedgerService
                 'payment_mode' => $row->payment_mode,
                 'affects_payable' => (bool) $row->affects_payable,
                 'reference' => 'PAYABLE-'.$row->id,
+                'sequence' => [(int) $row->journal_entry_id, (int) $row->id],
                 'vehicle_id' => $row->vehicle_id,
                 'debit' => '0.00',
                 'credit' => $row->affects_payable ? $amt : '0.00',
@@ -72,6 +73,7 @@ final class PumpLedgerService
                 'payment_mode' => $row->payment_method,
                 'affects_payable' => true,
                 'reference' => 'PPAY-'.$row->id,
+                'sequence' => [(int) $row->journal_entry_id, (int) $row->id],
                 'vehicle_id' => null,
                 'debit' => Money::toApiString($row->amount),
                 'credit' => '0.00',
@@ -79,12 +81,14 @@ final class PumpLedgerService
             ];
         }
 
-        usort($lines, fn (array $a, array $b): int => [$a['date'], $a['reference']] <=> [$b['date'], $b['reference']]);
+        // Same-day lines follow the order they were posted, never the reference text.
+        usort($lines, fn (array $a, array $b): int => [$a['date'], ...$a['sequence']] <=> [$b['date'], ...$b['sequence']]);
 
         $running = '0.00';
         foreach ($lines as &$line) {
             $running = Money::add($running, Money::subtract($line['credit'], $line['debit']));
             $line['running_payable_balance'] = $running;
+            unset($line['sequence']);
         }
         unset($line);
 

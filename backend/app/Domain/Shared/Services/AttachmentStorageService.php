@@ -60,6 +60,12 @@ final class AttachmentStorageService
         ]);
     }
 
+    /** Soft delete: the file is kept until an approved retention rule exists. */
+    public function delete(Attachment $attachment): void
+    {
+        $attachment->delete();
+    }
+
     public function stream(Attachment $attachment): StreamedResponse
     {
         $disk = Storage::disk($attachment->disk);

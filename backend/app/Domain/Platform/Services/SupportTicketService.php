@@ -67,7 +67,16 @@ final class SupportTicketService
 
     public function reply(SupportTicket $ticket, User $author, string $body, bool $fromTenant): SupportTicket
     {
-        $this->message($ticket, $author, $body);
+        $message = $this->message($ticket, $author, $body);
+        if (! $fromTenant) {
+            $this->notifications->record(
+                'support_reply',
+                'Support replied',
+                $ticket->number.' · '.$ticket->subject,
+                $ticket->company_id,
+                'ticket-message:'.$message->id,
+            );
+        }
         if ($fromTenant && $ticket->status === 'resolved') {
             $ticket->status = 'open';
             $ticket->resolved_at = null;
@@ -145,9 +154,11 @@ final class SupportTicketService
         ];
     }
 
-    private function message(SupportTicket $ticket, User $author, string $body): void
+    private function message(SupportTicket $ticket, User $author, string $body): SupportTicketMessage
     {
-        $ticket->messages()->create(['user_id' => $author->id, 'body' => $body]);
+        $message = $ticket->messages()->create(['user_id' => $author->id, 'body' => $body]);
         $ticket->touch();
+
+        return $message;
     }
 }

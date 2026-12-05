@@ -214,6 +214,13 @@ class SyncController extends Controller
         return ApiResponse::success(['conflict' => $row]);
     }
 
+    public function discardAttachment(Request $request, string $clientUuid): JsonResponse
+    {
+        $removed = $this->attachments->discard((int) $this->tenant->companyId(), $request->user(), $clientUuid);
+
+        return ApiResponse::success(['removed' => $removed]);
+    }
+
     public function uploadAttachment(Request $request): JsonResponse
     {
         $maxKb = (int) config('transport.uploads.max_kb', 5120);

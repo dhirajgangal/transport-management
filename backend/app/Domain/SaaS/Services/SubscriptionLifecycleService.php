@@ -428,7 +428,11 @@ final class SubscriptionLifecycleService
         array $attributes = [],
     ): SaasSubscription {
         return DB::transaction(function () use ($subscription, $to, $event, $actor, $attributes) {
-            $locked = SaasSubscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            // The scheduled expiry run has no tenant context; the caller already holds the row, and
+            // the company stays pinned to it.
+            $locked = SaasSubscription::query()->withoutGlobalScope('company')
+                ->where('company_id', $subscription->company_id)
+                ->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
             $from = $locked->status->value;
             $locked->forceFill(array_merge($attributes, [
                 'status' => $to,

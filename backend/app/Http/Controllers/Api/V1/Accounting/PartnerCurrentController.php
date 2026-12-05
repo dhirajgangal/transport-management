@@ -8,22 +8,27 @@ use App\Domain\Accounting\Models\PartnerCurrentTransaction;
 use App\Domain\Accounting\Services\AccountingAccess;
 use App\Domain\Accounting\Services\PartnerCurrentAccountService;
 use App\Domain\Fleet\Models\Partner;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PartnerCurrentController extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly AccountingAccess $accountingAccess,
         private readonly OperationalAccess $ops,
         private readonly TenantContext $tenantContext,
         private readonly PartnerCurrentAccountService $current,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function indexAccounts(Request $request): JsonResponse
@@ -107,24 +112,26 @@ class PartnerCurrentController extends Controller
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        try {
-            $txn = $this->current->postTransaction([
-                ...$data,
-                'company_id' => (int) $this->tenantContext->companyId(),
-            ], $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data): JsonResponse {
+            try {
+                $txn = $this->current->postTransaction([
+                    ...$data,
+                    'company_id' => (int) $this->tenantContext->companyId(),
+                ], $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
 
-        return ApiResponse::success(['partner_current_transaction' => [
-            'id' => $txn->id,
-            'partner_id' => $txn->partner_id,
-            'transaction_type' => $txn->transaction_type->value,
-            'amount' => Money::toApiString($txn->amount),
-            'status' => $txn->status->value,
-            'journal_entry_id' => $txn->journal_entry_id,
-            'transaction_date' => DateValue::toDateString($txn->transaction_date),
-        ]], status: 201);
+            return ApiResponse::success(['partner_current_transaction' => [
+                'id' => $txn->id,
+                'partner_id' => $txn->partner_id,
+                'transaction_type' => $txn->transaction_type->value,
+                'amount' => Money::toApiString($txn->amount),
+                'status' => $txn->status->value,
+                'journal_entry_id' => $txn->journal_entry_id,
+                'transaction_date' => DateValue::toDateString($txn->transaction_date),
+            ]], status: 201);
+        }));
     }
 
     public function reverseTransaction(Request $request, int $partnerCurrentTransaction): JsonResponse

@@ -28,6 +28,7 @@ class TripAdvanceResource extends JsonResource
             'driver_id' => $this->driver_id,
             'advance_kind' => EnumValue::toString($this->advance_kind),
             'amount' => Money::toApiString($this->amount),
+            'posting_status' => (string) ($this->posting_status ?: 'unposted'),
             'payment_mode' => EnumValue::toString($this->payment_mode),
             'advance_date' => DateValue::toDateString($this->advance_date),
             'notes' => $this->notes,

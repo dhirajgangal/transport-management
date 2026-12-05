@@ -2,6 +2,7 @@
 
 namespace App\Domain\Gps\Services;
 
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Gps\Enums\GpsSessionStatus;
 use App\Domain\Gps\Exceptions\GpsException;
 use App\Domain\Gps\Models\GpsLocationPoint;
@@ -38,12 +39,13 @@ final class GpsLocationQueryService
 
         if ($this->access->isDriver($user) && ! $this->access->canManage($user)) {
             $driverId = $this->access->driverId($user);
-            $vehicleIds = GpsTrackingSession::query()
+            // Only positions this driver reported; never where someone else now drives the same vehicle.
+            $sessionIds = GpsTrackingSession::query()
                 ->where('company_id', $companyId)
                 ->where('driver_id', $driverId)
-                ->pluck('vehicle_id')
+                ->pluck('id')
                 ->all();
-            $rows = $rows->whereIn('vehicle_id', $vehicleIds);
+            $rows = $rows->whereIn('session_id', $sessionIds);
         }
 
         return $rows->map(fn (GpsVehicleLatestLocation $row) => $this->serializeLatest($row))->values()->all();
@@ -62,6 +64,11 @@ final class GpsLocationQueryService
             ->where('vehicle_id', $vehicleId)
             ->first();
 
+        if ($latest !== null && $this->access->isDriver($user) && ! $this->access->canManage($user)
+            && ! GpsTrackingSession::query()->whereKey($latest->session_id)->where('user_id', $user->id)->exists()) {
+            $latest = null;
+        }
+
         if ($latest === null) {
             throw new GpsException('No location available for vehicle.', 'gps_location_missing', 404);
         }
@@ -71,7 +78,7 @@ final class GpsLocationQueryService
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{points: LengthAwarePaginator, observed_distance_m: string|null, distance_notes: list<string>}
+     * @return array{points: LengthAwarePaginator, observed_distance_m: string|null, distance_notes: list<string>, distance_excluded: array{accuracy: int, speed: int, timestamp: int, jump: int, gap: int}}
      */
     public function history(int $companyId, User $user, array $filters): array
     {
@@ -138,13 +145,15 @@ final class GpsLocationQueryService
             (int) config('gps.history_page_size', 500),
         );
 
+        // The whole range, not just the page being returned.
+        $distance = $this->observedDistanceMeters((clone $query)->select(['id', 'recorded_at', 'latitude', 'longitude', 'horizontal_accuracy_m', 'speed_mps'])->cursor());
         $paginator = $query->paginate($pageSize);
-        $distance = $this->observedDistanceMeters($paginator->getCollection()->all());
 
         return [
             'points' => $paginator,
             'observed_distance_m' => $distance['meters'],
             'distance_notes' => $distance['notes'],
+            'distance_excluded' => $distance['excluded'],
         ];
     }
 
@@ -190,6 +199,7 @@ final class GpsLocationQueryService
 
         return [
             'vehicle_id' => $row->vehicle_id,
+            'registration_number' => Vehicle::query()->where('company_id', $row->company_id)->whereKey($row->vehicle_id)->value('registration_number'),
             'session_id' => $row->session_id,
             'trip_id' => $row->trip_id,
             'latitude' => (string) $row->latitude,
@@ -229,44 +239,76 @@ final class GpsLocationQueryService
     }
 
     /**
-     * Haversine observed distance between consecutive accepted points. Gaps and accuracy limit trust.
+     * Distance from the positions that pass the configured quality rules. Rejected positions stay in
+     * the history. This is never written to odometer or accounting mileage.
      *
-     * @param  list<GpsLocationPoint>  $points
-     * @return array{meters: string|null, notes: list<string>}
+     * @param  iterable<GpsLocationPoint>  $points  ordered by recorded_at
+     * @return array{meters: string|null, notes: list<string>, excluded: array{accuracy: int, speed: int, timestamp: int, jump: int, gap: int}}
      */
-    private function observedDistanceMeters(array $points): array
+    private function observedDistanceMeters(iterable $points): array
     {
+        $maxAccuracy = (float) config('gps.distance.max_accuracy_m');
+        $maxSpeed = (float) config('gps.distance.max_speed_mps');
+        $maxGap = (int) config('gps.distance.max_gap_seconds');
+        $minMove = (float) config('gps.distance.min_move_m');
+        $excluded = ['accuracy' => 0, 'speed' => 0, 'timestamp' => 0, 'jump' => 0, 'gap' => 0];
+        $total = 0.0;
+        $segments = 0;
+        $anchor = null;
+        $lastSeen = null;
+
+        foreach ($points as $point) {
+            if ($point->horizontal_accuracy_m !== null && (float) $point->horizontal_accuracy_m > $maxAccuracy) {
+                $excluded['accuracy']++;
+
+                continue;
+            }
+            if ($point->speed_mps !== null && (float) $point->speed_mps > $maxSpeed) {
+                $excluded['speed']++;
+
+                continue;
+            }
+            if ($anchor === null) {
+                [$anchor, $lastSeen] = [$point, $point->recorded_at];
+
+                continue;
+            }
+            $dt = $lastSeen->diffInSeconds($point->recorded_at, false);
+            if ($dt <= 0) {
+                $excluded['timestamp']++;
+
+                continue;
+            }
+            $meters = $this->haversineMeters((float) $anchor->latitude, (float) $anchor->longitude, (float) $point->latitude, (float) $point->longitude);
+            $lastSeen = $point->recorded_at;
+            if ($dt > $maxGap) {
+                $excluded['gap']++;
+                $anchor = $point;
+
+                continue;
+            }
+            // Faster than possible since the last counted position: start again from here, count nothing.
+            if ($meters / max(1.0, $anchor->recorded_at->diffInSeconds($point->recorded_at, false)) > $maxSpeed) {
+                $excluded['jump']++;
+                $anchor = $point;
+
+                continue;
+            }
+            // Movement within GPS noise accumulates against the same anchor.
+            if ($meters < $minMove) {
+                continue;
+            }
+            $total += $meters;
+            $segments++;
+            $anchor = $point;
+        }
+
         $notes = [
             'GPS-derived distance is observational only and separate from authoritative odometer/accounting mileage.',
             'Missing segments are not fabricated; large time/accuracy gaps reduce reliability.',
         ];
-        if (count($points) < 2) {
-            return ['meters' => null, 'notes' => $notes];
-        }
 
-        $total = 0.0;
-        $gapSkips = 0;
-        for ($i = 1, $n = count($points); $i < $n; $i++) {
-            $prev = $points[$i - 1];
-            $curr = $points[$i];
-            $dt = $prev->recorded_at->diffInSeconds($curr->recorded_at, false);
-            if ($dt > (int) config('gps.stale_after_seconds', 300) * 2) {
-                $gapSkips++;
-
-                continue;
-            }
-            $total += $this->haversineMeters(
-                (float) $prev->latitude,
-                (float) $prev->longitude,
-                (float) $curr->latitude,
-                (float) $curr->longitude,
-            );
-        }
-        if ($gapSkips > 0) {
-            $notes[] = "Skipped {$gapSkips} segment(s) due to large time gaps.";
-        }
-
-        return ['meters' => number_format($total, 2, '.', ''), 'notes' => $notes];
+        return ['meters' => $segments === 0 ? null : number_format($total, 2, '.', ''), 'notes' => $notes, 'excluded' => $excluded];
     }
 
     private function haversineMeters(float $lat1, float $lon1, float $lat2, float $lon2): float

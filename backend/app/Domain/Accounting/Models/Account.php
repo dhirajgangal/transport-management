@@ -23,6 +23,7 @@ class Account extends CompanyScopedModel
         'name_hi',
         'name_gu',
         'classification',
+        'cash_kind',
         'normal_balance',
         'is_system',
         'is_postable',

@@ -6,6 +6,7 @@ use App\Domain\Fleet\Enums\DriverCompensationType;
 use App\Domain\Fleet\Enums\DriverEmploymentStatus;
 use App\Domain\Fleet\Enums\SalaryType;
 use App\Domain\Fleet\Models\Driver;
+use App\Domain\Fleet\Models\DriverVehicleAssignment;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\TenantRole;
@@ -51,6 +52,13 @@ class DriverController extends Controller
                     ->orWhere('mobile', 'like', '%'.$search.'%')
                     ->orWhere('licence_number', 'like', '%'.$search.'%');
             });
+        }
+
+        if ($request->string('employment_status')->toString() === DriverEmploymentStatus::Archived->value) {
+            if (! $this->masterAccess->canManage($request->user())) {
+                return ApiResponse::error('forbidden', 'Not allowed to list archived drivers.', 403);
+            }
+            $query->onlyTrashed();
         }
 
         if ($request->filled('employment_status')) {
@@ -118,7 +126,7 @@ class DriverController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $model = Driver::query()->with(['currentAssignment.vehicle'])->findOrFail($driver);
+        $model = Driver::query()->withTrashed($this->masterAccess->canManage($request->user()))->with(['currentAssignment.vehicle'])->findOrFail($driver);
 
         if ($this->masterAccess->isDriver($request->user()) && $model->user_id !== $request->user()->id) {
             return ApiResponse::error('forbidden', 'Not your driver profile.', 403);
@@ -163,6 +171,27 @@ class DriverController extends Controller
         $this->auditLogger->log('driver.archived', $request->user(), $model->company_id, $model);
 
         return ApiResponse::success(['archived' => true]);
+    }
+
+    public function restore(Request $request, int $driver): JsonResponse
+    {
+        if (! $this->masterAccess->canManage($request->user())) {
+            return ApiResponse::error('forbidden', 'Not allowed.', 403);
+        }
+
+        $model = Driver::onlyTrashed()->findOrFail($driver);
+        DB::transaction(function () use ($model): void {
+            DriverVehicleAssignment::query()->where('driver_id', $model->id)->whereNull('assigned_to')
+                ->update(['assigned_to' => now()]);
+            $model->restore();
+            $model->forceFill(['employment_status' => DriverEmploymentStatus::Active])->save();
+        });
+
+        $this->auditLogger->log('driver.restored', $request->user(), $model->company_id, $model);
+
+        return ApiResponse::success([
+            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle'])))->resolve(),
+        ]);
     }
 
     public function createLogin(Request $request, int $driver): JsonResponse

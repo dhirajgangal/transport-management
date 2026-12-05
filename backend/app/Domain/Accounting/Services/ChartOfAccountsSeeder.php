@@ -43,6 +43,7 @@ final class ChartOfAccountsSeeder
                     'name_hi' => $definition['name_hi'],
                     'name_gu' => $definition['name_gu'],
                     'classification' => $definition['classification'],
+                    'cash_kind' => SystemAccountRegistry::CASH_KINDS[$definition['code']] ?? null,
                     'normal_balance' => $definition['normal_balance'],
                     'is_system' => true,
                     'is_postable' => true,

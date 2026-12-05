@@ -29,6 +29,7 @@ class SupportTicket extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return HasMany<SupportTicketMessage, $this> */
     public function messages(): HasMany
     {
         return $this->hasMany(SupportTicketMessage::class);

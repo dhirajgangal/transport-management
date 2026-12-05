@@ -100,6 +100,10 @@ final class JournalPoster
 
             $period = $this->periods->assertWritableForDate($companyId, (string) $payload['accounting_date']);
             $normalizedLines = $this->normalizeLines($companyId, $payload['lines'] ?? []);
+            // An archived account takes no new money. Reversals of its old entries still post.
+            if ($sourceType !== 'journal_reversal') {
+                $this->assertPaymentAccountsOpen($companyId, $normalizedLines);
+            }
             [$totalDebit, $totalCredit] = $this->assertBalanced($normalizedLines);
 
             $journalNumber = $this->nextJournalNumber($companyId);
@@ -270,6 +274,17 @@ final class JournalPoster
         }
 
         return [$debit, $credit];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function assertPaymentAccountsOpen(int $companyId, array $lines): void
+    {
+        $ids = array_filter(array_column($lines, 'payment_account_id'));
+        if ($ids !== [] && PaymentAccount::query()->where('company_id', $companyId)->whereIn('id', $ids)->where('status', 'archived')->exists()) {
+            throw new AccountingException('This payment account is archived.', 'payment_account_archived', 422);
+        }
     }
 
     /**

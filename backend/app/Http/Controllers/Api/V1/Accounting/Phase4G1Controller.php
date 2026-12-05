@@ -8,22 +8,27 @@ use App\Domain\Accounting\Models\VehicleFixedExpense;
 use App\Domain\Accounting\Services\CashCreditFacilityService;
 use App\Domain\Accounting\Services\OnlineTollPaymentService;
 use App\Domain\Accounting\Services\VehicleFixedExpenseService;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class Phase4G1Controller extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly CashCreditFacilityService $cashCredit,
         private readonly OnlineTollPaymentService $onlineToll,
         private readonly VehicleFixedExpenseService $fixedExpenses,
         private readonly TenantContext $tenant,
         private readonly OperationalAccess $ops,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function indexCashCredit(Request $request): JsonResponse
@@ -55,15 +60,16 @@ class Phase4G1Controller extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
         try {
-            $facility = $this->cashCredit->create([
-                ...$data,
-                'company_id' => (int) $this->tenant->companyId(),
-            ], $request->user());
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success(
+                ['cash_credit_facility' => $this->facilityPayload($this->cashCredit->create([
+                    ...$data,
+                    'company_id' => (int) $this->tenant->companyId(),
+                ], $request->user()))],
+                status: 201,
+            )));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success(['cash_credit_facility' => $this->facilityPayload($facility)], status: 201);
     }
 
     public function showCashCredit(Request $request, int $cashCreditFacility): JsonResponse
@@ -105,23 +111,27 @@ class Phase4G1Controller extends Controller
         if (($data['settlement_mode'] ?? 'pay_cash') === 'pay_cash' && empty($data['payment_account_id'])) {
             return ApiResponse::error('payment_account_required', 'payment_account_id required for pay_cash interest.', 422);
         }
-        try {
-            $txn = $this->cashCredit->postInterest(
-                (int) $this->tenant->companyId(),
-                $cashCreditFacility,
-                $data,
-                $request->user(),
-            );
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['cash_credit_transaction' => [
-            'id' => $txn->id,
-            'type' => $txn->transaction_type->value,
-            'amount' => Money::toApiString($txn->amount),
-            'journal_entry_id' => $txn->journal_entry_id,
-        ]], status: 201);
+        // A retry with the same Idempotency-Key replays the first answer instead of posting again.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $cashCreditFacility): JsonResponse {
+            try {
+                $txn = $this->cashCredit->postInterest(
+                    (int) $this->tenant->companyId(),
+                    $cashCreditFacility,
+                    $data,
+                    $request->user(),
+                );
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['cash_credit_transaction' => [
+                'id' => $txn->id,
+                'type' => $txn->transaction_type->value,
+                'amount' => Money::toApiString($txn->amount),
+                'journal_entry_id' => $txn->journal_entry_id,
+            ]], status: 201);
+        }));
     }
 
     public function storeOnlineToll(Request $request): JsonResponse
@@ -258,20 +268,24 @@ class Phase4G1Controller extends Controller
             'client_uuid' => ['nullable', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-        try {
-            $txn = $kind === 'drawdown'
-                ? $this->cashCredit->drawdown((int) $this->tenant->companyId(), $facilityId, $data, $request->user())
-                : $this->cashCredit->repayPrincipal((int) $this->tenant->companyId(), $facilityId, $data, $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
 
-        return ApiResponse::success(['cash_credit_transaction' => [
-            'id' => $txn->id,
-            'type' => $txn->transaction_type->value,
-            'amount' => Money::toApiString($txn->amount),
-            'journal_entry_id' => $txn->journal_entry_id,
-        ]], status: 201);
+        // A retry with the same Idempotency-Key replays the first answer instead of posting again.
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $facilityId, $kind): JsonResponse {
+            try {
+                $txn = $kind === 'drawdown'
+                    ? $this->cashCredit->drawdown((int) $this->tenant->companyId(), $facilityId, $data, $request->user())
+                    : $this->cashCredit->repayPrincipal((int) $this->tenant->companyId(), $facilityId, $data, $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
+
+            return ApiResponse::success(['cash_credit_transaction' => [
+                'id' => $txn->id,
+                'type' => $txn->transaction_type->value,
+                'amount' => Money::toApiString($txn->amount),
+                'journal_entry_id' => $txn->journal_entry_id,
+            ]], status: 201);
+        }));
     }
 
     /**

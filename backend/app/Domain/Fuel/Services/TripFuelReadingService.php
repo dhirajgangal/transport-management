@@ -2,9 +2,12 @@
 
 namespace App\Domain\Fuel\Services;
 
+use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Fuel\Models\FuelTankMovement;
 use App\Domain\Fuel\Models\TripFuelReading;
 use App\Domain\SaaS\Services\EntitlementService;
+use App\Domain\Shared\Models\Attachment;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Trips\Models\Trip;
@@ -41,20 +44,20 @@ final class TripFuelReadingService
                 }
             }
 
-            $openingKnown = array_key_exists('opening_tank_litres', $data)
-                ? $data['opening_tank_litres'] !== null
-                : (bool) ($data['opening_tank_known'] ?? false);
-            $closingKnown = array_key_exists('closing_tank_litres', $data)
-                ? $data['closing_tank_litres'] !== null
-                : (bool) ($data['closing_tank_known'] ?? false);
+            // A field left out of the request keeps its saved value, so recording the closing level
+            // later does not erase the opening one. An explicit null clears it.
+            $current = TripFuelReading::query()->where('trip_id', $trip->id)->lockForUpdate()->first();
+            $keep = fn (string $key): mixed => array_key_exists($key, $data) ? $data[$key] : $current?->getAttribute($key);
+            $this->assertOwnReferences($trip, $data);
 
             // Never coerce unknown to zero.
-            $opening = $openingKnown && isset($data['opening_tank_litres'])
-                ? Money::normalizeQuantity((string) $data['opening_tank_litres'], 3)
+            $level = fn (string $key): ?string => ($value = $keep($key)) !== null
+                ? Money::normalizeQuantity((string) $value, 3)
                 : null;
-            $closing = $closingKnown && isset($data['closing_tank_litres'])
-                ? Money::normalizeQuantity((string) $data['closing_tank_litres'], 3)
-                : null;
+            $opening = $level('opening_tank_litres');
+            $closing = $level('closing_tank_litres');
+            $recordedAt = fn (string $side, ?string $litres): mixed => $litres === null ? null
+                : ($data["{$side}_recorded_at"] ?? (array_key_exists("{$side}_tank_litres", $data) ? null : $current?->getAttribute("{$side}_recorded_at")) ?? now());
 
             $row = TripFuelReading::query()->updateOrCreate(
                 ['trip_id' => $trip->id],
@@ -63,18 +66,18 @@ final class TripFuelReadingService
                     'vehicle_id' => $trip->vehicle_id,
                     'opening_tank_litres' => $opening,
                     'opening_tank_known' => $opening !== null,
-                    'opening_recorded_at' => $opening !== null ? ($data['opening_recorded_at'] ?? now()) : null,
-                    'opening_photo_attachment_id' => $data['opening_photo_attachment_id'] ?? null,
+                    'opening_recorded_at' => $recordedAt('opening', $opening),
+                    'opening_photo_attachment_id' => $keep('opening_photo_attachment_id'),
                     'closing_tank_litres' => $closing,
                     'closing_tank_known' => $closing !== null,
-                    'closing_recorded_at' => $closing !== null ? ($data['closing_recorded_at'] ?? now()) : null,
-                    'closing_photo_attachment_id' => $data['closing_photo_attachment_id'] ?? null,
-                    'requested_method' => $data['requested_method'] ?? null,
-                    'opening_full_tank_diesel_entry_id' => $data['opening_full_tank_diesel_entry_id'] ?? null,
-                    'closing_full_tank_diesel_entry_id' => $data['closing_full_tank_diesel_entry_id'] ?? null,
+                    'closing_recorded_at' => $recordedAt('closing', $closing),
+                    'closing_photo_attachment_id' => $keep('closing_photo_attachment_id'),
+                    'requested_method' => $keep('requested_method'),
+                    'opening_full_tank_diesel_entry_id' => $keep('opening_full_tank_diesel_entry_id'),
+                    'closing_full_tank_diesel_entry_id' => $keep('closing_full_tank_diesel_entry_id'),
                     'client_uuid' => $data['client_uuid'] ?? null,
                     'updated_by' => $actor->id,
-                    'created_by' => $actor->id,
+                    'created_by' => $current !== null ? $current->getAttribute('created_by') : $actor->id,
                 ],
             );
 
@@ -96,6 +99,14 @@ final class TripFuelReadingService
         $type = (string) ($data['movement_type'] ?? '');
         if (! in_array($type, ['transfer_in', 'transfer_out', 'drain', 'other'], true)) {
             throw new InvalidArgumentException('Invalid fuel tank movement type.');
+        }
+
+        if (! Vehicle::query()->where('company_id', $companyId)->whereKey((int) $data['vehicle_id'])->exists()) {
+            throw new InvalidArgumentException('Vehicle not found.');
+        }
+        if (! empty($data['trip_id']) && ! Trip::query()->where('company_id', $companyId)
+            ->where('vehicle_id', (int) $data['vehicle_id'])->whereKey((int) $data['trip_id'])->exists()) {
+            throw new InvalidArgumentException('The trip does not belong to this vehicle.');
         }
 
         return DB::transaction(function () use ($companyId, $data, $actor, $type) {
@@ -128,5 +139,25 @@ final class TripFuelReadingService
 
             return $row;
         });
+    }
+
+    /**
+     * Photos must be this company's attachments and full-tank entries must be this vehicle's.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertOwnReferences(Trip $trip, array $data): void
+    {
+        foreach (['opening', 'closing'] as $side) {
+            $photo = $data["{$side}_photo_attachment_id"] ?? null;
+            if ($photo !== null && ! Attachment::query()->where('company_id', $trip->company_id)->whereKey((int) $photo)->exists()) {
+                throw new InvalidArgumentException('Photo attachment not found.');
+            }
+            $entry = $data["{$side}_full_tank_diesel_entry_id"] ?? null;
+            if ($entry !== null && ! DieselEntry::query()->where('company_id', $trip->company_id)
+                ->where('vehicle_id', $trip->vehicle_id)->where('is_full_tank', true)->whereKey((int) $entry)->exists()) {
+                throw new InvalidArgumentException('Full-tank diesel entry not found for this vehicle.');
+            }
+        }
     }
 }

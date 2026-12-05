@@ -160,7 +160,7 @@ class Trip extends CompanyScopedModel
 
     public function party(): BelongsTo
     {
-        return $this->belongsTo(Party::class);
+        return $this->belongsTo(Party::class)->withTrashed();
     }
 
     public function route(): BelongsTo
@@ -201,6 +201,16 @@ class Trip extends CompanyScopedModel
     public function loads(): HasMany
     {
         return $this->hasMany(TripLoad::class)->orderBy('sequence');
+    }
+
+    /**
+     * Places only: what a trip heading needs, with no freight or party fields.
+     *
+     * @return HasMany<TripLoad, $this>
+     */
+    public function routeLoads(): HasMany
+    {
+        return $this->loads()->select(['id', 'company_id', 'trip_id', 'sequence', 'origin_name_snapshot', 'destination_name_snapshot']);
     }
 
     public function stops(): HasMany

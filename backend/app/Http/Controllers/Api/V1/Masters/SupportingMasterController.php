@@ -19,6 +19,7 @@ use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Api\V1\Masters\Concerns\ArchivesMasters;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +29,7 @@ use Illuminate\Validation\Rule;
 
 class SupportingMasterController extends Controller
 {
+    use ArchivesMasters;
     use PaginatesMasters;
 
     public function __construct(
@@ -46,7 +48,7 @@ class SupportingMasterController extends Controller
     public function vehicleTypesStore(Request $request): JsonResponse
     {
         return $this->storeMaster($request, VehicleType::class, 'vehicle_type', [
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'max:120', Rule::unique('vehicle_types', 'name')->where('company_id', $this->tenantContext->companyId())],
             'code' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', Rule::enum(MasterStatus::class)],
@@ -56,11 +58,16 @@ class SupportingMasterController extends Controller
     public function vehicleTypesUpdate(Request $request, int $vehicleType): JsonResponse
     {
         return $this->updateMaster($request, VehicleType::class, $vehicleType, 'vehicle_type', [
-            'name' => ['sometimes', 'string', 'max:120'],
+            'name' => ['sometimes', 'string', 'max:120', Rule::unique('vehicle_types', 'name')->where('company_id', $this->tenantContext->companyId())->ignore($vehicleType)],
             'code' => ['nullable', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', Rule::enum(MasterStatus::class)],
         ], 'vehicle_type.updated');
+    }
+
+    public function vehicleTypesRestore(Request $request, int $vehicleType): JsonResponse
+    {
+        return $this->restoreArchived($request, VehicleType::class, $vehicleType, 'name', 'vehicle_type.restored');
     }
 
     public function vehicleTypesArchive(Request $request, int $vehicleType): JsonResponse
@@ -80,8 +87,8 @@ class SupportingMasterController extends Controller
         if ($request->filled('classification')) {
             $query->where('classification', $request->string('classification')->toString());
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
         if ($search = $request->string('search')->toString()) {
             $query->where(function ($q) use ($search): void {
@@ -124,7 +131,8 @@ class SupportingMasterController extends Controller
                 'string',
                 'max:64',
                 'alpha_dash',
-                Rule::unique('expense_categories', 'code')->where(fn ($q) => $q->where('company_id', $companyId)->whereNull('deleted_at')),
+                // Archived categories keep their code, so it stays taken until they are restored.
+                Rule::unique('expense_categories', 'code')->where('company_id', $companyId),
             ],
             'classification' => ['required', Rule::enum(ExpenseClassification::class)],
             'status' => ['sometimes', Rule::enum(MasterStatus::class)],
@@ -184,6 +192,11 @@ class SupportingMasterController extends Controller
         ]);
     }
 
+    public function expenseCategoriesRestore(Request $request, int $expenseCategory): JsonResponse
+    {
+        return $this->restoreArchived($request, ExpenseCategory::class, $expenseCategory, 'code', 'expense_category.restored');
+    }
+
     public function expenseCategoriesArchive(Request $request, int $expenseCategory): JsonResponse
     {
         if (! $this->masterAccess->canManage($request->user())) {
@@ -234,6 +247,11 @@ class SupportingMasterController extends Controller
         ], 'location.updated');
     }
 
+    public function locationsRestore(Request $request, int $location): JsonResponse
+    {
+        return $this->restoreArchived($request, Location::class, $location, 'name', 'location.restored');
+    }
+
     public function locationsArchive(Request $request, int $location): JsonResponse
     {
         return $this->archiveMaster($request, Location::class, $location, 'location.archived');
@@ -251,8 +269,8 @@ class SupportingMasterController extends Controller
         if ($search = $request->string('search')->toString()) {
             $query->where('name', 'like', '%'.$search.'%');
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
 
         $paginator = $query->orderBy('name')->paginate(min(100, max(1, $request->integer('per_page', 20))));
@@ -317,6 +335,11 @@ class SupportingMasterController extends Controller
         ]);
     }
 
+    public function routesRestore(Request $request, int $route): JsonResponse
+    {
+        return $this->restoreArchived($request, FleetRoute::class, $route, 'name', 'route.restored');
+    }
+
     public function routesArchive(Request $request, int $route): JsonResponse
     {
         return $this->archiveMaster($request, FleetRoute::class, $route, 'route.archived');
@@ -332,7 +355,7 @@ class SupportingMasterController extends Controller
     public function materialsStore(Request $request): JsonResponse
     {
         return $this->storeMaster($request, Material::class, 'material', [
-            'name' => ['required', 'string', 'max:160'],
+            'name' => ['required', 'string', 'max:160', Rule::unique('materials', 'name')->where('company_id', $this->tenantContext->companyId())],
             'unit' => ['required', 'string', 'max:32'],
             'description' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', Rule::enum(MasterStatus::class)],
@@ -342,11 +365,16 @@ class SupportingMasterController extends Controller
     public function materialsUpdate(Request $request, int $material): JsonResponse
     {
         return $this->updateMaster($request, Material::class, $material, 'material', [
-            'name' => ['sometimes', 'string', 'max:160'],
+            'name' => ['sometimes', 'string', 'max:160', Rule::unique('materials', 'name')->where('company_id', $this->tenantContext->companyId())->ignore($material)],
             'unit' => ['sometimes', 'string', 'max:32'],
             'description' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', Rule::enum(MasterStatus::class)],
         ], 'material.updated');
+    }
+
+    public function materialsRestore(Request $request, int $material): JsonResponse
+    {
+        return $this->restoreArchived($request, Material::class, $material, 'name', 'material.restored');
     }
 
     public function materialsArchive(Request $request, int $material): JsonResponse
@@ -413,8 +441,8 @@ class SupportingMasterController extends Controller
                 }
             });
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
 
         $paginator = $query->orderBy($searchFields[0] ?? 'id')

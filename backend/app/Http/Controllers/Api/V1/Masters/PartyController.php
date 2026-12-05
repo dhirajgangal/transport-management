@@ -10,6 +10,7 @@ use App\Domain\Shared\Support\GstinValidator;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Api\V1\Masters\Concerns\ArchivesMasters;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Masters\PartyResource;
@@ -19,6 +20,7 @@ use Illuminate\Validation\Rule;
 
 class PartyController extends Controller
 {
+    use ArchivesMasters;
     use PaginatesMasters;
 
     public function __construct(
@@ -44,8 +46,8 @@ class PartyController extends Controller
             });
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
 
         $paginator = $query->orderBy('name')->paginate(min(100, max(1, $request->integer('per_page', 20))));
@@ -82,7 +84,7 @@ class PartyController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $model = Party::query()->findOrFail($party);
+        $model = Party::query()->withTrashed($this->masterAccess->canManage($request->user()))->findOrFail($party);
 
         return ApiResponse::success([
             'party' => (new PartyResource($model))->resolve(),
@@ -104,6 +106,11 @@ class PartyController extends Controller
         return ApiResponse::success([
             'party' => (new PartyResource($model->fresh()))->resolve(),
         ]);
+    }
+
+    public function restore(Request $request, int $party): JsonResponse
+    {
+        return $this->restoreArchived($request, Party::class, $party, 'name', 'party.restored');
     }
 
     public function archive(Request $request, int $party): JsonResponse

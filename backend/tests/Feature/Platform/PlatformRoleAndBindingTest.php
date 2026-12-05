@@ -197,8 +197,8 @@ class PlatformRoleAndBindingTest extends TestCase
         $owner = $ctx['owner'];
         $lifecycle = app(SubscriptionLifecycleService::class);
         $seed = $this->seedSaasPlan($owner);
-        $subscription = $lifecycle->startTrial($ctx['company']->id, $seed['plan']->id, $owner);
-        $target = $this->seedSaasPlan($owner, code: 'ENT');
+        $subscription = $this->seedPaidSubscription($ctx['company']->id, $seed['plan']->id, $owner);
+        $target = $this->seedSaasPlan($owner, code: 'ENT', pricing: ['price_monthly' => '1999.00', 'price_yearly' => '19990.00', 'trial_enabled' => true, 'trial_days' => 14]);
         $request = $lifecycle->requestPlanChange($subscription, $target['plan']->id, $owner);
 
         return [$ctx['company'], $request, $seed['version_id']];

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Shared\Support\ApiResponse;
+use App\Domain\Shared\Support\DateValue;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Models\CompanyMembership;
@@ -18,6 +19,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class MembershipController extends Controller
 {
@@ -71,7 +73,8 @@ class MembershipController extends Controller
                 ->when($mobile, fn ($q) => $q->orWhere('mobile', $mobile))
                 ->first();
 
-            if ($user === null) {
+            $isNewLogin = $user === null;
+            if ($isNewLogin) {
                 $user = User::query()->create([
                     'name' => $request->string('name')->toString(),
                     'email' => $email,
@@ -87,19 +90,20 @@ class MembershipController extends Controller
                 ->where('user_id', $user->id)
                 ->first();
 
-            if ($existing !== null) {
+            // A revoked member may be invited again; any other membership already stands.
+            if ($existing !== null && $existing->status !== MembershipStatus::Suspended) {
                 return false;
             }
 
-            $membership = CompanyMembership::query()->create([
-                'company_id' => $companyId,
-                'user_id' => $user->id,
+            // A login the owner just created has nobody to ask. An existing person must accept first.
+            $membership = $existing ?? new CompanyMembership(['company_id' => $companyId, 'user_id' => $user->id]);
+            $membership->fill([
                 'role' => TenantRole::from($request->string('role')->toString()),
-                'status' => MembershipStatus::Active,
+                'status' => $isNewLogin ? MembershipStatus::Active : MembershipStatus::Invited,
                 'invited_by' => $request->user()->id,
                 'invited_at' => now(),
-                'accepted_at' => now(),
-            ]);
+                'accepted_at' => $isNewLogin ? now() : null,
+            ])->save();
 
             $this->auditLogger->log('membership.invited', $request->user(), $companyId, $membership, [
                 'role' => $membership->role->value,
@@ -120,5 +124,164 @@ class MembershipController extends Controller
         return ApiResponse::success([
             'membership' => (new MembershipResource($membership))->resolve(),
         ], status: 201);
+    }
+
+    public function team(Request $request): JsonResponse
+    {
+        if (($deny = $this->denyUnlessTeamOwner($request)) !== null) {
+            return $deny;
+        }
+
+        $members = CompanyMembership::query()
+            ->where('company_id', $this->tenantContext->companyId())
+            ->with('user')
+            ->orderBy('id')
+            ->get();
+
+        return ApiResponse::success([
+            'members' => $members->map(fn (CompanyMembership $m) => $this->member($m, $request->user()))->all(),
+        ]);
+    }
+
+    public function changeRole(Request $request, int $membership): JsonResponse
+    {
+        if (($deny = $this->denyUnlessTeamOwner($request)) !== null) {
+            return $deny;
+        }
+        $data = $request->validate(['role' => ['required', Rule::in(TenantRole::values())]]);
+        $role = TenantRole::from($data['role']);
+
+        return $this->changeMember($request, $membership, $role !== TenantRole::Owner, function (CompanyMembership $member) use ($request, $role): void {
+            $from = $member->role->value;
+            $member->forceFill(['role' => $role])->save();
+            $this->auditLogger->log('membership.role_changed', $request->user(), $member->company_id, $member, [
+                'from' => $from, 'to' => $role->value,
+            ]);
+        });
+    }
+
+    public function revoke(Request $request, int $membership): JsonResponse
+    {
+        if (($deny = $this->denyUnlessTeamOwner($request)) !== null) {
+            return $deny;
+        }
+
+        return $this->changeMember($request, $membership, true, function (CompanyMembership $member) use ($request): void {
+            // The row stays so that history and a later re-invitation have something to point at.
+            $member->forceFill(['status' => MembershipStatus::Suspended])->save();
+            $this->auditLogger->log('membership.revoked', $request->user(), $member->company_id, $member);
+        });
+    }
+
+    /** Invitations waiting for the signed-in person. No company context is needed to read them. */
+    public function invitations(Request $request): JsonResponse
+    {
+        $rows = CompanyMembership::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', MembershipStatus::Invited->value)
+            ->with('company')
+            ->orderBy('id')
+            ->get();
+
+        return ApiResponse::success([
+            'invitations' => $rows->map(fn (CompanyMembership $m) => [
+                'id' => $m->id,
+                'role' => $m->role->value,
+                'company_name' => $m->company?->name,
+                'invited_at' => DateValue::toIso8601($m->invited_at),
+            ])->all(),
+        ]);
+    }
+
+    public function accept(Request $request, int $membership): JsonResponse
+    {
+        return $this->answerInvitation($request, $membership, true);
+    }
+
+    public function decline(Request $request, int $membership): JsonResponse
+    {
+        return $this->answerInvitation($request, $membership, false);
+    }
+
+    private function answerInvitation(Request $request, int $id, bool $accept): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $id, $accept): JsonResponse {
+            $row = CompanyMembership::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', MembershipStatus::Invited->value)
+                ->lockForUpdate()
+                ->find($id);
+            if (! $row instanceof CompanyMembership) {
+                return ApiResponse::error('not_found', 'Invitation not found.', 404);
+            }
+
+            $row->forceFill($accept
+                ? ['status' => MembershipStatus::Active, 'accepted_at' => now()]
+                : ['status' => MembershipStatus::Suspended])->save();
+            $this->auditLogger->log($accept ? 'membership.accepted' : 'membership.declined', $request->user(), $row->company_id, $row);
+
+            return ApiResponse::success(['accepted' => $accept]);
+        });
+    }
+
+    private function denyUnlessTeamOwner(Request $request): ?JsonResponse
+    {
+        return $request->user()->can('invite', CompanyMembership::class)
+            ? null
+            : ApiResponse::error('forbidden', 'Only an owner may manage the team.', 403);
+    }
+
+    /**
+     * @param  callable(CompanyMembership): void  $apply
+     */
+    private function changeMember(Request $request, int $id, bool $removesOwnership, callable $apply): JsonResponse
+    {
+        $companyId = $this->tenantContext->companyId();
+
+        return DB::transaction(function () use ($request, $id, $removesOwnership, $apply, $companyId): JsonResponse {
+            // Lock every active owner first, so two owners cannot remove each other at once.
+            $owners = CompanyMembership::query()
+                ->where('company_id', $companyId)
+                ->where('role', TenantRole::Owner->value)
+                ->where('status', MembershipStatus::Active->value)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if (! $owners->contains('user_id', $request->user()->id)) {
+                return ApiResponse::error('forbidden', 'Only an owner may manage the team.', 403);
+            }
+
+            $member = CompanyMembership::query()->where('company_id', $companyId)->lockForUpdate()->find($id);
+            if (! $member instanceof CompanyMembership) {
+                return ApiResponse::error('not_found', 'Member not found.', 404);
+            }
+
+            if ($removesOwnership && $owners->contains('id', $member->id) && $owners->count() <= 1) {
+                return ApiResponse::error('last_owner', 'A company must keep at least one owner.', 422);
+            }
+
+            $apply($member);
+
+            return ApiResponse::success(['member' => $this->member($member->load('user'), $request->user())]);
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function member(CompanyMembership $member, User $actor): array
+    {
+        return [
+            'id' => $member->id,
+            'name' => $member->user?->name,
+            'email' => $member->user?->email,
+            'mobile' => $member->user?->mobile,
+            'role' => $member->role->value,
+            'status' => $member->status->value,
+            'invited_at' => DateValue::toIso8601($member->invited_at),
+            'accepted_at' => DateValue::toIso8601($member->accepted_at),
+            'is_self' => $member->user_id === $actor->id,
+        ];
     }
 }

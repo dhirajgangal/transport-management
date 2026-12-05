@@ -48,9 +48,9 @@ final class MasterOpeningBalanceService
         ]);
     }
 
-    public function postParty(Party $party, User $actor): mixed
+    public function postParty(Party $party, User $actor, ?string $dueDate = null): mixed
     {
-        return DB::transaction(function () use ($party, $actor) {
+        return DB::transaction(function () use ($party, $actor, $dueDate) {
             $preview = $this->previewParty($party);
             $date = DateValue::toDateString($party->opening_balance_date) ?? now()->toDateString();
             $type = $party->opening_balance_type instanceof OpeningBalanceType
@@ -83,6 +83,7 @@ final class MasterOpeningBalanceService
                         'allocated_amount' => '0.00',
                         'outstanding_amount' => $preview['amount'],
                         'accounting_date' => $date,
+                        'due_date' => $dueDate,
                         'recognition_status' => RecognitionStatus::Recognized,
                         'journal_entry_id' => $entry->id,
                         'created_by' => $actor->id,

@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\Platform\Models\SupportTicket;
 use App\Domain\Platform\Services\SupportTicketService;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -15,9 +17,12 @@ use Illuminate\Http\Request;
 
 class SupportTicketController extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly SupportTicketService $tickets,
         private readonly TenantContext $tenant,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -80,9 +85,13 @@ class SupportTicketController extends Controller
             return $denied;
         }
         $company = Company::query()->findOrFail($this->tenant->companyId());
-        $ticket = $this->tickets->open($company, $request->user(), $this->opening($request));
+        $data = $this->opening($request);
 
-        return ApiResponse::success(['ticket' => $this->tickets->detail($ticket)], status: 201);
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $company, $data): JsonResponse {
+            $ticket = $this->tickets->open($company, $request->user(), $data);
+
+            return ApiResponse::success(['ticket' => $this->tickets->detail($ticket)], status: 201);
+        }));
     }
 
     public function tenantShow(int $ticket): JsonResponse
@@ -102,7 +111,9 @@ class SupportTicketController extends Controller
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         $row = $this->tickets->findForCompany($ticket, (int) $this->tenant->companyId());
 
-        return ApiResponse::success(['ticket' => $this->tickets->detail($this->tickets->reply($row, $request->user(), $data['body'], true))]);
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success(
+            ['ticket' => $this->tickets->detail($this->tickets->reply($row, $request->user(), $data['body'], true))],
+        )));
     }
 
     private function denyDriver(): ?JsonResponse

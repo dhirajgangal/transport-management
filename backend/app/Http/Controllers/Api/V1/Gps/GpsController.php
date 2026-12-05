@@ -282,6 +282,7 @@ class GpsController extends Controller
             ])->all(),
             'observed_distance_m' => $result['observed_distance_m'],
             'distance_notes' => $result['distance_notes'],
+            'distance_excluded' => $result['distance_excluded'],
         ], [
             'pagination' => [
                 'current_page' => $paginator->currentPage(),

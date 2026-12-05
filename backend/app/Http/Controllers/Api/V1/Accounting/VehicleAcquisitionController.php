@@ -6,22 +6,27 @@ use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\VehicleAcquisition;
 use App\Domain\Accounting\Services\AccountingAccess;
 use App\Domain\Accounting\Services\VehicleAcquisitionService;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class VehicleAcquisitionController extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly AccountingAccess $accountingAccess,
         private readonly OperationalAccess $ops,
         private readonly TenantContext $tenantContext,
         private readonly VehicleAcquisitionService $acquisitions,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -57,16 +62,18 @@ class VehicleAcquisitionController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        try {
-            $row = $this->acquisitions->record([
-                ...$data,
-                'company_id' => (int) $this->tenantContext->companyId(),
-            ], $request->user());
-        } catch (AccountingException $e) {
-            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
-        }
+        return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), function () use ($request, $data): JsonResponse {
+            try {
+                $row = $this->acquisitions->record([
+                    ...$data,
+                    'company_id' => (int) $this->tenantContext->companyId(),
+                ], $request->user());
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
 
-        return ApiResponse::success(['vehicle_acquisition' => $this->serialize($row)], status: 201);
+            return ApiResponse::success(['vehicle_acquisition' => $this->serialize($row)], status: 201);
+        }));
     }
 
     public function show(Request $request, int $vehicleAcquisition): JsonResponse

@@ -49,7 +49,7 @@ final class TripProfitService
             })
             ->sum('amount');
 
-        $expenses = TripExpense::query()
+        $expenses = TripExpense::query()->approved()
             ->where('trip_id', $trip->id)
             ->where(function ($q): void {
                 $q->whereNull('allocation_scope')

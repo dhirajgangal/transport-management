@@ -94,6 +94,11 @@ final class PartnerCurrentAccountService
                     ->firstOrFail();
             }
 
+            if (in_array($type, [PartnerCurrentTransactionType::Payment, PartnerCurrentTransactionType::Debit], true)) {
+                $this->assertWithinPayable($account, $amount, $type === PartnerCurrentTransactionType::Payment
+                    ? 'partner_payment_exceeds_balance' : 'partner_balance_would_be_negative');
+            }
+
             $lines = $this->buildLines($type, $amount, $partner->id, $paymentAccount);
             $journal = $this->poster->post([
                 'company_id' => $companyId,
@@ -191,6 +196,15 @@ final class PartnerCurrentAccountService
                 throw new AccountingException('Already reversed.', 'already_reversed', 422);
             }
 
+            // Taking back money the company owed is refused once it has been paid out.
+            if (! in_array($locked->transaction_type, [PartnerCurrentTransactionType::Payment, PartnerCurrentTransactionType::Debit], true)) {
+                $this->assertWithinPayable(
+                    PartnerCurrentAccount::query()->findOrFail($locked->partner_current_account_id),
+                    Money::toApiString($locked->amount),
+                    'partner_balance_would_be_negative',
+                );
+            }
+
             $journal = JournalEntry::query()->whereKey($locked->journal_entry_id)->firstOrFail();
             $reversal = $this->reversals->reverse($journal, $reason, $actor);
 
@@ -254,5 +268,32 @@ final class PartnerCurrentAccountService
                 ['account_code' => '2400', 'credit' => $amount, 'partner_id' => $partnerId],
             ],
         };
+    }
+
+    /**
+     * The account row is locked first, so concurrent payments queue and each one sees the
+     * payments committed before it.
+     */
+    private function assertWithinPayable(PartnerCurrentAccount $account, string $amount, string $code): void
+    {
+        PartnerCurrentAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
+
+        $payable = '0.00';
+        $posted = PartnerCurrentTransaction::query()
+            ->where('company_id', $account->company_id)
+            ->where('partner_current_account_id', $account->id)
+            ->where('status', DocumentStatus::Posted)
+            ->lockForUpdate()
+            ->get(['transaction_type', 'amount']);
+        foreach ($posted as $row) {
+            $value = Money::toApiString($row->amount);
+            $payable = in_array($row->transaction_type, [PartnerCurrentTransactionType::Debit, PartnerCurrentTransactionType::Payment], true)
+                ? Money::subtract($payable, $value)
+                : Money::add($payable, $value);
+        }
+
+        if (Money::compare($amount, $payable) === 1) {
+            throw new AccountingException('This exceeds the balance payable to the partner.', $code, 422);
+        }
     }
 }

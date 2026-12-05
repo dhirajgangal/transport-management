@@ -12,6 +12,7 @@ use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Api\V1\Masters\Concerns\ArchivesMasters;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Masters\FuelPumpResource;
@@ -23,6 +24,7 @@ use InvalidArgumentException;
 
 class FuelPumpController extends Controller
 {
+    use ArchivesMasters;
     use PaginatesMasters;
 
     public function __construct(
@@ -49,8 +51,8 @@ class FuelPumpController extends Controller
             });
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
 
         $paginator = $query->orderBy('name')->paginate(min(100, max(1, $request->integer('per_page', 20))));
@@ -99,7 +101,7 @@ class FuelPumpController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $model = FuelPump::query()->findOrFail($fuelPump);
+        $model = FuelPump::query()->withTrashed($this->masterAccess->canManage($request->user()))->findOrFail($fuelPump);
 
         return ApiResponse::success([
             'fuel_pump' => (new FuelPumpResource($model))->resolve(),
@@ -124,6 +126,11 @@ class FuelPumpController extends Controller
         return ApiResponse::success([
             'fuel_pump' => (new FuelPumpResource($model->fresh()))->resolve(),
         ]);
+    }
+
+    public function restore(Request $request, int $fuelPump): JsonResponse
+    {
+        return $this->restoreArchived($request, FuelPump::class, $fuelPump, 'name', 'fuel_pump.restored');
     }
 
     public function archive(Request $request, int $fuelPump): JsonResponse

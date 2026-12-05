@@ -250,6 +250,12 @@ final class DriverCompensationService
         $calc = $this->calculate($driver, $type, $days, $entryDate);
 
         return DB::transaction(function () use ($trip, $driver, $data, $actor, $type, $calc, $entryDate) {
+            // One compensation entry per trip and driver; the lock stops two requests both passing.
+            Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
+            if (DriverCompensationEntry::query()->where('trip_id', $trip->id)->where('driver_id', $driver->id)->exists()) {
+                throw new InvalidArgumentException('Compensation is already recorded for this driver on this trip.');
+            }
+
             return DriverCompensationEntry::query()->create([
                 'company_id' => $trip->company_id,
                 'client_uuid' => $data['client_uuid'] ?? null,

@@ -12,16 +12,14 @@ use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PDOException;
-use Throwable;
 
 class AccountingReportController extends Controller
 {
-    private const TRANSFER_ATTEMPTS = 10;
+    use RetriesContention;
 
     public function __construct(
         private readonly AccountingAccess $accountingAccess,
@@ -186,29 +184,8 @@ class AccountingReportController extends Controller
      * @param  callable(): T  $work
      * @return T
      */
-    private function retryContention(callable $work): mixed
-    {
-        return retry(
-            self::TRANSFER_ATTEMPTS,
-            $work,
-            fn (int $attempt): int => random_int(5, 25) * $attempt,
-            fn (Throwable $e): bool => $e instanceof UniqueConstraintViolationException
-                || $this->isDeadlock($e),
-        );
-    }
 
     /** MySQL error 1213. A nested transaction wraps it, so the whole exception chain is checked. */
-    private function isDeadlock(Throwable $e): bool
-    {
-        for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
-            if ($cause instanceof PDOException && ($cause->errorInfo[1] ?? null) === 1213) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private function deny(Request $request): ?JsonResponse
     {
         if ($this->ops->isDriver($request->user())) {

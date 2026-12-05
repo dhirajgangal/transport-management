@@ -5,6 +5,7 @@ namespace App\Domain\Sync\Services;
 use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\SaaS\Exceptions\SaaSException as SaaSEntitlementException;
 use App\Domain\SaaS\Services\EntitlementService;
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Sync\Enums\SyncOperationStatus;
 use App\Domain\Sync\Enums\SyncOperationType;
 use App\Domain\Sync\Exceptions\SyncException;
@@ -16,7 +17,10 @@ use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Trips\Models\TripExpense;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Throwable;
 
 final class SyncPushService
@@ -166,7 +170,10 @@ final class SyncPushService
                         'status' => $existing->status->value,
                         'error_code' => $existing->error_code,
                         'http_status' => $existing->http_status,
-                        'result' => $existing->result,
+                        // A refusal whose first reply was lost must still carry its reason.
+                        'result' => $existing->error_message === null
+                            ? $existing->result
+                            : [...($existing->result ?? []), 'message' => $existing->error_message],
                         'server_entity_id' => $existing->server_entity_id,
                         'entity_version' => $existing->resulting_entity_version,
                         'replayed' => true,
@@ -252,7 +259,13 @@ final class SyncPushService
                 $row->forceFill(['status' => SyncOperationStatus::Rejected, 'http_status' => 403, 'error_code' => 'sync_forbidden', 'processed_at' => now()])->save();
 
                 return $this->rejectInline($uuid, 'sync_forbidden', 'Entry outside driver scope.', 403);
-            } catch (SyncException $e) {
+            } catch (SyncException|DomainConflictException|ModelNotFoundException|ValidationException|InvalidArgumentException $caught) {
+                $e = match (true) {
+                    $caught instanceof SyncException => $caught,
+                    $caught instanceof DomainConflictException => new SyncException($caught->getMessage(), $caught->errorCode, $caught->status()),
+                    $caught instanceof ModelNotFoundException => new SyncException('A record this entry refers to was not found.', 'sync_reference_missing', 422),
+                    default => new SyncException($caught->getMessage(), 'sync_validation_failed', 422),
+                };
                 $status = in_array($e->errorCode, [
                     'sync_stale_version', 'sync_active_trip_conflict', 'sync_trip_state_conflict',
                     'sync_idempotency_payload_conflict',

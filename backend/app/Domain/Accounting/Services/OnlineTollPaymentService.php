@@ -141,6 +141,7 @@ final class OnlineTollPaymentService
 
             if (! empty($data['trip_expense_id'])) {
                 TripExpense::query()->whereKey($data['trip_expense_id'])->update([
+                    'approval_status' => TripExpense::APPROVED,
                     'posting_status' => 'posted_via_online_toll',
                     'journal_entry_id' => $journal->id,
                 ]);

@@ -23,7 +23,7 @@ class Payable extends CompanyScopedModel
     protected $fillable = [
         'company_id', 'uuid', 'fuel_pump_id', 'diesel_entry_id', 'vehicle_id', 'trip_id',
         'payable_type', 'payment_mode', 'affects_payable', 'amount', 'allocated_amount',
-        'outstanding_amount', 'accounting_date', 'status', 'source_type', 'source_id',
+        'outstanding_amount', 'accounting_date', 'due_date', 'status', 'source_type', 'source_id',
         'journal_entry_id', 'notes', 'created_by', 'updated_by',
     ];
 

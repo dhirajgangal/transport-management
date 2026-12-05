@@ -41,6 +41,6 @@ class DistributionStageMember extends CompanyScopedModel
     /** @return BelongsTo<Partner, $this> */
     public function partner(): BelongsTo
     {
-        return $this->belongsTo(Partner::class);
+        return $this->belongsTo(Partner::class)->withTrashed();
     }
 }

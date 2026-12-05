@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
+use App\Domain\Accounting\Exceptions\AccountingException;
+use App\Domain\Accounting\Services\AccountingAccess;
+use App\Domain\Accounting\Services\DriverAdvanceAccountingService;
 use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
@@ -65,6 +68,20 @@ class TripController extends Controller
             $query->where('driver_id', $driverId);
         }
 
+        // Searches only what every reader of a trip may see: number, vehicle and places, never party or freight.
+        if (($search = trim($request->string('search')->toString())) !== '') {
+            $like = '%'.addcslashes(mb_substr($search, 0, 64), '%_\\').'%';
+            $query->where(function ($match) use ($like): void {
+                $match->where('trip_number', 'like', $like)
+                    ->orWhere('vehicle_registration_snapshot', 'like', $like)
+                    ->orWhere('origin_name_snapshot', 'like', $like)
+                    ->orWhere('destination_name_snapshot', 'like', $like)
+                    ->orWhereHas('loads', fn ($load) => $load
+                        ->where('origin_name_snapshot', 'like', $like)
+                        ->orWhere('destination_name_snapshot', 'like', $like));
+            });
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }
@@ -78,7 +95,8 @@ class TripController extends Controller
             $query->where('party_id', $request->integer('party_id'));
         }
 
-        $paginator = $query->paginate(min(100, max(1, $request->integer('per_page', 20))));
+        // Loads are fetched only so a trip without its own route can be headed by its load places.
+        $paginator = $query->with('routeLoads')->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
             'trips' => TripResource::collection($paginator->items())->resolve(),
@@ -347,24 +365,34 @@ class TripController extends Controller
             'amount' => ['required', 'string'],
             'event_date' => ['required', 'date'],
             'payment_mode' => ['nullable', 'string', 'max:32'],
+            'payment_account_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        try {
-            $settlement = $this->advanceSettlementService->recordReturn(
-                Trip::query()->findOrFail($trip),
-                $data,
-                $request->user(),
-            );
-        } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
-        }
+        // A retried request under the same key records the money once.
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $trip): JsonResponse {
+            $posted = $this->advanceSettlementService->isPosted($trip);
+            // After posting, a return goes straight to the books, so it needs the posting permission.
+            if ($posted && ! app(AccountingAccess::class)->canManagePhase4E($request->user(), 'driver_settlements')) {
+                return ApiResponse::error('forbidden', 'The settlement is posted. Manage permission required.', 403);
+            }
+            try {
+                $model = Trip::query()->findOrFail($trip);
+                $settlement = $posted
+                    ? app(DriverAdvanceAccountingService::class)->postLaterReturn($model, $data, $request->user())
+                    : $this->advanceSettlementService->recordReturn($model, $data, $request->user());
+            } catch (InvalidArgumentException $e) {
+                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            } catch (AccountingException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+            }
 
-        $this->auditLogger->log('trip.advance_returned', $request->user(), $settlement->company_id, $settlement);
+            $this->auditLogger->log('trip.advance_returned', $request->user(), $settlement->company_id, $settlement);
 
-        return ApiResponse::success([
-            'advance_settlement' => $this->advanceSettlementService->preview(Trip::query()->findOrFail($trip)),
-        ]);
+            return ApiResponse::success([
+                'advance_settlement' => $this->advanceSettlementService->preview(Trip::query()->findOrFail($trip)),
+            ]);
+        });
     }
 
     public function storeAdvance(Request $request, int $trip): JsonResponse
@@ -508,9 +536,19 @@ class TripController extends Controller
      */
     private function validatedTripPayload(Request $request, bool $partial = false): array
     {
+        return $request->validate(self::rules($partial));
+    }
+
+    /**
+     * Shared with offline sync so both paths accept the same fields.
+     *
+     * @return array<string, mixed>
+     */
+    public static function rules(bool $partial = false): array
+    {
         $required = $partial ? ['sometimes'] : ['nullable'];
 
-        return $request->validate([
+        return [
             'client_uuid' => [...$required, 'uuid'],
             'branch_id' => [...$required, 'integer'],
             'vehicle_id' => [...$required, 'integer'],
@@ -530,7 +568,7 @@ class TripController extends Controller
             'freight_amount' => [...$required, 'string'],
             'notes' => [...$required, 'string'],
             'correction_reason' => ['nullable', 'string', 'max:500'],
-        ]);
+        ];
     }
 
     private function denyDriverForeignTrip(Request $request, Trip $trip): ?JsonResponse

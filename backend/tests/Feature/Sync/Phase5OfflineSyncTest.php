@@ -595,6 +595,40 @@ class Phase5OfflineSyncTest extends TestCase
         ]);
     }
 
+    public function test_offline_entries_follow_the_online_rules(): void
+    {
+        $ctx = $this->seedOperationalFleet('S5R');
+        $trip = $this->asOwnerJson($ctx, 'POST', '/api/v1/trips', [
+            'vehicle_id' => $ctx['vehicle']->id,
+            'driver_id' => $ctx['driver']->id,
+        ])->assertCreated()->json('data.trip.id');
+        $headers = ['X-Sync-Device-Id' => (string) $this->registerDevice($ctx, 'driver')];
+        $push = fn (string $type, array $payload) => $this->asDriverJson($ctx, 'POST', '/api/v1/sync/push', [
+            'operations' => [[
+                'operation_uuid' => (string) Str::uuid(),
+                'operation_type' => $type,
+                'client_entity_uuid' => (string) Str::uuid(),
+                'payload' => $payload,
+            ]],
+        ], $headers)->assertOk()->json('data.results.0');
+        $expense = ['trip_id' => $trip, 'expense_category_id' => $ctx['category']->id, 'amount' => '120.00', 'expense_date' => '2026-12-01'];
+
+        // A receipt that has not arrived is refused; a driver claim waits for office approval.
+        $this->assertSame('sync_dependency_missing', $push('trip_expense.create', $expense + ['receipt_client_attachment_uuid' => (string) Str::uuid()])['error_code']);
+        $this->assertSame('applied', $push('trip_expense.create', $expense)['status']);
+        $this->assertSame(TripExpense::PENDING, TripExpense::query()->sole()->approval_status);
+
+        $this->assertSame('sync_reference_missing', $push('trip_expense.create', ['expense_category_id' => 999999] + $expense)['error_code']);
+        $again = ['operations' => [['operation_uuid' => (string) Str::uuid(), 'operation_type' => 'trip_expense.create', 'payload' => ['expense_category_id' => 999999] + $expense]]];
+        $this->asDriverJson($ctx, 'POST', '/api/v1/sync/push', $again, $headers)->assertOk();
+        $this->asDriverJson($ctx, 'POST', '/api/v1/sync/push', $again, $headers)->assertOk()
+            ->assertJsonPath('data.results.0.replayed', true)
+            ->assertJsonPath('data.results.0.result.message', 'A record this entry refers to was not found.');
+        $this->assertSame('sync_forbidden', $push('trip.create', ['vehicle_id' => $ctx['vehicle']->id])['error_code']);
+        $this->assertSame('sync_forbidden', $push('trip_advance.create', ['trip_id' => $trip, 'amount' => '500.00'])['error_code']);
+        $this->assertSame('sync_forbidden', $push('trip.cancel', ['trip_id' => $trip])['error_code']);
+    }
+
     public function test_forbidden_financial_ops_not_in_allowlist(): void
     {
         $ctx = $this->seedOperationalFleet('S5N');

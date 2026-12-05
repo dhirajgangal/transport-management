@@ -79,11 +79,17 @@ final class EntitlementSnapshot
             ]
             : ['vehicles' => null, 'drivers' => null, 'users' => null, 'storage_bytes' => null];
 
-        $allows = $sub->status->allowsOperationalAccess();
+        // The end date applies at once, not only when the scheduled command next runs.
+        $status = match (true) {
+            $sub->status === SubscriptionStatus::TrialActive && $sub->trial_ends_at?->isPast() === true => SubscriptionStatus::TrialExpired,
+            $sub->status === SubscriptionStatus::Active && $sub->current_period_end?->isPast() === true => SubscriptionStatus::Expired,
+            default => $sub->status,
+        };
+        $allows = $status->allowsOperationalAccess();
         $denyCode = null;
         $denyMessage = null;
         if (! $allows) {
-            $denyCode = match ($sub->status) {
+            $denyCode = match ($status) {
                 SubscriptionStatus::TrialExpired => 'subscription_trial_expired',
                 SubscriptionStatus::Expired => 'subscription_expired',
                 SubscriptionStatus::Cancelled => 'subscription_cancelled',
@@ -95,14 +101,14 @@ final class EntitlementSnapshot
             $denyMessage = 'Subscription does not allow operational access.';
         }
 
-        $expires = $sub->status === SubscriptionStatus::TrialActive
+        $expires = $status === SubscriptionStatus::TrialActive
             ? $sub->trial_ends_at?->toIso8601String()
             : $sub->current_period_end?->toIso8601String();
 
         return new self(
             mode: 'enforced',
             allowsOperationalAccess: $allows,
-            status: $sub->status,
+            status: $status,
             subscriptionId: $sub->id,
             planVersionId: $sub->saas_plan_version_id,
             featureCodes: $features,

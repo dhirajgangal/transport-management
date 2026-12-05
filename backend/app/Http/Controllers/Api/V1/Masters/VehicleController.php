@@ -61,6 +61,15 @@ class VehicleController extends Controller
             });
         }
 
+        // Archived vehicles are soft-deleted, so they are listed only when asked for, and never to a driver.
+        $archived = $request->string('status')->toString() === MasterStatus::Archived->value;
+        if ($archived) {
+            if (! $this->masterAccess->canManage($request->user())) {
+                return ApiResponse::error('forbidden', 'Not allowed to list archived vehicles.', 403);
+            }
+            $query->onlyTrashed();
+        }
+
         if ($request->filled('vehicle_type_id')) {
             $query->where('vehicle_type_id', $request->integer('vehicle_type_id'));
         }
@@ -91,7 +100,8 @@ class VehicleController extends Controller
 
         $vehicle = DB::transaction(function () use ($data, $request, $companyId) {
             $vehicle = Vehicle::query()->create([
-                ...$data,
+                // These steer the request; they are not columns on the vehicle.
+                ...collect($data)->except(['assign_driver_id', 'odometer_correction', 'odometer_correction_reason'])->all(),
                 'company_id' => $companyId,
                 'created_by' => $request->user()->id,
                 'updated_by' => $request->user()->id,
@@ -119,7 +129,7 @@ class VehicleController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed to view vehicles.', 403);
         }
 
-        $model = Vehicle::query()
+        $model = Vehicle::query()->withTrashed(! $this->masterAccess->isDriver($request->user()))
             ->with(['vehicleType', 'currentAssignment.driver', 'documents' => fn ($q) => $q->where('is_current', true)])
             ->findOrFail($vehicle);
 
@@ -197,9 +207,14 @@ class VehicleController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed to restore vehicles.', 403);
         }
 
-        $model = Vehicle::withTrashed()->findOrFail($vehicle);
-        $model->restore();
-        $model->forceFill(['status' => MasterStatus::Active])->save();
+        $model = Vehicle::onlyTrashed()->findOrFail($vehicle);
+        DB::transaction(function () use ($model): void {
+            // Restoring must not silently put a driver back who may have moved on since.
+            DriverVehicleAssignment::query()->where('vehicle_id', $model->id)->whereNull('assigned_to')
+                ->update(['assigned_to' => now()]);
+            $model->restore();
+            $model->forceFill(['status' => MasterStatus::Active])->save();
+        });
 
         $this->auditLogger->log('vehicle.restored', $request->user(), $model->company_id, $model);
 

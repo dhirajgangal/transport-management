@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Domain\Tenancy\Enums\TenantRole;
+use App\Domain\Trips\Enums\TripStatus;
+use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripLoad;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\OperationsTestHelpers;
 use Tests\Support\TenantTestHelpers;
 use Tests\TestCase;
@@ -139,5 +144,48 @@ class TripLoadsAndAdvancesTest extends TestCase
 
         $this->asOwnerJson($ctx, 'DELETE', "/api/v1/trips/{$tripId}/stops/{$stopId}")
             ->assertOk();
+    }
+
+    public function test_driver_records_stop_progress_and_evidence_only_on_own_active_trip(): void
+    {
+        Storage::fake('local');
+        $ctx = $this->seedOperationalFleet('SP');
+        $tripId = $this->asOwnerJson($ctx, 'POST', '/api/v1/trips', ['freight_amount' => '100.00'])->assertCreated()->json('data.trip.id');
+        $stopId = $this->asOwnerJson($ctx, 'POST', "/api/v1/trips/{$tripId}/stops", ['stop_type' => 'unload', 'location_name_snapshot' => 'Rajkot'])->assertCreated()->json('data.stop.id');
+        $base = "/api/v1/trips/{$tripId}/stops";
+        $trip = Trip::query()->withoutGlobalScopes()->findOrFail($tripId);
+
+        // Not their trip.
+        $this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'arrive'])->assertForbidden();
+        $trip->forceFill(['driver_id' => $ctx['driver']->id, 'status' => TripStatus::Assigned])->saveQuietly();
+        $this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'arrive'])->assertStatus(422)->assertJsonPath('error.code', 'trip_not_active');
+
+        $trip->forceFill(['status' => TripStatus::InProgress])->saveQuietly();
+        $this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'complete'])->assertStatus(422)->assertJsonPath('error.code', 'stop_not_arrived');
+        $arrived = $this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'arrive', 'location_name_snapshot' => 'Changed', 'arrived_at' => '2000-01-01'])->assertOk()->json('data.stop');
+        $this->assertSame('Rajkot', $arrived['location_name_snapshot']);
+        $this->assertStringStartsNotWith('2000', $arrived['arrived_at']);
+        $this->travel(5)->minutes();
+        $again = $this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'arrive'])->assertOk()->json('data.stop.arrived_at');
+        $this->assertSame($arrived['arrived_at'], $again);
+        $this->assertNotNull($this->asDriverJson($ctx, 'POST', "{$base}/{$stopId}/progress", ['action' => 'complete'])->assertOk()->json('data.stop.departed_at'));
+
+        $this->actingAsMobile($ctx['driverUser'], $ctx['company'], TenantRole::Driver);
+        $this->post("{$base}/{$stopId}/evidence", ['file' => UploadedFile::fake()->image('pod.jpg')], ['Accept' => 'application/json'])->assertCreated();
+        $listed = $this->asDriverJson($ctx, 'GET', $base)->assertOk();
+        $listed->assertJsonPath('data.can_record_progress', true);
+        $evidenceId = $listed->json('data.stops.0.evidence.0.id');
+        $this->actingAsMobile($ctx['driverUser'], $ctx['company'], TenantRole::Driver);
+        $this->get("{$base}/{$stopId}/evidence/{$evidenceId}")->assertOk();
+
+        // Commercial and route changes stay with the office.
+        $this->asDriverJson($ctx, 'PATCH', "{$base}/{$stopId}", ['address' => 'x'])->assertForbidden();
+        $this->asDriverJson($ctx, 'DELETE', "{$base}/{$stopId}")->assertForbidden();
+        $this->asDriverJson($ctx, 'POST', $base, ['stop_type' => 'load'])->assertForbidden();
+
+        $trip->forceFill(['status' => TripStatus::Completed])->saveQuietly();
+        $this->asDriverJson($ctx, 'GET', $base)->assertJsonPath('data.can_record_progress', false);
+        $this->actingAsMobile($ctx['driverUser'], $ctx['company'], TenantRole::Driver);
+        $this->post("{$base}/{$stopId}/evidence", ['file' => UploadedFile::fake()->image('late.jpg')], ['Accept' => 'application/json'])->assertStatus(422);
     }
 }

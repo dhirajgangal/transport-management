@@ -151,16 +151,24 @@ final class VehicleMileageReportService
     }
 
     /**
+     * The year's totals and each calendar month's actual mileage for the trend.
+     *
      * @return array<string, mixed>
      */
     public function yearly(int $companyId, int $vehicleId, int $year): array
     {
+        $months = [];
+        for ($month = 1; $month <= 12; $month++) {
+            $code = sprintf('%04d-%02d', $year, $month);
+            $months[] = ['period_code' => $code, 'actual' => $this->monthly($companyId, $vehicleId, $code)['actual']];
+        }
+
         return array_merge(
             $this->vehicleReport($companyId, $vehicleId, [
                 'from' => sprintf('%04d-01-01', $year),
                 'to' => sprintf('%04d-12-31', $year),
             ]),
-            ['year' => $year, 'granularity' => 'yearly'],
+            ['year' => $year, 'granularity' => 'yearly', 'months' => $months],
         );
     }
 

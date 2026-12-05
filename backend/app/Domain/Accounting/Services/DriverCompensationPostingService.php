@@ -3,12 +3,14 @@
 namespace App\Domain\Accounting\Services;
 
 use App\Domain\Accounting\Exceptions\AccountingException;
+use App\Domain\Accounting\Models\JournalEntry;
 use App\Domain\Accounting\Models\PaymentAccount;
 use App\Domain\Fleet\Enums\DriverCompensationType;
 use App\Domain\Fleet\Models\DriverCompensationEntry;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
+use App\Domain\Trips\Models\Trip;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -43,7 +45,7 @@ final class DriverCompensationPostingService
                 ? '5120'
                 : '5110';
 
-            $journal = $this->poster->post([
+            $journal = $this->postTagged([
                 'company_id' => $companyId,
                 'accounting_date' => DateValue::toDateString($entry->entry_date) ?? now()->toDateString(),
                 'source_type' => 'driver_compensation_entry',
@@ -102,7 +104,7 @@ final class DriverCompensationPostingService
                 ->whereKey($data['payment_account_id'])
                 ->firstOrFail();
 
-            $journal = $this->poster->post([
+            $journal = $this->postTagged([
                 'company_id' => $companyId,
                 'accounting_date' => (string) $data['payment_date'],
                 'source_type' => 'driver_compensation_entry',
@@ -138,5 +140,23 @@ final class DriverCompensationPostingService
 
             return $entry->fresh() ?? $entry;
         });
+    }
+
+    /**
+     * Trip-specific lines carry the trip's vehicle, so vehicle books see the cost where it was
+     * incurred. Only new journals are affected; posted history is never rewritten.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function postTagged(array $payload, User $actor): JournalEntry
+    {
+        $tripIds = array_values(array_filter(array_column($payload['lines'], 'trip_id')));
+        $vehicles = Trip::query()->where('company_id', $payload['company_id'])->whereKey($tripIds)->pluck('vehicle_id', 'id');
+        $payload['lines'] = array_map(
+            fn (array $line): array => isset($vehicles[$line['trip_id'] ?? 0]) ? $line + ['vehicle_id' => (int) $vehicles[$line['trip_id']]] : $line,
+            $payload['lines'],
+        );
+
+        return $this->poster->post($payload, $actor);
     }
 }

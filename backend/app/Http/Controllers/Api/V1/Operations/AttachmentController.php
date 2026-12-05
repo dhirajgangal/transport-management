@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Operations;
 use App\Domain\Fleet\Models\VehicleExpense;
 use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Shared\Services\AttachmentStorageService;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Tenancy\Services\AuditLogger;
@@ -21,6 +22,7 @@ class AttachmentController extends Controller
     public function __construct(
         private readonly OperationalAccess $access,
         private readonly AttachmentStorageService $attachments,
+        private readonly IdempotencyService $idempotency,
         private readonly AuditLogger $auditLogger,
     ) {}
 
@@ -60,36 +62,38 @@ class AttachmentController extends Controller
             }
         }
 
-        try {
-            $attachment = $this->attachments->store(
-                $data['file'],
-                $data['category'] ?? 'operations/'.($data['purpose'] ?? 'misc'),
-                $request->user(),
-                null,
-                [
-                    'purpose' => $data['purpose'] ?? null,
-                    'attachable_type' => $attachableType,
-                    'attachable_id' => $data['attachable_id'] ?? null,
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $attachableType): JsonResponse {
+            try {
+                $attachment = $this->attachments->store(
+                    $data['file'],
+                    $data['category'] ?? 'operations/'.($data['purpose'] ?? 'misc'),
+                    $request->user(),
+                    null,
+                    [
+                        'purpose' => $data['purpose'] ?? null,
+                        'attachable_type' => $attachableType,
+                        'attachable_id' => $data['attachable_id'] ?? null,
+                    ],
+                );
+            } catch (InvalidArgumentException $e) {
+                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            }
+
+            $this->auditLogger->log('attachment.uploaded', $request->user(), $attachment->company_id, $attachment);
+
+            return ApiResponse::success([
+                'attachment' => [
+                    'id' => $attachment->id,
+                    'uuid' => $attachment->uuid,
+                    'original_filename' => $attachment->original_filename,
+                    'mime_type' => $attachment->mime_type,
+                    'size_bytes' => $attachment->size_bytes,
+                    'purpose' => $attachment->purpose,
+                    'attachable_type' => $data['attachable_type'] ?? null,
+                    'attachable_id' => $attachment->attachable_id,
+                    'created_at' => DateValue::toIso8601($attachment->created_at),
                 ],
-            );
-        } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
-        }
-
-        $this->auditLogger->log('attachment.uploaded', $request->user(), $attachment->company_id, $attachment);
-
-        return ApiResponse::success([
-            'attachment' => [
-                'id' => $attachment->id,
-                'uuid' => $attachment->uuid,
-                'original_filename' => $attachment->original_filename,
-                'mime_type' => $attachment->mime_type,
-                'size_bytes' => $attachment->size_bytes,
-                'purpose' => $attachment->purpose,
-                'attachable_type' => $data['attachable_type'] ?? null,
-                'attachable_id' => $attachment->attachable_id,
-                'created_at' => DateValue::toIso8601($attachment->created_at),
-            ],
-        ], status: 201);
+            ], status: 201);
+        }, null, IdempotencyService::uploadFingerprint($data));
     }
 }

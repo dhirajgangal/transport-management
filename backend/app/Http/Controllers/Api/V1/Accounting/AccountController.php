@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Accounting;
 use App\Domain\Accounting\Enums\AccountClassification;
 use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Models\Account;
+use App\Domain\Accounting\Models\PaymentAccount;
 use App\Domain\Accounting\Services\AccountingAccess;
 use App\Domain\Accounting\Services\ChartOfAccountsSeeder;
 use App\Domain\Shared\Support\ApiResponse;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Accounting\AccountResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
@@ -63,6 +65,8 @@ class AccountController extends Controller
             'name_gu' => ['nullable', 'string', 'max:160'],
             'classification' => ['required', Rule::enum(AccountClassification::class)],
             'normal_balance' => ['required', Rule::enum(NormalBalance::class)],
+            // Only an asset can hold money.
+            'cash_kind' => ['nullable', 'in:cash,petty_cash,bank', 'prohibited_unless:classification,asset'],
             'description' => ['nullable', 'string', 'max:500'],
             'parent_account_id' => ['nullable', 'integer'],
         ]);
@@ -80,6 +84,7 @@ class AccountController extends Controller
             'name_hi' => $data['name_hi'] ?? null,
             'name_gu' => $data['name_gu'] ?? null,
             'classification' => $data['classification'],
+            'cash_kind' => $data['cash_kind'] ?? null,
             'normal_balance' => $data['normal_balance'],
             'is_system' => false,
             'is_postable' => true,
@@ -108,6 +113,43 @@ class AccountController extends Controller
         return ApiResponse::success([
             'account' => (new AccountResource($model))->resolve(),
         ]);
+    }
+
+    /**
+     * Marks a company's own asset ledger as Cash, Petty Cash or Bank, once. Journals, balances and
+     * payment account mappings are not touched.
+     */
+    public function classifyCash(Request $request, int $account): JsonResponse
+    {
+        if (! $this->access->canManage($request->user())) {
+            return ApiResponse::error('forbidden', 'Accounting manage required.', 403);
+        }
+        $data = $request->validate(['cash_kind' => ['required', 'in:cash,petty_cash,bank']]);
+
+        $model = DB::transaction(function () use ($account, $data, $request): ?Account {
+            $model = Account::query()->lockForUpdate()->findOrFail($account);
+            if ($model->cash_kind === $data['cash_kind']) {
+                return $model;
+            }
+            $types = $data['cash_kind'] === 'bank' ? ['bank'] : ['cash'];
+            if ($model->cash_kind !== null || $model->is_system || ! $model->is_active || ! $model->is_postable
+                || $model->classification !== AccountClassification::Asset
+                || PaymentAccount::query()->where('gl_account_id', $model->id)->whereNotIn('account_type', $types)->exists()) {
+                return null;
+            }
+            $model->cash_kind = $data['cash_kind'];
+            $model->updated_by = $request->user()->id;
+            $model->save();
+            $this->auditLogger->log('account.cash_classified', $request->user(), $model->company_id, $model);
+
+            return $model;
+        });
+
+        if ($model === null) {
+            return ApiResponse::error('ineligible_ledger_account', 'This ledger account cannot take that cash classification.', 422);
+        }
+
+        return ApiResponse::success(['account' => (new AccountResource($model))->resolve()]);
     }
 
     public function update(Request $request, int $account): JsonResponse

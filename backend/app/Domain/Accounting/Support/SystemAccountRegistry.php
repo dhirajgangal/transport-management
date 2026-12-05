@@ -10,6 +10,9 @@ use App\Domain\Accounting\Enums\NormalBalance;
  */
 final class SystemAccountRegistry
 {
+    /** Seeded accounts that hold money. */
+    public const CASH_KINDS = ['1000' => 'cash', '1010' => 'bank'];
+
     /**
      * @return list<array{
      *     code: string,
@@ -27,6 +30,7 @@ final class SystemAccountRegistry
             self::def('1010', 'Bank', 'बैंक', 'બેંક', AccountClassification::Asset, NormalBalance::Debit),
             self::def('1100', 'Party receivables', 'पार्टी प्राप्य', 'પાર્ટી પ્રાપ્ય', AccountClassification::Asset, NormalBalance::Debit),
             self::def('1200', 'Driver advances', 'ड्राइवर अग्रिम', 'ડ્રાઇવર એડવાન્સ', AccountClassification::Asset, NormalBalance::Debit),
+            self::def('1210', 'Driver salary advances', 'ड्राइवर वेतन अग्रिम', 'ડ્રાઇવર પગાર એડવાન્સ', AccountClassification::Asset, NormalBalance::Debit),
             self::def('1300', 'FASTag prepaid balance', 'फास्टैग प्रीपेड', 'ફાસ્ટેગ પ્રીપેડ', AccountClassification::Asset, NormalBalance::Debit),
             self::def('1400', 'Other receivables', 'अन्य प्राप्य', 'અન્ય પ્રાપ્ય', AccountClassification::Asset, NormalBalance::Debit),
             self::def('1500', 'Vehicle assets', 'वाहन संपत्ति', 'વાહન અસ્કયામત', AccountClassification::Asset, NormalBalance::Debit),

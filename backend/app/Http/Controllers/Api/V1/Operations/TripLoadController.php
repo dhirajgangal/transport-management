@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
@@ -24,6 +25,7 @@ class TripLoadController extends Controller
         private readonly OperationalAccess $access,
         private readonly TripLoadService $loads,
         private readonly AuditLogger $auditLogger,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function index(Request $request, int $trip): JsonResponse
@@ -57,18 +59,21 @@ class TripLoadController extends Controller
 
         $data = $this->validated($request);
 
-        try {
-            $load = $this->loads->create($tripModel, $data, $request->user());
-        } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
-        }
+        // A retried create under the same key returns the first load instead of adding another.
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $tripModel): JsonResponse {
+            try {
+                $load = $this->loads->create($tripModel, $data, $request->user());
+            } catch (InvalidArgumentException $e) {
+                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            }
 
-        $this->auditLogger->log('trip_load.created', $request->user(), $load->company_id, $load);
+            $this->auditLogger->log('trip_load.created', $request->user(), $load->company_id, $load);
 
-        return ApiResponse::success([
-            'load' => (new TripLoadResource($load))->resolve(),
-            'trip' => (new TripResource($load->trip()->first()))->resolve(),
-        ], status: 201);
+            return ApiResponse::success([
+                'load' => (new TripLoadResource($load))->resolve(),
+                'trip' => (new TripResource($load->trip()->first()))->resolve(),
+            ], status: 201);
+        });
     }
 
     public function update(Request $request, int $trip, int $load): JsonResponse
@@ -123,9 +128,19 @@ class TripLoadController extends Controller
      */
     private function validated(Request $request, bool $partial = false): array
     {
+        return $request->validate(self::rules($partial));
+    }
+
+    /**
+     * Shared with offline sync so both paths accept the same fields.
+     *
+     * @return array<string, mixed>
+     */
+    public static function rules(bool $partial = false): array
+    {
         $required = $partial ? ['sometimes'] : ['nullable'];
 
-        return $request->validate([
+        return [
             'sequence' => [...$required, 'integer', 'min:1'],
             'origin_location_id' => [...$required, 'integer'],
             'destination_location_id' => [...$required, 'integer'],
@@ -149,7 +164,7 @@ class TripLoadController extends Controller
             'unloading_date' => [...$required, 'date'],
             'is_empty_travel' => [...$required, 'boolean'],
             'notes' => [...$required, 'string'],
-        ]);
+        ];
     }
 
     private function denyDriverForeignTrip(Request $request, Trip $trip): ?JsonResponse

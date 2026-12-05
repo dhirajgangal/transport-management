@@ -2,6 +2,7 @@
 
 namespace App\Domain\Sync\Services;
 
+use App\Domain\Shared\Models\Attachment;
 use App\Domain\Shared\Services\AttachmentStorageService;
 use App\Domain\Sync\Exceptions\SyncException;
 use App\Domain\Sync\Models\SyncAttachmentUpload;
@@ -134,5 +135,53 @@ final class SyncAttachmentService
                 'replayed' => false,
             ];
         });
+    }
+
+    /**
+     * Removes a receipt this user uploaded for an entry they then discarded. A file that any record
+     * uses is kept. Repeating the call is harmless.
+     */
+    public function discard(int $companyId, User $actor, string $clientUuid): bool
+    {
+        return DB::transaction(function () use ($companyId, $actor, $clientUuid) {
+            $row = SyncAttachmentUpload::query()
+                ->where('company_id', $companyId)
+                ->where('user_id', $actor->id)
+                ->where('client_attachment_uuid', $clientUuid)
+                ->lockForUpdate()
+                ->first();
+            if ($row === null || ! $row->attachment_id) {
+                return false;
+            }
+            $id = (int) $row->attachment_id;
+            $inUse = SyncAttachmentUpload::query()->where('attachment_id', $id)->whereKeyNot($row->id)->exists()
+                || $this->isReferenced($id);
+            if ($inUse) {
+                return false;
+            }
+            $attachment = Attachment::query()->where('company_id', $companyId)->whereKey($id)->first();
+            $row->delete();
+            if ($attachment !== null) {
+                $this->auditLogger->log('sync.attachment.discarded', $actor, $companyId, $attachment);
+                $this->attachments->delete($attachment);
+            }
+
+            return true;
+        });
+    }
+
+    /** Looks at every column that can point at an attachment, so a new record type is covered too. */
+    private function isReferenced(int $attachmentId): bool
+    {
+        $columns = DB::select("SELECT table_name AS t, column_name AS c FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND column_name LIKE '%attachment_id' AND table_name != 'sync_attachment_uploads'
+            AND column_name != 'client_attachment_id'");
+        foreach ($columns as $column) {
+            if (DB::table($column->t)->where($column->c, $attachmentId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

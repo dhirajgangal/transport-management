@@ -69,6 +69,10 @@ final class SyncBootstrapService
             'role' => $isDriver ? 'driver' : 'staff_or_owner',
             'subscription' => $this->entitlements->snapshot($companyId)->toArray(),
             'masters' => [
+                // Needed to assign a trip offline; drivers never receive the driver list.
+                'drivers' => $this->ops->canManageTrips($user)
+                    ? Driver::query()->where('company_id', $companyId)->limit(200)->get(['id', 'name'])->toArray()
+                    : [],
                 'vehicles' => $vehicles->map(fn (Vehicle $v) => [
                     'id' => $v->id,
                     'uuid' => $v->uuid,

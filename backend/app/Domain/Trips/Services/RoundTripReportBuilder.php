@@ -57,7 +57,7 @@ final class RoundTripReportBuilder
         }
 
         $expenses = [];
-        $expenseRows = TripExpense::query()
+        $expenseRows = TripExpense::query()->approved()
             ->where('trip_id', $trip->id)
             ->where(function ($q): void {
                 $q->whereNull('allocation_scope')

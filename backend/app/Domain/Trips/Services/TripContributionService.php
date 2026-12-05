@@ -52,7 +52,7 @@ final class TripContributionService
             ->sum('amount');
 
         // Actual trip expenses only — optional trip_load_id is traceability; amount counted once.
-        $expenses = TripExpense::query()
+        $expenses = TripExpense::query()->approved()
             ->where('trip_id', $trip->id)
             ->where(function ($q): void {
                 $q->whereNull('allocation_scope')

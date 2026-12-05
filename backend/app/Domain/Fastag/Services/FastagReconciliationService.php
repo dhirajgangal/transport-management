@@ -48,6 +48,9 @@ final class FastagReconciliationService
             ->where('company_id', $companyId)
             ->orderByDesc('id')
             ->limit(200);
+        if (! empty($filters['statement_import_id'])) {
+            $q->where('statement_import_id', (int) $filters['statement_import_id']);
+        }
         if (! empty($filters['reconciliation_status'])) {
             $q->where('reconciliation_status', $filters['reconciliation_status']);
         }
@@ -55,7 +58,7 @@ final class FastagReconciliationService
             $q->where('fastag_account_id', (int) $filters['fastag_account_id']);
         }
 
-        return $q->get()->map(fn (FastagStagedTransaction $s) => $this->stagedPayload($s))->all();
+        return $q->with('allocation')->get()->map(fn (FastagStagedTransaction $s) => $this->stagedPayload($s))->all();
     }
 
     /**
@@ -75,7 +78,22 @@ final class FastagReconciliationService
                 throw new AccountingException('Staged transaction already posted.', 'fastag_recon_already_posted', 422);
             }
 
+            $this->assertOpenToll($staged);
+            // A new suggestion replaces an earlier one that was never approved.
+            FastagReconciliationLink::query()
+                ->where('company_id', $companyId)
+                ->where('staged_transaction_id', $staged->id)
+                ->where('approval_status', '!=', 'approved')
+                ->update(['approval_status' => 'rejected']);
+            $taken = FastagReconciliationLink::query()
+                ->where('company_id', $companyId)
+                ->where('link_type', 'individual')
+                ->whereIn('approval_status', ['pending', 'approved'])
+                ->whereNotNull('manual_fastag_transaction_id')
+                ->pluck('manual_fastag_transaction_id');
+
             $candidates = FastagTransaction::query()
+                ->whereNotIn('id', $taken)
                 ->where('company_id', $companyId)
                 ->where('transaction_type', 'toll')
                 ->where('granularity', FastagTxnGranularity::IndividualTransaction->value)
@@ -202,7 +220,12 @@ final class FastagReconciliationService
                 throw new AccountingException('One or more staged transactions not found.', 'fastag_recon_staged_missing', 422);
             }
 
+            // What is already allocated to this entry counts against its amount.
             $total = '0.00';
+            $earlier = '0.00';
+            foreach (FastagReconciliationAllocation::query()->where('manual_fastag_transaction_id', $manual->id)->where('status', 'active')->get() as $allocated) {
+                $earlier = Money::add($earlier, Money::normalize((string) $allocated->allocated_amount));
+            }
             foreach ($stagedRows as $s) {
                 if ($s->allocation()->exists()) {
                     throw new AccountingException(
@@ -228,8 +251,8 @@ final class FastagReconciliationService
             }
 
             $manualAmount = Money::normalize((string) $manual->amount);
-            $diff = Money::subtract($manualAmount, $total);
-            $cmp = Money::compare($total, $manualAmount);
+            $diff = Money::subtract(Money::subtract($manualAmount, $earlier), $total);
+            $cmp = Money::compare(Money::add($earlier, $total), $manualAmount);
 
             if ($cmp > 0) {
                 throw new AccountingException(
@@ -305,6 +328,13 @@ final class FastagReconciliationService
                 throw new AccountingException('Invalid review decision.', 'fastag_recon_review_invalid', 422);
             }
 
+            if ($link->approval_status === 'approved') {
+                throw new AccountingException('An approved match cannot be changed.', 'fastag_recon_already_approved', 422);
+            }
+            if ($link->approval_status === 'rejected') {
+                throw new AccountingException('This match was rejected.', 'fastag_recon_rejected', 422);
+            }
+
             $status = match ($decision) {
                 'confirm' => FastagReconciliationStatus::Matched->value,
                 'reject' => FastagReconciliationStatus::Unmatched->value,
@@ -318,6 +348,15 @@ final class FastagReconciliationService
                 'approval_status' => $decision === 'confirm' ? 'pending' : ($decision === 'reject' ? 'rejected' : 'pending'),
                 'evidence' => array_merge($link->evidence ?? [], ['review_notes' => $notes]),
             ]);
+
+            // Rejecting frees the statement rows to be matched again. Nothing was posted for them.
+            $ids = FastagReconciliationAllocation::query()->where('reconciliation_link_id', $link->id)->pluck('staged_transaction_id')
+                ->push($link->staged_transaction_id)->filter()->all();
+            if ($decision === 'reject') {
+                FastagReconciliationAllocation::query()->where('reconciliation_link_id', $link->id)->delete();
+            }
+            FastagStagedTransaction::query()->where('company_id', $companyId)->whereIn('id', $ids)
+                ->update(['reconciliation_status' => $decision === 'confirm' ? FastagReconciliationStatus::MatchSuggested->value : $status]);
 
             return $link->fresh();
         });
@@ -340,6 +379,10 @@ final class FastagReconciliationService
 
             if ($link->approval_status === 'approved') {
                 return $link;
+            }
+
+            if ($link->approval_status === 'rejected') {
+                throw new AccountingException('This match was rejected.', 'fastag_recon_rejected', 422);
             }
 
             if (! in_array($link->match_status, [
@@ -402,6 +445,7 @@ final class FastagReconciliationService
             if ($staged->journal_created) {
                 throw new AccountingException('Duplicate journal blocked.', 'fastag_recon_duplicate_journal', 422);
             }
+            $this->assertOpenToll($staged);
 
             $accountId = (int) ($staged->fastag_account_id ?? $link->fastag_account_id);
             if ($accountId <= 0) {
@@ -449,6 +493,18 @@ final class FastagReconciliationService
         });
     }
 
+    /** Only an actual toll deduction that is not already accounted for may be matched or posted. */
+    private function assertOpenToll(FastagStagedTransaction $staged): void
+    {
+        if ($staged->transaction_type !== 'toll') {
+            throw new AccountingException('Only toll rows are matched or posted as expense.', 'fastag_recon_type_invalid', 422);
+        }
+        $approved = FastagReconciliationLink::query()->where('staged_transaction_id', $staged->id)->where('approval_status', 'approved')->exists();
+        if ($approved || $staged->allocation()->exists()) {
+            throw new AccountingException('This row is already reconciled.', 'fastag_recon_already_reconciled', 422);
+        }
+    }
+
     public function showLink(int $companyId, int $linkId): FastagReconciliationLink
     {
         return FastagReconciliationLink::query()
@@ -478,6 +534,31 @@ final class FastagReconciliationService
             'transaction_at' => $this->asIso($s->transaction_at),
             'plaza_name' => $s->plaza_name,
             'fastag_account_id' => $s->fastag_account_id,
+            'statement_import_id' => $s->statement_import_id,
+            'source_row' => $s->source_row,
+            'link' => $this->openLink($s),
+        ];
+    }
+
+    /** @return array<string, mixed>|null the match awaiting or holding approval */
+    private function openLink(FastagStagedTransaction $s): ?array
+    {
+        $allocated = $s->allocation?->getAttribute('reconciliation_link_id');
+        $link = FastagReconciliationLink::query()
+            ->where('company_id', $s->company_id)
+            ->where(fn ($q) => $q->where('staged_transaction_id', $s->id)->when($allocated, fn ($w) => $w->orWhere('id', $allocated)))
+            ->where('approval_status', '!=', 'rejected')
+            ->orderByDesc('id')
+            ->first();
+
+        return $link === null ? null : [
+            'id' => $link->id,
+            'link_type' => $link->link_type,
+            'match_status' => $link->match_status,
+            'approval_status' => $link->approval_status,
+            'manual_amount' => $link->manual_amount !== null ? Money::toApiString((string) $link->manual_amount) : null,
+            'staged_total' => $link->staged_total !== null ? Money::toApiString((string) $link->staged_total) : null,
+            'difference_amount' => $link->difference_amount !== null ? Money::toApiString((string) $link->difference_amount) : null,
         ];
     }
 

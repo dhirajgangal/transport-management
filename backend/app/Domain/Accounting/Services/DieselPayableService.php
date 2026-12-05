@@ -5,8 +5,10 @@ namespace App\Domain\Accounting\Services;
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\Payable;
 use App\Domain\Accounting\Models\PaymentAccount;
+use App\Domain\Accounting\Support\CreditTerms;
 use App\Domain\Fuel\Enums\DieselPaymentMode;
 use App\Domain\Fuel\Models\DieselEntry;
+use App\Domain\Fuel\Models\FuelPump;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
@@ -87,6 +89,7 @@ final class DieselPayableService
                     'allocated_amount' => '0.00',
                     'outstanding_amount' => $amount,
                     'accounting_date' => $date,
+                    'due_date' => CreditTerms::dueDate($date, FuelPump::query()->whereKey($locked->fuel_pump_id)->value('payment_terms_days')),
                     'status' => 'open',
                     'source_type' => 'diesel_entry',
                     'source_id' => (string) $locked->id,

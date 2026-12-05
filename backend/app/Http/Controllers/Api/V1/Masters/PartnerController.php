@@ -16,6 +16,7 @@ use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Http\Controllers\Api\V1\Masters\Concerns\ArchivesMasters;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +26,7 @@ use InvalidArgumentException;
 
 class PartnerController extends Controller
 {
+    use ArchivesMasters;
     use PaginatesMasters;
 
     public function __construct(
@@ -47,8 +49,8 @@ class PartnerController extends Controller
                     ->orWhere('mobile', 'like', '%'.$search.'%');
             });
         }
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
         }
 
         $paginator = $query->orderBy('name')->paginate(min(100, max(1, $request->integer('per_page', 20))));
@@ -83,7 +85,7 @@ class PartnerController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $model = Partner::query()->findOrFail($partner);
+        $model = Partner::query()->withTrashed($this->masterAccess->canManage($request->user()))->findOrFail($partner);
 
         return ApiResponse::success(['partner' => $this->serializePartner($model)]);
     }
@@ -100,6 +102,11 @@ class PartnerController extends Controller
         $this->auditLogger->log('partner.updated', $request->user(), $model->company_id, $model);
 
         return ApiResponse::success(['partner' => $this->serializePartner($model->fresh())]);
+    }
+
+    public function restore(Request $request, int $partner): JsonResponse
+    {
+        return $this->restoreArchived($request, Partner::class, $partner, 'name', 'partner.restored');
     }
 
     public function archive(Request $request, int $partner): JsonResponse

@@ -18,7 +18,8 @@ class PlatformReportExportTest extends TestCase
     {
         $admin = $this->loginPlatformAdmin();
         $admin->forceFill(['name' => 'Report Actor'])->save();
-        Company::factory()->create(['name' => 'Report Haul']);
+        // Dated inside the requested period, so the result does not depend on the day the test runs.
+        Company::factory()->create(['name' => 'Report Haul', 'created_at' => Carbon::parse('2026-11-29 10:00:00', 'Asia/Kolkata')]);
         AuditEvent::query()->create([
             'actor_user_id' => $admin->id,
             'action' => 'platform.report.checked',

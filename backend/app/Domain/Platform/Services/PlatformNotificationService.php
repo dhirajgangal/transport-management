@@ -9,6 +9,7 @@ use App\Domain\SaaS\Models\SaasSubscription;
 use App\Domain\Tenancy\Models\Company;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -95,7 +96,7 @@ final class PlatformNotificationService
 
     public function list(User $user, ?string $status, ?string $search, int $perPage): LengthAwarePaginator
     {
-        $query = PlatformNotification::query()->with('company')->latest('id');
+        $query = $this->forPlatform()->with('company')->latest('id');
         if ($status === 'unread') {
             $query->whereDoesntHave('reads', fn ($row) => $row->where('user_id', $user->id));
         } elseif ($status === 'read') {
@@ -120,7 +121,7 @@ final class PlatformNotificationService
 
     public function unreadCount(User $user): int
     {
-        return PlatformNotification::query()
+        return $this->forPlatform()
             ->whereDoesntHave('reads', fn ($row) => $row->where('user_id', $user->id))
             ->count();
     }
@@ -136,7 +137,7 @@ final class PlatformNotificationService
 
     public function markAllRead(User $user): void
     {
-        $ids = PlatformNotification::query()
+        $ids = $this->forPlatform()
             ->whereDoesntHave('reads', fn ($row) => $row->where('user_id', $user->id))
             ->pluck('id');
         foreach ($ids as $id) {
@@ -145,6 +146,12 @@ final class PlatformNotificationService
                 ['read_at' => now()],
             );
         }
+    }
+
+    /** @return Builder<PlatformNotification> */
+    private function forPlatform(): Builder
+    {
+        return PlatformNotification::query()->where('type', '!=', 'support_reply');
     }
 
     /**

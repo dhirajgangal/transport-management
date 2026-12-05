@@ -12,6 +12,7 @@ use App\Domain\Accounting\Services\Reporting\MonthlyClosingReadinessService;
 use App\Domain\Accounting\Services\Reporting\MonthlyClosingService;
 use App\Domain\Accounting\Services\Reporting\ProfitAndLossReportService;
 use App\Domain\Accounting\Services\Reporting\ReportExportService;
+use App\Domain\Accounting\Services\Reporting\ReportTableService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\EnumValue;
@@ -37,7 +38,31 @@ class Phase4FReportController extends Controller
         private readonly MonthlyClosingService $closings,
         private readonly ReportExportService $exports,
         private readonly RoundTripReportBuilder $roundTrips,
+        private readonly ReportTableService $tables,
     ) {}
+
+    public function table(Request $request, string $type): JsonResponse
+    {
+        if ($deny = $this->denyReports($request)) {
+            return $deny;
+        }
+        abort_unless(in_array($type, ReportTableService::TYPES, true), 404);
+        if (in_array($type, ReportTableService::PARTNER_TYPES, true) && ! $this->access->canReadCapital($request->user())) {
+            return ApiResponse::error('forbidden', 'Capital read required.', 403);
+        }
+        $data = $request->validate(ReportTableService::RULES + [
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+        $table = $this->tables->build((int) $this->tenant->companyId(), $type, $data);
+        $page = (int) ($data['page'] ?? 1);
+        $size = (int) ($data['per_page'] ?? 50);
+        $table['total_rows'] = count($table['rows']);
+        $table['has_more'] = $page * $size < $table['total_rows'];
+        $table['rows'] = array_slice($table['rows'], ($page - 1) * $size, $size);
+
+        return ApiResponse::success(['report' => $table]);
+    }
 
     public function monthlyVehicleProfit(Request $request): JsonResponse
     {
@@ -346,6 +371,27 @@ class Phase4FReportController extends Controller
             'idempotency_key' => ['nullable', 'string', 'max:64'],
             'filters' => ['nullable', 'array'],
         ]);
+        $needed = [
+            'party_ledger' => 'ledger.party.manage', 'pump_ledger' => 'ledger.pump.manage',
+            'payment_account_statement' => 'accounting.read', 'fastag_statement' => 'fastag.read',
+            'capital_statement' => 'accounting.read', 'driver_ledger' => 'accounting.read',
+        ][$data['report_type']] ?? null;
+        // Exporting a report table needs the same access as reading it on screen.
+        if (str_starts_with($data['report_type'], 'table_')) {
+            if ($deny = $this->denyReports($request)) {
+                return $deny;
+            }
+            validator($data['filters'] ?? [], ReportTableService::RULES)->validate();
+            if (in_array(substr($data['report_type'], 6), ReportTableService::PARTNER_TYPES, true) && ! $this->access->canReadCapital($request->user())) {
+                return ApiResponse::error('forbidden', 'Capital read required.', 403);
+            }
+        }
+        if (in_array($data['report_type'], ['partner_current_statement', 'distribution_run'], true) && ! $this->access->canReadCapital($request->user())) {
+            return ApiResponse::error('forbidden', 'Capital read required.', 403);
+        }
+        if ($needed !== null && ! $this->ops->can($request->user(), $needed) && ! $this->access->canRead($request->user())) {
+            return ApiResponse::error('forbidden', 'Statement access required.', 403);
+        }
         try {
             $export = $this->exports->request((int) $this->tenant->companyId(), $data, $request->user());
         } catch (AccountingException $e) {

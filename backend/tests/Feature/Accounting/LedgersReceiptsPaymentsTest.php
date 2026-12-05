@@ -253,6 +253,7 @@ class LedgersReceiptsPaymentsTest extends TestCase
         $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/party-receipts/{$receiptId}/allocate", [
             'receivable_id' => $recv->id,
             'amount' => '10000.00',
+            'client_uuid' => (string) Str::uuid(),
         ])->assertOk();
 
         $this->assertSame('0.00', Money::toApiString($recv->fresh()->outstanding_amount));
@@ -464,15 +465,126 @@ class LedgersReceiptsPaymentsTest extends TestCase
             $this->assertDatabaseCount('journal_entries', $journals);
 
             $post($body)->assertCreated();
-            $duplicate = $post($body);
-            $this->assertFalse($duplicate->isSuccessful());
-            $post(array_replace($body, ['amount' => '13.00']))->assertConflict()->assertJsonPath('error.code', 'source_posting_conflict');
+            $post($body)->assertCreated();
+            $post(array_replace($body, ['amount' => '13.00']))->assertConflict()->assertJsonPath('error.code', 'idempotency_conflict');
             $this->assertDatabaseCount($table, 1);
             $this->assertDatabaseCount('journal_entries', $journals + 1);
             $post(array_replace($body, ['client_uuid' => (string) Str::uuid()]))->assertCreated();
             $this->assertDatabaseCount($table, 2);
             $this->assertDatabaseCount('journal_entries', $journals + 2);
         }
+    }
+
+    public function test_rb1_repeating_a_settlement_returns_the_original_and_cancel_closes_the_key(): void
+    {
+        $ctx = $this->seedOperationalFleet('RB1');
+        $cash = $this->createCashAccount($ctx);
+
+        foreach (['party-receipts' => 'party_receipt', 'pump-payments' => 'pump_payment'] as $endpoint => $name) {
+            $receipt = $name === 'party_receipt';
+            $uri = '/api/v1/accounting/'.$endpoint;
+            $body = [
+                ($receipt ? 'party_id' : 'fuel_pump_id') => $ctx[$receipt ? 'party' : 'pump']->id,
+                ($receipt ? 'receipt_date' : 'payment_date') => now()->toDateString(),
+                'amount' => '12.00', 'client_uuid' => (string) Str::uuid(), 'payment_account_id' => $cash->id,
+            ];
+            $journals = DB::table('journal_entries')->count();
+            $send = fn (array $payload) => $this->asOwnerJson($ctx, 'POST', $uri, $payload);
+
+            // Without a key every retry would post again, so the key is required.
+            $send(array_diff_key($body, ['client_uuid' => 1]))->assertUnprocessable();
+
+            $first = $send($body)->assertCreated();
+            $repeat = $send($body)->assertCreated();
+            $this->assertSame($first->json("data.$name.id"), $repeat->json("data.$name.id"));
+            $send(array_replace($body, ['amount' => '13.00']))->assertConflict()->assertJsonPath('error.code', 'idempotency_conflict');
+            $this->assertDatabaseCount($receipt ? 'party_receipts' : 'pump_payments', 1);
+            $this->assertDatabaseCount('journal_entries', $journals + 1);
+
+            $this->asOwnerJson($ctx, 'GET', "$uri/{$body['client_uuid']}")->assertOk()->assertJsonPath("data.$name.id", $first->json("data.$name.id"));
+            $this->asOwnerJson($ctx, 'POST', "$uri/{$body['client_uuid']}/cancel")->assertOk()->assertJsonPath('data.state', 'posted');
+
+            $late = array_replace($body, ['client_uuid' => (string) Str::uuid()]);
+            $this->asOwnerJson($ctx, 'GET', "$uri/{$late['client_uuid']}")->assertNotFound()->assertJsonPath('error.code', 'posting_not_found');
+            $this->asOwnerJson($ctx, 'POST', "$uri/{$late['client_uuid']}/cancel")->assertOk()->assertJsonPath('data.state', 'cancelled');
+            $this->asOwnerJson($ctx, 'GET', "$uri/{$late['client_uuid']}")->assertConflict()->assertJsonPath('error.code', 'posting_cancelled');
+            $send($late)->assertConflict()->assertJsonPath('error.code', 'posting_cancelled');
+            $this->assertDatabaseCount('journal_entries', $journals + 1);
+
+            $this->asDriverJson($ctx, 'POST', "$uri/{$late['client_uuid']}/cancel")->assertForbidden();
+        }
+    }
+
+    public function test_rb2_equal_allocations_each_journal_replay_once_and_reverse_completely(): void
+    {
+        $ctx = $this->seedOperationalFleet('RB2');
+        $cash = $this->createCashAccount($ctx);
+        $receiptId = $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/party-receipts', [
+            'party_id' => $ctx['party']->id, 'payment_account_id' => $cash->id,
+            'receipt_date' => now()->toDateString(), 'amount' => '1000.00', 'client_uuid' => (string) Str::uuid(),
+        ])->assertCreated()->json('data.party_receipt.id');
+        $recv = $this->recognizeSingleLoad($ctx, '1000.00');
+        $company = $ctx['company']->id;
+        $receivableLedger = $this->accountDebitBalance($company, '1100');
+        $uri = "/api/v1/accounting/party-receipts/{$receiptId}/allocate";
+        $body = ['receivable_id' => $recv->id, 'amount' => '400.00', 'client_uuid' => (string) Str::uuid()];
+
+        $this->asOwnerJson($ctx, 'POST', $uri, $body)->assertOk();
+        $this->asOwnerJson($ctx, 'POST', $uri, $body)->assertOk()->assertJsonPath('data.party_receipt.allocated_amount', '400.00');
+        $this->asOwnerJson($ctx, 'POST', $uri, array_replace($body, ['amount' => '100.00']))->assertConflict();
+        $this->asOwnerJson($ctx, 'POST', $uri, array_replace($body, ['client_uuid' => (string) Str::uuid()]))
+            ->assertOk()->assertJsonPath('data.party_receipt.allocated_amount', '800.00');
+
+        $this->assertSame('200.00', Money::toApiString($recv->fresh()->outstanding_amount));
+        $this->assertSame(Money::subtract($receivableLedger, '800.00'), $this->accountDebitBalance($company, '1100'));
+        $this->assertSame('200.00', $this->accountCreditBalance($company, '2300'));
+
+        $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/party-receipts/{$receiptId}/reverse", ['reason' => 'Wrong'])->assertOk();
+        $this->assertSame('1000.00', Money::toApiString($recv->fresh()->outstanding_amount));
+        $this->assertSame($receivableLedger, $this->accountDebitBalance($company, '1100'));
+        $this->assertSame('0.00', $this->accountCreditBalance($company, '2300'));
+    }
+
+    public function test_rb2_pump_allocation_replays_once_and_invalid_amounts_are_refused(): void
+    {
+        $ctx = $this->seedOperationalFleet('RB3');
+        $cash = $this->createCashAccount($ctx);
+        $payable = Payable::query()->create([
+            'company_id' => $ctx['company']->id, 'fuel_pump_id' => $ctx['pump']->id, 'payable_type' => 'diesel',
+            'affects_payable' => true, 'amount' => '500.00', 'outstanding_amount' => '500.00',
+            'accounting_date' => now()->toDateString(), 'source_type' => 'test', 'source_id' => 'rb3',
+        ]);
+        $base = ['payment_account_id' => $cash->id, 'amount' => '300.00'];
+        $pay = $base + ['fuel_pump_id' => $ctx['pump']->id, 'payment_date' => now()->toDateString()];
+        $receive = $base + ['party_id' => $ctx['party']->id, 'receipt_date' => now()->toDateString()];
+
+        foreach (['pump-payments' => [$pay, 'payable_id'], 'party-receipts' => [$receive, 'receivable_id']] as $endpoint => [$body, $target]) {
+            $send = fn (array $extra) => $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/'.$endpoint, array_replace($body, ['client_uuid' => (string) Str::uuid()], $extra));
+            foreach (['-1.00', '0', 'abc', '1.234'] as $bad) {
+                $send(['amount' => $bad])->assertUnprocessable();
+                $send(['allocations' => [[$target => $payable->id, 'amount' => $bad]]])->assertUnprocessable();
+            }
+            // Mixed signs must not net out to a valid total.
+            $send(['allocations' => [[$target => $payable->id, 'amount' => '400.00'], [$target => $payable->id, 'amount' => '-200.00']]])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('pump_payments', 0);
+        $this->assertDatabaseCount('party_receipts', 0);
+        $this->assertDatabaseCount('payment_allocations', 0);
+
+        $paymentId = $this->asOwnerJson($ctx, 'POST', '/api/v1/accounting/pump-payments', $pay + ['client_uuid' => (string) Str::uuid()])
+            ->assertCreated()->json('data.pump_payment.id');
+        $uri = "/api/v1/accounting/pump-payments/{$paymentId}/allocate";
+        $body = ['payable_id' => $payable->id, 'amount' => '100.00', 'client_uuid' => (string) Str::uuid()];
+        foreach (['-100.00', '0.00', 'abc'] as $bad) {
+            $this->asOwnerJson($ctx, 'POST', $uri, array_replace($body, ['amount' => $bad]))->assertUnprocessable();
+        }
+        $journals = DB::table('journal_entries')->count();
+        $this->asOwnerJson($ctx, 'POST', $uri, $body)->assertOk();
+        $this->asOwnerJson($ctx, 'POST', $uri, $body)->assertOk()->assertJsonPath('data.pump_payment.allocated_amount', '100.00');
+        $this->asOwnerJson($ctx, 'POST', $uri, array_replace($body, ['amount' => '50.00']))->assertConflict();
+        $this->assertSame('400.00', Money::toApiString($payable->fresh()->outstanding_amount));
+        $this->assertDatabaseCount('payment_allocations', 1);
+        $this->assertDatabaseCount('journal_entries', $journals);
     }
 
     private function createCashAccount(array $ctx, string $name = 'Main Cash', string $type = 'cash'): PaymentAccount

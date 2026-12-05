@@ -7,15 +7,21 @@ use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\PartyReceipt;
 use App\Domain\Accounting\Models\Receivable;
 use App\Domain\Accounting\Services\AccountingAccess;
+use App\Domain\Accounting\Services\DocumentListing;
 use App\Domain\Accounting\Services\MasterOpeningBalanceService;
 use App\Domain\Accounting\Services\PartyLedgerService;
 use App\Domain\Accounting\Services\PartyReceiptService;
+use App\Domain\Accounting\Services\PostingIntent;
+use App\Domain\Accounting\Support\CreditTerms;
 use App\Domain\Parties\Models\Party;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Domain\Trips\Models\Trip;
+use App\Http\Controllers\Concerns\RetriesContention;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Accounting\JournalEntryResource;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +29,8 @@ use Illuminate\Http\Request;
 
 class PartyAccountingController extends Controller
 {
+    use RetriesContention;
+
     public function __construct(
         private readonly AccountingAccess $accountingAccess,
         private readonly OperationalAccess $ops,
@@ -30,6 +38,9 @@ class PartyAccountingController extends Controller
         private readonly PartyLedgerService $ledgers,
         private readonly PartyReceiptService $receipts,
         private readonly MasterOpeningBalanceService $openings,
+        private readonly PostingIntent $intents,
+        private readonly IdempotencyService $idempotency,
+        private readonly DocumentListing $documents,
     ) {}
 
     public function ledger(Request $request, int $party): JsonResponse
@@ -37,7 +48,8 @@ class PartyAccountingController extends Controller
         if ($deny = $this->denyLedger($request)) {
             return $deny;
         }
-        Party::query()->findOrFail($party);
+        // History and balances stay readable after a party is archived.
+        Party::withTrashed()->findOrFail($party);
 
         return ApiResponse::success([
             'ledger' => $this->ledgers->statement(
@@ -53,7 +65,8 @@ class PartyAccountingController extends Controller
         if ($deny = $this->denyLedger($request)) {
             return $deny;
         }
-        Party::query()->findOrFail($party);
+        // History and balances stay readable after a party is archived.
+        Party::withTrashed()->findOrFail($party);
 
         return ApiResponse::success([
             'outstanding' => $this->ledgers->outstanding((int) $this->tenantContext->companyId(), $party),
@@ -65,7 +78,8 @@ class PartyAccountingController extends Controller
         if ($deny = $this->denyLedger($request)) {
             return $deny;
         }
-        Party::query()->findOrFail($party);
+        // History and balances stay readable after a party is archived.
+        Party::withTrashed()->findOrFail($party);
         $rows = [];
         foreach (Receivable::query()
             ->where('party_id', $party)
@@ -73,12 +87,15 @@ class PartyAccountingController extends Controller
             ->orderByDesc('id')
             ->get() as $r) {
             $rows[] = [
+                'trip_number' => $r->trip_id === null ? null : Trip::query()->whereKey($r->trip_id)->value('trip_number'),
                 'id' => $r->id,
                 'trip_load_id' => $r->trip_load_id,
                 'recognized_amount' => Money::toApiString($r->recognized_amount),
                 'allocated_amount' => Money::toApiString($r->allocated_amount),
                 'outstanding_amount' => Money::toApiString($r->outstanding_amount),
                 'accounting_date' => DateValue::toDateString($r->accounting_date),
+                'due_date' => DateValue::toDateString($r->due_date),
+                'days_overdue' => CreditTerms::daysOverdue(DateValue::toDateString($r->due_date), CreditTerms::today()),
             ];
         }
 
@@ -94,9 +111,9 @@ class PartyAccountingController extends Controller
         if ($request->filled('party_id')) {
             $query->where('party_id', $request->integer('party_id'));
         }
-        $rows = $query->limit(100)->get();
+        $page = $this->documents->page($query, $request, 'receipt_date', 'party_id', Party::query());
 
-        return ApiResponse::success(['party_receipts' => $rows]);
+        return ApiResponse::success(['party_receipts' => $page['rows'], 'has_more' => $page['has_more']]);
     }
 
     public function storeReceipt(Request $request): JsonResponse
@@ -109,22 +126,22 @@ class PartyAccountingController extends Controller
             'party_id' => ['required', 'integer'],
             'payment_account_id' => ['required', 'integer'],
             'receipt_date' => ['required', 'date'],
-            'amount' => ['required', 'string'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?\z/'],
             'receipt_kind' => ['nullable', 'string'],
             'payment_method' => ['nullable', 'string', 'max:32'],
             'transaction_reference' => ['nullable', 'string', 'max:128'],
-            'client_uuid' => ['nullable', 'uuid'],
+            'client_uuid' => ['required', 'uuid'],
             'notes' => ['nullable', 'string', 'max:500'],
             'allocations' => ['nullable', 'array'],
             'allocations.*.receivable_id' => ['required_with:allocations', 'integer'],
-            'allocations.*.amount' => ['required_with:allocations', 'string'],
+            'allocations.*.amount' => ['required_with:allocations', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?\z/'],
         ]);
 
         try {
-            $receipt = $this->receipts->create([
+            $receipt = $this->retryContention(fn () => $this->receipts->create([
                 ...$data,
                 'company_id' => (int) $this->tenantContext->companyId(),
-            ], $request->user());
+            ], $request->user()));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
@@ -143,6 +160,44 @@ class PartyAccountingController extends Controller
         ]);
     }
 
+    public function showByClientUuid(Request $request, string $clientUuid): JsonResponse
+    {
+        if (! $this->ops->can($request->user(), 'ledger.party.manage') && ! $this->accountingAccess->canManage($request->user())) {
+            return ApiResponse::error('forbidden', 'Party ledger manage required.', 403);
+        }
+
+        $companyId = (int) $this->tenantContext->companyId();
+        $document = PartyReceipt::query()->where('company_id', $companyId)->where('client_uuid', $clientUuid)->first();
+        if ($document !== null) {
+            return ApiResponse::success(['party_receipt' => $document]);
+        }
+        if ($this->intents->isCancelled($companyId, 'party_receipt', $clientUuid)) {
+            $cancelled = PostingIntent::cancelled();
+
+            return ApiResponse::error($cancelled->errorCode, $cancelled->getMessage(), $cancelled->status);
+        }
+
+        // True only now: a request still travelling can post later. Cancellation prevents that.
+        return ApiResponse::error('posting_not_found', 'Nothing has been posted with this client_uuid.', 404);
+    }
+
+    public function cancelByClientUuid(Request $request, string $clientUuid): JsonResponse
+    {
+        if (! $this->ops->can($request->user(), 'ledger.party.manage') && ! $this->accountingAccess->canManage($request->user())) {
+            return ApiResponse::error('forbidden', 'Party ledger manage required.', 403);
+        }
+
+        $companyId = (int) $this->tenantContext->companyId();
+        if ($this->retryContention(fn () => $this->intents->cancel($companyId, 'party_receipt', $clientUuid, $request->user()))) {
+            return ApiResponse::success(['state' => 'cancelled', 'client_uuid' => $clientUuid]);
+        }
+
+        return ApiResponse::success([
+            'state' => 'posted',
+            'party_receipt' => PartyReceipt::query()->where('company_id', $companyId)->where('client_uuid', $clientUuid)->firstOrFail(),
+        ]);
+    }
+
     public function allocateReceipt(Request $request, int $partyReceipt): JsonResponse
     {
         if (! $this->ops->can($request->user(), 'ledger.party.manage') && ! $this->accountingAccess->canManage($request->user())) {
@@ -150,16 +205,17 @@ class PartyAccountingController extends Controller
         }
         $data = $request->validate([
             'receivable_id' => ['required', 'integer'],
-            'amount' => ['required', 'string'],
+            'amount' => ['required', 'string', 'regex:/^\d{1,12}(\.\d{1,2})?\z/'],
+            'client_uuid' => ['required', 'uuid'],
         ]);
         $receipt = PartyReceipt::query()->findOrFail($partyReceipt);
         try {
-            $updated = $this->receipts->allocate($receipt, (int) $data['receivable_id'], $data['amount'], $request->user());
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success([
+                'party_receipt' => $this->receipts->allocate($receipt, (int) $data['receivable_id'], $data['amount'], $data['client_uuid'], $request->user()),
+            ])));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success(['party_receipt' => $updated]);
     }
 
     public function reverseReceipt(Request $request, int $partyReceipt): JsonResponse
@@ -170,12 +226,12 @@ class PartyAccountingController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         $receipt = PartyReceipt::query()->findOrFail($partyReceipt);
         try {
-            $updated = $this->receipts->reverse($receipt, $data['reason'], $request->user());
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success([
+                'party_receipt' => $this->receipts->reverse($receipt, $data['reason'], $request->user()),
+            ])));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success(['party_receipt' => $updated]);
     }
 
     public function previewOpening(Request $request, int $party): JsonResponse
@@ -198,14 +254,16 @@ class PartyAccountingController extends Controller
             return ApiResponse::error('forbidden', 'Accounting manage required.', 403);
         }
         try {
-            $entry = $this->openings->postParty(Party::query()->findOrFail($party), $request->user());
+            $model = Party::query()->findOrFail($party);
+            // Typed by the user; opening balances never get a due date on their own.
+            $dueDate = $request->validate(['due_date' => ['nullable', 'date_format:Y-m-d']])['due_date'] ?? null;
+
+            return $this->retryContention(fn () => $this->idempotency->handle($request, $request->user(), fn (): JsonResponse => ApiResponse::success([
+                'journal_entry' => (new JournalEntryResource($this->openings->postParty($model, $request->user(), $dueDate)->load('lines')))->resolve(),
+            ], status: 201)));
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }
-
-        return ApiResponse::success([
-            'journal_entry' => (new JournalEntryResource($entry->load('lines')))->resolve(),
-        ], status: 201);
     }
 
     private function denyLedger(Request $request): ?JsonResponse

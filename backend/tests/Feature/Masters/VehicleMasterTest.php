@@ -39,6 +39,23 @@ class VehicleMasterTest extends TestCase
             ->assertJsonPath('data.vehicles.0.registration_number', 'GJ-14-AT-9510');
     }
 
+    public function test_vehicle_can_be_created_with_a_driver_already_assigned(): void
+    {
+        $tenant = $this->createTenantWithRoles('VN');
+        app(TenantContext::class)->set($tenant['company']->id);
+        $driver = Driver::factory()->create(['company_id' => $tenant['company']->id]);
+
+        $this->actingAsMobile($tenant['owner'], $tenant['company'], TenantRole::Owner);
+        $this->withHeader('X-Company-Id', (string) $tenant['company']->id)
+            ->postJson('/api/v1/vehicles', [
+                'registration_number' => 'GJ01ZZ0001',
+                'ownership_type' => 'owned',
+                'assign_driver_id' => $driver->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.vehicle.assigned_driver.id', $driver->id);
+    }
+
     public function test_duplicate_registration_rejected_within_company(): void
     {
         $tenant = $this->createTenantWithRoles('VD');

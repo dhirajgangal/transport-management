@@ -326,6 +326,410 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memberships/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List team members
+         * @description Owner only.
+         */
+        get: operations["listTeamMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/{membership}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke access
+         * @description Owner only. The row is kept as suspended. 422 last_owner.
+         */
+        delete: operations["revokeMember"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a member role
+         * @description Owner only. 422 last_owner keeps one active owner.
+         */
+        patch: operations["changeMemberRole"];
+        trace?: never;
+    };
+    "/memberships/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My invitations
+         * @description No company context. Only the signed-in person.
+         */
+        get: operations["listMyInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/invitations/{membership}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Grants company access.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/invitations/{membership}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an invitation
+         * @description No access is granted.
+         */
+        post: operations["declineInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trip-expenses/{tripExpense}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending expense
+         * @description expenses.manage. Only approved expenses count in totals, profit and settlement. Repeating the same decision changes nothing; the opposite one is 409.
+         */
+        post: operations["approveTripExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trip-expenses/{tripExpense}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending expense
+         * @description expenses.manage. A reason is required.
+         */
+        post: operations["rejectTripExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/compensation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own pay history
+         * @description Driver only: own salary history, salary records and trip compensation entries. salary_ledger holds lines, opening_balance, closing_balance, months[{month,opening,earned,given,closing}], salary_outstanding, advance_unallocated and balance. Filters limit the listed lines; balances are computed over the whole history.
+         */
+        get: operations["driverOwnCompensation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drivers/{driver}/compensation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pay history of a driver
+         * @description accounting.read. salary_ledger holds lines, opening_balance, closing_balance, months[{month,opening,earned,given,closing}], salary_outstanding, advance_unallocated and balance. Filters limit the listed lines; balances are computed over the whole history.
+         */
+        get: operations["driverCompensationHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parties/{party}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived party
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreParties"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fuel-pumps/{fuelPump}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived fuel pump
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreFuelPumps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partners/{partner}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived partner
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restorePartners"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vehicle-groups/{vehicleGroup}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived vehicle group
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreVehicleGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vehicle-types/{vehicleType}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived vehicle type
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreVehicleTypes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expense-categories/{expenseCategory}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived expense category
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreExpenseCategories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{location}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived location
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreLocations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routes/{route}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived route
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreRoutes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{material}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived material
+         * @description masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged.
+         */
+        post: operations["restoreMaterials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drivers/{driver}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived driver
+         * @description masters.manage. Subscription driver limit applies. Old vehicle assignments stay ended.
+         */
+        post: operations["restoreDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vehicle-groups/{vehicleGroup}/members/{member}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a group membership
+         * @description masters.manage. History is kept. A future date stays active.
+         */
+        post: operations["endVehicleGroupMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/memberships/invite": {
         parameters: {
             query?: never;
@@ -766,6 +1170,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listParties"];
         put?: never;
         post: operations["createParty"];
@@ -782,6 +1187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listFuelPumps"];
         put?: never;
         post: operations["createFuelPump"];
@@ -830,6 +1236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listPartners"];
         put?: never;
         post: operations["createPartner"];
@@ -846,6 +1253,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listExpenseCategories"];
         put?: never;
         /**
@@ -866,6 +1274,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listLocations"];
         put?: never;
         /**
@@ -886,6 +1295,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listRoutes"];
         put?: never;
         /**
@@ -906,6 +1316,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
         get: operations["listMaterials"];
         put?: never;
         /**
@@ -1323,7 +1734,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Saved tank readings of a trip
+         * @description Managers, or the driver of the trip. `trip_fuel_reading` is null when nothing is saved. On POST a field left out keeps its saved value; an explicit null clears it.
+         */
+        get: operations["getTripsByTripFuelReadings"];
         put?: never;
         /** Upsert opening/closing tank evidence for a trip */
         post: operations["postTripsByTripFuelReadings"];
@@ -1546,6 +1961,23 @@ export interface paths {
         get: operations["listAccounts"];
         put?: never;
         post: operations["createAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/accounts/{account}/cash-kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a company asset ledger as cash, petty cash or bank, once */
+        post: operations["classifyCashAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1775,6 +2207,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lines are ordered by accounting date, then posting sequence (journal entry); running balances and exports follow that order. */
         get: operations["partyLedger"];
         put?: never;
         post?: never;
@@ -1810,6 +2243,38 @@ export interface paths {
         get: operations["listPartyReceipts"];
         put?: never;
         post: operations["createPartyReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/party-receipts/{clientUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPartyReceiptByClientUuid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/party-receipts/{clientUuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelPartyReceiptByClientUuid"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2257,6 +2722,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounting/fastag-accounts/{fastagAccount}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename, retag, close or reopen a wallet. Balances and transactions never change. A closed wallet refuses new postings and uploads (fastag_account_closed). */
+        patch: operations["patchAccountingFastagAccountsByFastagAccount"];
+        trace?: never;
+    };
     "/accounting/fastag-accounts/{fastagAccount}/aggregate-tolls": {
         parameters: {
             query?: never;
@@ -2633,6 +3115,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounting/payment-accounts/{paymentAccount}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit, archive or restore. Type and ledger account never change. An archived account takes no new money. */
+        patch: operations["updatePaymentAccount"];
+        trace?: never;
+    };
+    "/accounting/fastag-accounts/{fastagAccount}/balance-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded provider balances with evidence */
+        get: operations["listFastagBalanceChecks"];
+        put?: never;
+        /** Record as_of_date, provider_balance, evidence_reference, optional attachment_id and note. Never posts a journal. Honours Idempotency-Key. */
+        post: operations["createFastagBalanceCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/tables/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One report as summary, columns, rows, chart and notes. type is trips, vehicles, groups, profit_loss, annual, diesel, expenses, driver_pay, cash_flow, trial_balance, balance_sheet, partners, investments or profit_sharing (the last three need capital read access). Always draft. */
+        get: operations["getReportTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/monthly-vehicle-profit": {
         parameters: {
             query?: never;
@@ -2899,7 +3433,10 @@ export interface paths {
         /** List private report exports */
         get: operations["getReportExports"];
         put?: never;
-        /** Generate XLSX/PDF to private storage */
+        /**
+         * Generate XLSX/PDF to private storage
+         * @description Includes table_{type}, capital_statement, partner_current_statement (scope_id is the current account), distribution_run (scope_id is the saved calculation) and driver_ledger (scope_id is the driver; from, to and filters.type optional; accounting.read). party_ledger and pump_ledger honour filters.q, matching reference, debit or credit; running balances are unchanged.
+         */
         post: operations["postReportExports"];
         delete?: never;
         options?: never;
@@ -3351,6 +3888,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sync/attachments/{clientUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Discard the caller's own unused offline receipt
+         * @description Soft-deletes the attachment only when no record references it. Repeatable.
+         */
+        delete: operations["deleteSyncAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gps/configuration": {
         parameters: {
             query?: never;
@@ -3583,6 +4140,57 @@ export interface paths {
         put?: never;
         /** Authorized deletion of points before cutoff (gps.manage) */
         post: operations["postGpsRetentionPurge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** In-app notices for the active company (latest 50) with the caller's read state; drivers 403 */
+        get: operations["listCompanyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every visible notice read for the caller */
+        post: operations["readAllCompanyNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notification}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notice read for the caller */
+        post: operations["readCompanyNotification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3834,6 +4442,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounting/driver-advance-settlements/{driverAdvanceSettlement}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a posted advance settlement
+         * @description Needs driver_settlements.manage or accounting.manage. Reverses every settlement journal and reopens it. Refused (reimbursement_already_paid) once a reimbursement is paid. Honours Idempotency-Key.
+         */
+        post: operations["postAccountingDriverAdvanceSettlementReverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/fastag/vehicle-toll-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Toll deductions less toll refunds per vehicle
+         * @description Needs fastag.read. Recharges are never counted.
+         */
+        get: operations["getFastagVehicleTollReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/submissions/{key}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle an unconfirmed money entry by its Idempotency-Key
+         * @description Returns data.state `posted` when the key already did its work, or `cancelled` after reserving it so a late request is refused with 409. data.code carries the stored refusal code. Only the caller's own keys.
+         */
+        post: operations["postSubmissionCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/loan-payments/{loanPayment}/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify and post a pending EMI
+         * @description Needs loans.manage. principal + interest + fee must equal the saved amount. Posts once. Honours Idempotency-Key.
+         */
+        post: operations["postAccountingLoanPaymentClassify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounting/driver-advance-settlements/{driverAdvanceSettlement}/reimbursement-payments": {
         parameters: {
             query?: never;
@@ -3969,9 +4657,41 @@ export interface paths {
         put?: never;
         /**
          * Fastag recharge
-         * @description Authenticated. Fastag recharge. Send client_uuid or idempotency_key to make retries safe.
+         * @description Authenticated. Fastag recharge. A repeated client_uuid returns the original; different terms return 409 idempotency_conflict.
          */
         post: operations["postAccountingFastagAccountsByFastagAccountRecharges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getFastagRechargeByClientUuid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelFastagRechargeByClientUuid"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4258,6 +4978,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounting/drivers/{driver}/salary-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a salary advance
+         * @description Dr 1210 / Cr payment account. Separate from trip advances.
+         */
+        post: operations["postDriverSalaryAdvance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/driver-salary-advances/{driverSalaryAdvance}/allocate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set an advance against a salary
+         * @description Dr 2100 / Cr 1210. No money moves.
+         */
+        post: operations["postDriverSalaryAdvanceAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounting/parties/{party}/receivables": {
         parameters: {
             query?: never;
@@ -4452,6 +5212,38 @@ export interface paths {
          * @description Authenticated. Lock. Controller permission strings: period.lock.
          */
         post: operations["postAccountingPeriodsByPeriodLock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/pump-payments/{clientUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPumpPaymentByClientUuid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/pump-payments/{clientUuid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelPumpPaymentByClientUuid"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5837,7 +6629,7 @@ export interface paths {
         put?: never;
         /**
          * Return advance
-         * @description Authenticated. Return advance.
+         * @description Authenticated. Records an unused-advance return; any number of partial returns up to the unused amount. After the settlement is posted the return is journaled at once and needs payment_account_id and the settlement manage permission. Honours Idempotency-Key.
          */
         post: operations["postTripsByTripAdvanceReturns"];
         delete?: never;
@@ -6002,6 +6794,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trips/{trip}/stops/{stop}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record stop arrival or completion
+         * @description Drivers: own trip while in progress. Trip managers: any trip that can still change. The server sets the time and never replaces a recorded one.
+         */
+        post: operations["postTripStopProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trips/{trip}/stops/{stop}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add delivery evidence
+         * @description Same access as stop progress.
+         */
+        post: operations["postTripStopEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trips/{trip}/stops/{stop}/evidence/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download delivery evidence
+         * @description Trip readers; drivers only on their own trip.
+         */
+        get: operations["getTripStopEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trips/{trip}/stops/{stop}": {
         parameters: {
             query?: never;
@@ -6063,7 +6915,7 @@ export interface paths {
         };
         /**
          * Index
-         * @description Authenticated. Index.
+         * @description Authenticated. Index. status=archived lists only archived records and needs masters.manage (403 otherwise).
          */
         get: operations["getVehicleGroups"];
         put?: never;
@@ -6135,7 +6987,7 @@ export interface paths {
         };
         /**
          * Vehicle types index
-         * @description Authenticated. Vehicle types index.
+         * @description Authenticated. Vehicle types index. status=archived lists only archived records and needs masters.manage (403 otherwise).
          */
         get: operations["getVehicleTypes"];
         put?: never;
@@ -8170,7 +9022,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Device token list */
+            /** @description Device token list; is_current marks the token making the request */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8327,6 +9179,893 @@ export interface operations {
                 content?: never;
             };
             /** @description No active membership */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTeamMembers: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeMember: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeMemberRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    role: "owner" | "office_staff" | "driver";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    declineInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveTripExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                tripExpense: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rejectTripExpense: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                tripExpense: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    driverOwnCompensation: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                type?: "salary" | "payment" | "advance" | "withdrawal";
+            };
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    driverCompensationHistory: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                type?: "salary" | "payment" | "advance" | "withdrawal";
+            };
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driver: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreParties: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                party: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreFuelPumps: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fuelPump: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restorePartners: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                partner: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreVehicleGroups: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                vehicleGroup: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreVehicleTypes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                vehicleType: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreExpenseCategories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                expenseCategory: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreLocations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                location: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreRoutes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                route: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreMaterials: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                material: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden or subscription restricted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an archived record of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description restore_conflict */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreDriver: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driver: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endVehicleGroupMembership: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                vehicleGroup: number;
+                member: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    effective_to: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10273,6 +12012,8 @@ export interface operations {
     listTrips: {
         parameters: {
             query?: {
+                /** @description Trip number, vehicle registration or loading/unloading place. A driver searches own trips only. */
+                search?: string;
                 status?: string;
                 vehicle_id?: number;
                 driver_id?: number;
@@ -10849,7 +12590,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Trip expenses */
+            /** @description Trip expenses, with totals {pending_amount, approved_amount, rejected_amount} over everything the caller may see (and trip_id, if given), not only this page */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11094,6 +12835,46 @@ export interface operations {
         responses: {
             /** @description Snapshot stored */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTripsByTripFuelReadings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                trip: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tank readings or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Trip not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11715,14 +13496,92 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    name_hi?: string | null;
+                    name_gu?: string | null;
+                    classification: string;
+                    normal_balance: string;
+                    /**
+                     * @description Allowed only for asset accounts.
+                     * @enum {string|null}
+                     */
+                    cash_kind?: "cash" | "petty_cash" | "bank" | null;
+                    description?: string | null;
+                    parent_account_id?: number | null;
+                };
+            };
+        };
         responses: {
-            /** @description Account created */
+            /** @description Account created; the account carries cash_kind (null when it cannot back a payment account) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    classifyCashAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    cash_kind: "cash" | "petty_cash" | "bank";
+                };
+            };
+        };
+        responses: {
+            /** @description Classified (repeating the same value is allowed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description ineligible_ledger_account: system, non-asset, inactive, already classified or mapped to another type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
         };
     };
@@ -11867,7 +13726,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @description cash needs a ledger with cash_kind cash or petty_cash; bank needs cash_kind bank */
+                    account_type: string;
+                    /** @description Active postable asset account of the company */
+                    gl_account_id: number;
+                    bank_name?: string | null;
+                    masked_account_number?: string | null;
+                    ifsc_masked?: string | null;
+                    is_default?: boolean;
+                    notes?: string | null;
+                };
+            };
+        };
         responses: {
             /** @description Payment account created */
             201: {
@@ -11875,6 +13749,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation, or ineligible_ledger_account */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
         };
     };
@@ -12264,13 +14147,79 @@ export interface operations {
                         amount?: string;
                     }[];
                     /** Format: uuid */
-                    client_uuid?: string;
+                    client_uuid: string;
                 };
             };
         };
         responses: {
             /** @description Receipt posted */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPartyReceiptByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelPartyReceiptByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description state is cancelled, or posted with the record */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12293,7 +14242,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    receivable_id: number;
+                    amount: string;
+                    /** Format: uuid */
+                    client_uuid: string;
+                };
+            };
+        };
         responses: {
             /** @description Allocation applied */
             200: {
@@ -13116,6 +15074,42 @@ export interface operations {
             };
         };
     };
+    patchAccountingFastagAccountsByFastagAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fastagAccount: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    provider_name?: string;
+                    masked_tag_id?: string | null;
+                    /** @enum {string} */
+                    status?: "active" | "closed";
+                };
+            };
+        };
+        responses: {
+            /** @description Updated wallet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     postAccountingFastagAccountsByFastagAccountAggregateTolls: {
         parameters: {
             query?: never;
@@ -13713,6 +15707,119 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Readiness issues and blockers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updatePaymentAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                paymentAccount: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFastagBalanceChecks: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fastagAccount: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createFastagBalanceCheck: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fastagAccount: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getReportTable: {
+        parameters: {
+            query?: {
+                from_date?: string;
+                to_date?: string;
+                vehicle_id?: string;
+                driver_id?: string;
+                vehicle_group_id?: string;
+                q?: string;
+                page?: string;
+                per_page?: string;
+            };
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14835,6 +16942,7 @@ export interface operations {
                         operation_uuid: string;
                         /** @enum {string} */
                         operation_type: "trip.create" | "trip.start" | "trip.complete" | "trip.cancel" | "trip_load.create" | "diesel.create" | "trip_expense.create" | "vehicle_expense.enter" | "odometer.create" | "trip_advance.create";
+                        /** @description Fields of the matching online create. Diesel and trip expense may name a receipt already sent to /sync/attachments as receipt_client_attachment_uuid. The online permission and validation rules apply. */
                         payload: {
                             [key: string]: unknown;
                         };
@@ -14976,6 +17084,32 @@ export interface operations {
         responses: {
             /** @description Stored (replayed true on identical client UUID) */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteSyncAttachment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description data.removed is true when the file was discarded */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15291,7 +17425,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated points + observed_distance_m notes */
+            /** @description Paginated points */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15343,6 +17477,94 @@ export interface operations {
         responses: {
             /** @description Deleted count */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description notifications[id,type,body,read,created_at] and unread_count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Driver */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readAllCompanyNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description unread_count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readCompanyNotification: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                notification: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description unread_count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not visible to this company or role */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15977,6 +18199,171 @@ export interface operations {
             };
         };
     };
+    postAccountingDriverAdvanceSettlementReverse: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driverAdvanceSettlement: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: date */
+                    reversal_date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused with an error code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getFastagVehicleTollReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                fastag_account_id?: number;
+            };
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postSubmissionCancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postAccountingLoanPaymentClassify: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                loanPayment: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    principal_amount: string;
+                    interest_amount: string;
+                    fee_amount?: string;
+                    payment_account_id?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused with an error code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     postAccountingDriverAdvanceSettlementsByDriverAdvanceSettlementReimbursementPayments: {
         parameters: {
             query?: never;
@@ -16488,7 +18875,7 @@ export interface operations {
                     payment_account_id: number;
                     vehicle_id?: number | null;
                     /** Format: uuid */
-                    client_uuid?: string | null;
+                    client_uuid: string;
                     external_transaction_id?: string | null;
                     payment_reference?: string | null;
                     evidence_path?: string | null;
@@ -16532,6 +18919,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+        };
+    };
+    getFastagRechargeByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fastagAccount: number;
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelFastagRechargeByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                fastagAccount: number;
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description state is cancelled, or posted with the record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -17343,6 +19798,106 @@ export interface operations {
             };
         };
     };
+    postDriverSalaryAdvance: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driver: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount: string;
+                    advance_date: string;
+                    payment_account_id: number;
+                    /** Format: uuid */
+                    client_uuid?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or accounting refusal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postDriverSalaryAdvanceAllocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driverSalaryAdvance: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    salary_record_id: number;
+                    amount: string;
+                    allocation_date: string;
+                    /** Format: uuid */
+                    client_uuid?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or accounting refusal */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getAccountingPartiesByPartyReceivables: {
         parameters: {
             query?: never;
@@ -17958,6 +20513,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+        };
+    };
+    getPumpPaymentByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description posting_cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelPumpPaymentByClientUuid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                clientUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description state is cancelled, or posted with the record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -19530,6 +22151,8 @@ export interface operations {
                  *     Prefer POST /memberships/select which stores company ability on the device token / session.
                  */
                 "X-Company-Id"?: components["parameters"]["XCompanyId"];
+                /** @description Optional create-POST retry key scoped to company + user (ADR-021). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 driver: number;
@@ -23690,6 +26313,144 @@ export interface operations {
             };
         };
     };
+    postTripStopProgress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                trip: number;
+                stop: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "arrive" | "complete";
+                };
+            };
+        };
+        responses: {
+            /** @description Stop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description trip_not_active or stop_not_arrived */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postTripStopEvidence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                trip: number;
+                stop: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Attachment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid file or trip not active */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTripStopEvidence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                trip: number;
+                stop: number;
+                attachment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     deleteTripsByTripStopsByStop: {
         parameters: {
             query?: never;
@@ -24773,6 +27534,8 @@ export interface operations {
                  *     Prefer POST /memberships/select which stores company ability on the device token / session.
                  */
                 "X-Company-Id"?: components["parameters"]["XCompanyId"];
+                /** @description Optional create-POST retry key scoped to company + user (ADR-021). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 vehicle: number;

@@ -111,7 +111,9 @@ class FastagStatementController extends Controller
             if ($row->mapping_profile_id === null) {
                 $row = $this->imports->preview($row, $request->user());
             }
-            $row = $this->imports->validateAndStage($row, $request->user());
+            $row = $request->boolean('dry_run')
+                ? $this->imports->dryRun($row, $request->user())
+                : $this->imports->validateAndStage($row, $request->user());
         } catch (AccountingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }

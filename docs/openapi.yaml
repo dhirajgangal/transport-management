@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.10
+  version: 0.23.31
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -284,7 +284,7 @@ paths:
         - sanctumBearer: []
       responses:
         '200':
-          description: Device token list
+          description: "Device token list; is_current marks the token making the request"
   /auth/mobile/devices/{tokenId}:
     delete:
       tags: [Auth]
@@ -396,6 +396,344 @@ paths:
           description: Active company selected (verified membership)
         '403':
           description: No active membership
+  /memberships/team:
+    get:
+      tags: [Memberships]
+      operationId: listTeamMembers
+      summary: "List team members"
+      description: "Owner only."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /memberships/{membership}:
+    patch:
+      tags: [Memberships]
+      operationId: changeMemberRole
+      summary: "Change a member role"
+      description: "Owner only. 422 last_owner keeps one active owner."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [role], properties: { role: { type: string, enum: [owner, office_staff, driver] } } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+    delete:
+      tags: [Memberships]
+      operationId: revokeMember
+      summary: "Revoke access"
+      description: "Owner only. The row is kept as suspended. 422 last_owner."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /memberships/invitations:
+    get:
+      tags: [Memberships]
+      operationId: listMyInvitations
+      summary: "My invitations"
+      description: "No company context. Only the signed-in person."
+      security: [{ sanctumBearer: [] }]
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /memberships/invitations/{membership}/accept:
+    post:
+      tags: [Memberships]
+      operationId: acceptInvitation
+      summary: "Accept an invitation"
+      description: "Grants company access."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /memberships/invitations/{membership}/decline:
+    post:
+      tags: [Memberships]
+      operationId: declineInvitation
+      summary: "Decline an invitation"
+      description: "No access is granted."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /trip-expenses/{tripExpense}/approve:
+    post:
+      tags: [Operations]
+      operationId: approveTripExpense
+      summary: "Approve a pending expense"
+      description: "expenses.manage. Only approved expenses count in totals, profit and settlement. Repeating the same decision changes nothing; the opposite one is 409."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: tripExpense, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /trip-expenses/{tripExpense}/reject:
+    post:
+      tags: [Operations]
+      operationId: rejectTripExpense
+      summary: "Reject a pending expense"
+      description: "expenses.manage. A reason is required."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: tripExpense, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 500 } } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /driver/compensation:
+    get:
+      tags: [Operations]
+      operationId: driverOwnCompensation
+      summary: "Own pay history"
+      description: "Driver only: own salary history, salary records and trip compensation entries. salary_ledger holds lines, opening_balance, closing_balance, months[{month,opening,earned,given,closing}], salary_outstanding, advance_unallocated and balance. Filters limit the listed lines; balances are computed over the whole history."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: type, in: query, schema: { type: string, enum: [salary, payment, advance, withdrawal] } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /drivers/{driver}/compensation:
+    get:
+      tags: [Operations]
+      operationId: driverCompensationHistory
+      summary: "Pay history of a driver"
+      description: "accounting.read. salary_ledger holds lines, opening_balance, closing_balance, months[{month,opening,earned,given,closing}], salary_outstanding, advance_unallocated and balance. Filters limit the listed lines; balances are computed over the whole history."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: driver, in: path, required: true, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: type, in: query, schema: { type: string, enum: [salary, payment, advance, withdrawal] } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /parties/{party}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreParties
+      summary: "Restore an archived party"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: party, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /fuel-pumps/{fuelPump}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreFuelPumps
+      summary: "Restore an archived fuel pump"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fuelPump, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /partners/{partner}/restore:
+    post:
+      tags: [Operations]
+      operationId: restorePartners
+      summary: "Restore an archived partner"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: partner, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /vehicle-groups/{vehicleGroup}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreVehicleGroups
+      summary: "Restore an archived vehicle group"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: vehicleGroup, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /vehicle-types/{vehicleType}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreVehicleTypes
+      summary: "Restore an archived vehicle type"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: vehicleType, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /expense-categories/{expenseCategory}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreExpenseCategories
+      summary: "Restore an archived expense category"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: expenseCategory, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /locations/{location}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreLocations
+      summary: "Restore an archived location"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: location, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /routes/{route}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreRoutes
+      summary: "Restore an archived route"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: route, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /materials/{material}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreMaterials
+      summary: "Restore an archived material"
+      description: "masters.manage. Restores as active. 422 restore_conflict when a live record now holds the same identity. History is unchanged."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: material, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Restored" }
+        '401': { description: Unauthenticated }
+        '403': { description: "Forbidden or subscription restricted" }
+        '404': { description: "Not an archived record of this company" }
+        '422': { description: restore_conflict }
+  /drivers/{driver}/restore:
+    post:
+      tags: [Operations]
+      operationId: restoreDriver
+      summary: "Restore an archived driver"
+      description: "masters.manage. Subscription driver limit applies. Old vehicle assignments stay ended."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: driver, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
+  /vehicle-groups/{vehicleGroup}/members/{member}/end:
+    post:
+      tags: [Operations]
+      operationId: endVehicleGroupMembership
+      summary: "End a group membership"
+      description: "masters.manage. History is kept. A future date stays active."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: vehicleGroup, in: path, required: true, schema: { type: integer } }
+        - { name: member, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [effective_to], properties: { effective_to: { type: string, format: date } } }
+      responses:
+        '200':
+          description: "OK"
+        '403':
+          description: "Forbidden"
   /memberships/invite:
     post:
       tags: [Memberships]
@@ -1099,6 +1437,7 @@ paths:
         '201': { description: Driver created }
   /parties:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listParties
       security: [{ sanctumBearer: [] }]
@@ -1116,6 +1455,7 @@ paths:
         '201': { description: Party created }
   /fuel-pumps:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listFuelPumps
       security: [{ sanctumBearer: [] }]
@@ -1163,6 +1503,7 @@ paths:
         '200': { description: Applicable rate or null }
   /partners:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listPartners
       security: [{ sanctumBearer: [] }]
@@ -1180,6 +1521,7 @@ paths:
         '201': { description: Partner created }
   /expense-categories:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listExpenseCategories
       security: [{ sanctumBearer: [] }]
@@ -1230,6 +1572,7 @@ paths:
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /locations:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listLocations
       security: [{ sanctumBearer: [] }]
@@ -1291,6 +1634,7 @@ paths:
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /routes:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listRoutes
       security: [{ sanctumBearer: [] }]
@@ -1346,6 +1690,7 @@ paths:
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /materials:
     get:
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
       tags: [Masters]
       operationId: listMaterials
       security: [{ sanctumBearer: [] }]
@@ -1454,6 +1799,7 @@ paths:
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
+        - { name: search, in: query, schema: { type: string }, description: 'Trip number, vehicle registration or loading/unloading place. A driver searches own trips only.' }
         - { name: status, in: query, schema: { type: string } }
         - { name: vehicle_id, in: query, schema: { type: integer } }
         - { name: driver_id, in: query, schema: { type: integer } }
@@ -1662,7 +2008,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
       responses:
-        '200': { description: Trip expenses }
+        '200': { description: 'Trip expenses, with totals {pending_amount, approved_amount, rejected_amount} over everything the caller may see (and trip_id, if given), not only this page' }
     post:
       tags: [Operations]
       operationId: createTripExpense
@@ -1758,6 +2104,19 @@ paths:
       responses:
         '201': { description: Snapshot stored }
   /trips/{trip}/fuel-readings:
+    get:
+      operationId: getTripsByTripFuelReadings
+      tags: [Operations]
+      summary: Saved tank readings of a trip
+      description: Managers, or the driver of the trip. `trip_fuel_reading` is null when nothing is saved. On POST a field left out keeps its saved value; an explicit null clears it.
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: trip, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Tank readings or null }
+        '403': { description: Forbidden }
+        '404': { description: Trip not found }
     post:
       operationId: postTripsByTripFuelReadings
       tags: [Operations]
@@ -2081,8 +2440,48 @@ paths:
       operationId: createAccount
       security: [{ sanctumBearer: [] }]
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, classification, normal_balance]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                name_hi: { type: string, nullable: true }
+                name_gu: { type: string, nullable: true }
+                classification: { type: string }
+                normal_balance: { type: string }
+                cash_kind: { type: string, nullable: true, enum: [cash, petty_cash, bank], description: Allowed only for asset accounts. }
+                description: { type: string, nullable: true }
+                parent_account_id: { type: integer, nullable: true }
       responses:
-        '201': { description: Account created }
+        '201': { description: "Account created; the account carries cash_kind (null when it cannot back a payment account)" }
+  /accounting/accounts/{account}/cash-kind:
+    post:
+      tags: [Accounting]
+      operationId: classifyCashAccount
+      summary: Mark a company asset ledger as cash, petty cash or bank, once
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: account, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cash_kind]
+              properties:
+                cash_kind: { type: string, enum: [cash, petty_cash, bank] }
+      responses:
+        '200': { description: "Classified (repeating the same value is allowed)" }
+        '403': { description: Permission denied, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Not in this company, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "ineligible_ledger_account: system, non-asset, inactive, already classified or mapped to another type", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /accounting/accounts/seed:
     post:
       tags: [Accounting]
@@ -2139,8 +2538,25 @@ paths:
       operationId: createPaymentAccount
       security: [{ sanctumBearer: [] }]
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, account_type, gl_account_id]
+              properties:
+                name: { type: string }
+                account_type: { type: string, description: "cash needs a ledger with cash_kind cash or petty_cash; bank needs cash_kind bank" }
+                gl_account_id: { type: integer, description: Active postable asset account of the company }
+                bank_name: { type: string, nullable: true }
+                masked_account_number: { type: string, nullable: true }
+                ifsc_masked: { type: string, nullable: true }
+                is_default: { type: boolean }
+                notes: { type: string, nullable: true }
       responses:
         '201': { description: Payment account created }
+        '422': { description: "Validation, or ineligible_ledger_account", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /accounting/payment-accounts/{paymentAccount}/statement:
     get:
       tags: [Accounting]
@@ -2275,6 +2691,7 @@ paths:
     get:
       tags: [Accounting]
       operationId: partyLedger
+      description: "Lines are ordered by accounting date, then posting sequence (journal entry); running balances and exports follow that order."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -2311,7 +2728,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [party_id, payment_account_id, receipt_date, amount]
+              required: [party_id, payment_account_id, receipt_date, amount, client_uuid]
               properties:
                 party_id: { type: integer }
                 payment_account_id: { type: integer }
@@ -2328,6 +2745,28 @@ paths:
                 client_uuid: { type: string, format: uuid }
       responses:
         '201': { description: Receipt posted }
+  /accounting/party-receipts/{clientUuid}:
+    get:
+      tags: [Accounting]
+      operationId: getPartyReceiptByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Posted record }
+        '404': { description: posting_not_found }
+        '409': { description: posting_cancelled }
+  /accounting/party-receipts/{clientUuid}/cancel:
+    post:
+      tags: [Accounting]
+      operationId: cancelPartyReceiptByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'state is cancelled, or posted with the record' }
   /accounting/party-receipts/{partyReceipt}/allocate:
     post:
       tags: [Accounting]
@@ -2336,6 +2775,17 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
         - { name: partyReceipt, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receivable_id, amount, client_uuid]
+              properties:
+                receivable_id: { type: integer }
+                amount: { type: string }
+                client_uuid: { type: string, format: uuid }
       responses:
         '200': { description: Allocation applied }
   /accounting/party-receipts/{partyReceipt}/reverse:
@@ -2378,7 +2828,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fuel_pump_id, payment_account_id, payment_date, amount]
+              required: [fuel_pump_id, payment_account_id, payment_date, amount, client_uuid]
               properties:
                 fuel_pump_id: { type: integer }
                 payment_account_id: { type: integer }
@@ -2647,6 +3097,27 @@ paths:
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
       responses:
         '201': { description: FASTag account created (connection optional) }
+  /accounting/fastag-accounts/{fastagAccount}:
+    patch:
+      operationId: patchAccountingFastagAccountsByFastagAccount
+      tags: [Accounting]
+      summary: Rename, retag, close or reopen a wallet. Balances and transactions never change. A closed wallet refuses new postings and uploads (fastag_account_closed).
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fastagAccount, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                provider_name: { type: string }
+                masked_tag_id: { type: string, nullable: true }
+                status: { type: string, enum: [active, closed] }
+      responses:
+        '200': { description: Updated wallet }
   /accounting/fastag-accounts/{fastagAccount}/aggregate-tolls:
     post:
       operationId: postAccountingFastagAccountsByFastagAccountAggregateTolls
@@ -2884,6 +3355,57 @@ paths:
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
       responses:
         '200': { description: Readiness issues and blockers }
+  /accounting/payment-accounts/{paymentAccount}:
+    patch:
+      operationId: updatePaymentAccount
+      tags: [Accounting]
+      summary: Edit, archive or restore. Type and ledger account never change. An archived account takes no new money.
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: paymentAccount, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK }
+  /accounting/fastag-accounts/{fastagAccount}/balance-checks:
+    get:
+      operationId: listFastagBalanceChecks
+      tags: [Accounting]
+      summary: Recorded provider balances with evidence
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fastagAccount, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK }
+    post:
+      operationId: createFastagBalanceCheck
+      tags: [Accounting]
+      summary: Record as_of_date, provider_balance, evidence_reference, optional attachment_id and note. Never posts a journal. Honours Idempotency-Key.
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fastagAccount, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201': { description: OK }
+  /reports/tables/{type}:
+    get:
+      operationId: getReportTable
+      tags: [Reports]
+      summary: One report as summary, columns, rows, chart and notes. type is trips, vehicles, groups, profit_loss, annual, diesel, expenses, driver_pay, cash_flow, trial_balance, balance_sheet, partners, investments or profit_sharing (the last three need capital read access). Always draft.
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: type, in: path, required: true, schema: { type: string } }
+        - { name: from_date, in: query, schema: { type: string } }
+        - { name: to_date, in: query, schema: { type: string } }
+        - { name: vehicle_id, in: query, schema: { type: string } }
+        - { name: driver_id, in: query, schema: { type: string } }
+        - { name: vehicle_group_id, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: string } }
+        - { name: per_page, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK }
   /reports/monthly-vehicle-profit:
     get:
       operationId: getReportsMonthlyVehicleProfit
@@ -3074,6 +3596,7 @@ paths:
       operationId: postReportExports
       tags: [ReportExports]
       summary: Generate XLSX/PDF to private storage
+      description: Includes table_{type}, capital_statement, partner_current_statement (scope_id is the current account), distribution_run (scope_id is the saved calculation) and driver_ledger (scope_id is the driver; from, to and filters.type optional; accounting.read). party_ledger and pump_ledger honour filters.q, matching reference, debit or credit; running balances are unchanged.
       security: [{ sanctumBearer: [] }]
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
       responses:
@@ -3371,7 +3894,13 @@ paths:
                           - vehicle_expense.enter
                           - odometer.create
                           - trip_advance.create
-                      payload: { type: object, additionalProperties: true }
+                      payload:
+                        type: object
+                        additionalProperties: true
+                        description: >-
+                          Fields of the matching online create. Diesel and trip expense may name a
+                          receipt already sent to /sync/attachments as receipt_client_attachment_uuid.
+                          The online permission and validation rules apply.
                       depends_on_operation_uuid: { type: [string, "null"], format: uuid }
                       client_entity_uuid: { type: [string, "null"], format: uuid }
                       expected_entity_version: { type: [integer, "null"] }
@@ -3436,6 +3965,18 @@ paths:
                 purpose: { type: string }
       responses:
         '201': { description: Stored (replayed true on identical client UUID) }
+  /sync/attachments/{clientUuid}:
+    delete:
+      operationId: deleteSyncAttachment
+      tags: [Sync]
+      summary: Discard the caller's own unused offline receipt
+      description: Soft-deletes the attachment only when no record references it. Repeatable.
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: "data.removed is true when the file was discarded" }
   /gps/configuration:
     get:
       operationId: getGpsConfiguration
@@ -3586,7 +4127,7 @@ paths:
           in: query
           schema: { type: string, format: date-time }
       responses:
-        '200': { description: Paginated points + observed_distance_m notes }
+        '200': { description: Paginated points, plus observed_distance_m over the whole range (null when no usable segment), distance notes and distance_excluded counts (accuracy, speed, timestamp, jump, gap). GPS distance is separate from odometer distance. }
   /gps/trips/{trip}/route:
     get:
       operationId: getGpsTripsByTripRoute
@@ -3610,6 +4151,37 @@ paths:
       parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
       responses:
         '200': { description: Deleted count }
+  /notifications:
+    get:
+      operationId: listCompanyNotifications
+      tags: [Subscription]
+      summary: In-app notices for the active company (latest 50) with the caller's read state; drivers 403
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
+      responses:
+        '200': { description: 'notifications[id,type,body,read,created_at] and unread_count' }
+        '403': { description: Driver }
+  /notifications/read-all:
+    post:
+      operationId: readAllCompanyNotifications
+      tags: [Subscription]
+      summary: Mark every visible notice read for the caller
+      security: [{ sanctumBearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/XCompanyId' }]
+      responses:
+        '200': { description: unread_count }
+  /notifications/{notification}/read:
+    post:
+      operationId: readCompanyNotification
+      tags: [Subscription]
+      summary: Mark one notice read for the caller
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: notification, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: unread_count }
+        '404': { description: Not visible to this company or role }
   /subscription/plans:
     get:
       operationId: getSubscriptionPlans
@@ -3874,6 +4446,84 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /accounting/driver-advance-settlements/{driverAdvanceSettlement}/reverse:
+    post:
+      tags: [Accounting]
+      operationId: postAccountingDriverAdvanceSettlementReverse
+      summary: "Reverse a posted advance settlement"
+      description: "Needs driver_settlements.manage or accounting.manage. Reverses every settlement journal and reopens it. Refused (reimbursement_already_paid) once a reimbursement is paid. Honours Idempotency-Key."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: driverAdvanceSettlement, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+                reversal_date: { type: string, format: date }
+      responses:
+        '200': { description: Done }
+        '403': { description: Not allowed }
+        '422': { description: Refused with an error code }
+  /accounting/fastag/vehicle-toll-report:
+    get:
+      tags: [Accounting]
+      operationId: getFastagVehicleTollReport
+      summary: "Toll deductions less toll refunds per vehicle"
+      description: "Needs fastag.read. Recharges are never counted."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: fastag_account_id, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Done }
+        '403': { description: Not allowed }
+  /submissions/{key}/cancel:
+    post:
+      tags: [Accounting]
+      operationId: postSubmissionCancel
+      summary: "Settle an unconfirmed money entry by its Idempotency-Key"
+      description: "Returns data.state `posted` when the key already did its work, or `cancelled` after reserving it so a late request is refused with 409. data.code carries the stored refusal code. Only the caller's own keys."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: key, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Done }
+        '401': { description: Not signed in }
+  /accounting/loan-payments/{loanPayment}/classify:
+    post:
+      tags: [Accounting]
+      operationId: postAccountingLoanPaymentClassify
+      summary: "Classify and post a pending EMI"
+      description: "Needs loans.manage. principal + interest + fee must equal the saved amount. Posts once. Honours Idempotency-Key."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: loanPayment, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [principal_amount, interest_amount]
+              properties:
+                principal_amount: { type: string }
+                interest_amount: { type: string }
+                fee_amount: { type: string }
+                payment_account_id: { type: integer }
+      responses:
+        '200': { description: Done }
+        '403': { description: Not allowed }
+        '422': { description: Refused with an error code }
   /accounting/driver-advance-settlements/{driverAdvanceSettlement}/reimbursement-payments:
     post:
       tags: [Accounting]
@@ -4125,7 +4775,7 @@ paths:
       tags: [Accounting]
       operationId: postAccountingFastagAccountsByFastagAccountRecharges
       summary: "Fastag recharge"
-      description: "Authenticated. Fastag recharge. Send client_uuid or idempotency_key to make retries safe."
+      description: "Authenticated. Fastag recharge. A repeated client_uuid returns the original; different terms return 409 idempotency_conflict."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -4136,7 +4786,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [amount, transaction_date, payment_account_id]
+              required: [amount, transaction_date, payment_account_id, client_uuid]
               properties:
                 amount:
                   $ref: '#/components/schemas/DecimalString'
@@ -4151,7 +4801,7 @@ paths:
                 vehicle_id:
                   type: [integer, "null"]
                 client_uuid:
-                  type: [string, "null"]
+                  type: string
                   format: uuid
                 external_transaction_id:
                   type: [string, "null"]
@@ -4182,6 +4832,30 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}:
+    get:
+      tags: [Accounting]
+      operationId: getFastagRechargeByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fastagAccount, in: path, required: true, schema: { type: integer } }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Posted record }
+        '404': { description: posting_not_found }
+        '409': { description: posting_cancelled }
+  /accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}/cancel:
+    post:
+      tags: [Accounting]
+      operationId: cancelFastagRechargeByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: fastagAccount, in: path, required: true, schema: { type: integer } }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'state is cancelled, or posted with the record' }
   /accounting/fastag-accounts/{fastagAccount}/statement:
     get:
       tags: [Accounting]
@@ -4513,6 +5187,58 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /accounting/drivers/{driver}/salary-advances:
+    post:
+      tags: [Accounting]
+      operationId: postDriverSalaryAdvance
+      summary: "Record a salary advance"
+      description: "Dr 1210 / Cr payment account. Separate from trip advances."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: driver, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, advance_date, payment_account_id]
+              properties:
+                amount: { type: string }
+                advance_date: { type: string }
+                payment_account_id: { type: integer }
+                client_uuid: { type: string, format: uuid }
+      responses:
+        '201': { description: Created }
+        '403': { description: Forbidden }
+        '422': { description: Validation or accounting refusal }
+  /accounting/driver-salary-advances/{driverSalaryAdvance}/allocate:
+    post:
+      tags: [Accounting]
+      operationId: postDriverSalaryAdvanceAllocation
+      summary: "Set an advance against a salary"
+      description: "Dr 2100 / Cr 1210. No money moves."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: driverSalaryAdvance, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [salary_record_id, amount, allocation_date]
+              properties:
+                salary_record_id: { type: integer }
+                amount: { type: string }
+                allocation_date: { type: string }
+                client_uuid: { type: string, format: uuid }
+      responses:
+        '201': { description: Created }
+        '403': { description: Forbidden }
+        '422': { description: Validation or accounting refusal }
   /accounting/parties/{party}/receivables:
     get:
       tags: [Accounting]
@@ -4799,6 +5525,28 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /accounting/pump-payments/{clientUuid}:
+    get:
+      tags: [Accounting]
+      operationId: getPumpPaymentByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Posted record }
+        '404': { description: posting_not_found }
+        '409': { description: posting_cancelled }
+  /accounting/pump-payments/{clientUuid}/cancel:
+    post:
+      tags: [Accounting]
+      operationId: cancelPumpPaymentByClientUuid
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'state is cancelled, or posted with the record' }
   /accounting/pump-payments/{pumpPayment}:
     get:
       tags: [Accounting]
@@ -5635,6 +6383,7 @@ paths:
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
         - { name: driver, in: path, required: true, schema: { type: integer } }
       requestBody:
         required: true
@@ -7271,7 +8020,7 @@ paths:
       tags: [Operations]
       operationId: postTripsByTripAdvanceReturns
       summary: "Return advance"
-      description: "Authenticated. Return advance."
+      description: "Authenticated. Records an unused-advance return; any number of partial returns up to the unused amount. After the settlement is posted the return is journaled at once and needs payment_account_id and the settlement manage permission. Honours Idempotency-Key."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -7766,6 +8515,70 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /trips/{trip}/stops/{stop}/progress:
+    post:
+      tags: [Operations]
+      operationId: postTripStopProgress
+      summary: "Record stop arrival or completion"
+      description: "Drivers: own trip while in progress. Trip managers: any trip that can still change. The server sets the time and never replaces a recorded one."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: trip, in: path, required: true, schema: { type: integer } }
+        - { name: stop, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [arrive, complete] }
+      responses:
+        '200': { description: Stop }
+        '403': { description: Forbidden }
+        '422': { description: trip_not_active or stop_not_arrived }
+  /trips/{trip}/stops/{stop}/evidence:
+    post:
+      tags: [Operations]
+      operationId: postTripStopEvidence
+      summary: "Add delivery evidence"
+      description: "Same access as stop progress."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: trip, in: path, required: true, schema: { type: integer } }
+        - { name: stop, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201': { description: Attachment }
+        '403': { description: Forbidden }
+        '422': { description: Invalid file or trip not active }
+  /trips/{trip}/stops/{stop}/evidence/{attachment}:
+    get:
+      tags: [Operations]
+      operationId: getTripStopEvidence
+      summary: "Download delivery evidence"
+      description: "Trip readers; drivers only on their own trip."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XCompanyId' }
+        - { name: trip, in: path, required: true, schema: { type: integer } }
+        - { name: stop, in: path, required: true, schema: { type: integer } }
+        - { name: attachment, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: File }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
   /trips/{trip}/stops/{stop}:
     patch:
       tags: [Operations]
@@ -7938,7 +8751,7 @@ paths:
       tags: [Operations]
       operationId: getVehicleGroups
       summary: "Index"
-      description: "Authenticated. Index."
+      description: "Authenticated. Index. status=archived lists only archived records and needs masters.manage (403 otherwise)."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -8119,7 +8932,7 @@ paths:
       tags: [Operations]
       operationId: getVehicleTypes
       summary: "Vehicle types index"
-      description: "Authenticated. Vehicle types index."
+      description: "Authenticated. Vehicle types index. status=archived lists only archived records and needs masters.manage (403 otherwise)."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -8281,6 +9094,7 @@ paths:
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
         - { name: vehicle, in: path, required: true, schema: { type: integer } }
       requestBody:
         required: true

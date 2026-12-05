@@ -113,7 +113,7 @@ class TripLoad extends CompanyScopedModel
 
     public function party(): BelongsTo
     {
-        return $this->belongsTo(Party::class);
+        return $this->belongsTo(Party::class)->withTrashed();
     }
 
     public function material(): BelongsTo

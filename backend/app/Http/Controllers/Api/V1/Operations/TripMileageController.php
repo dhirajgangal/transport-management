@@ -17,6 +17,7 @@ use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\Trip;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -103,17 +104,36 @@ class TripMileageController extends Controller
             return ApiResponse::error('validation_error', $e->getMessage(), 422);
         }
 
-        return ApiResponse::success([
-            'trip_fuel_reading' => [
-                'id' => $row->id,
-                'trip_id' => $row->trip_id,
-                'opening_tank_litres' => $row->opening_tank_known ? (string) $row->opening_tank_litres : null,
-                'opening_tank_known' => $row->opening_tank_known,
-                'closing_tank_litres' => $row->closing_tank_known ? (string) $row->closing_tank_litres : null,
-                'closing_tank_known' => $row->closing_tank_known,
-                'requested_method' => $row->requested_method,
-            ],
-        ], status: 201);
+        return ApiResponse::success(['trip_fuel_reading' => $this->readingPayload($row)], status: 201);
+    }
+
+    public function showFuelReading(Request $request, int $trip): JsonResponse
+    {
+        if ($deny = $this->denyManageOrDriverOwn($request, $trip)) {
+            return $deny;
+        }
+        Trip::query()->where('company_id', (int) $this->tenant->companyId())->whereKey($trip)->firstOrFail();
+        $row = TripFuelReading::query()->where('company_id', (int) $this->tenant->companyId())->where('trip_id', $trip)->first();
+
+        return ApiResponse::success(['trip_fuel_reading' => $row === null ? null : $this->readingPayload($row)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function readingPayload(TripFuelReading $row): array
+    {
+        return [
+            'id' => $row->id,
+            'trip_id' => $row->trip_id,
+            'opening_tank_litres' => $row->opening_tank_known ? (string) $row->opening_tank_litres : null,
+            'opening_tank_known' => $row->opening_tank_known,
+            'closing_tank_litres' => $row->closing_tank_known ? (string) $row->closing_tank_litres : null,
+            'closing_tank_known' => $row->closing_tank_known,
+            'requested_method' => $row->requested_method,
+            'opening_full_tank_diesel_entry_id' => $row->opening_full_tank_diesel_entry_id,
+            'closing_full_tank_diesel_entry_id' => $row->closing_full_tank_diesel_entry_id,
+            'opening_photo_attachment_id' => $row->opening_photo_attachment_id,
+            'closing_photo_attachment_id' => $row->closing_photo_attachment_id,
+        ];
     }
 
     public function indexTankMovements(Request $request): JsonResponse
@@ -376,12 +396,8 @@ class TripMileageController extends Controller
         if ($this->access->can($user, 'trips.read') || $this->access->can($user, 'trips.manage') || $this->access->can($user, 'reports.read')) {
             return null;
         }
-        if ($this->access->can($user, 'trips.read.own')) {
-            $trip = Trip::query()->where('company_id', (int) $this->tenant->companyId())->whereKey($tripId)->first();
-            if ($trip !== null && (int) $trip->driver_id > 0) {
-                // Own trip only — driver may view mileage for assigned trip readings/results.
-                return null;
-            }
+        if ($this->access->can($user, 'trips.read.own') && $this->isOwnTrip($user, $tripId)) {
+            return null;
         }
 
         return ApiResponse::error('forbidden', 'Permission required.', 403);
@@ -401,11 +417,25 @@ class TripMileageController extends Controller
         if ($this->denyManage($request) === null) {
             return null;
         }
-        if ($this->access->can($request->user(), 'trips.read.own') || $this->access->can($request->user(), 'diesel.manage.own')) {
+        $user = $request->user();
+        if (($this->access->can($user, 'trips.read.own') || $this->access->can($user, 'diesel.manage.own'))
+            && $this->isOwnTrip($user, $tripId)) {
             return null;
         }
 
         return ApiResponse::error('forbidden', 'Permission required.', 403);
+    }
+
+    /** The trip must be assigned to the signed-in user's own active driver profile. */
+    private function isOwnTrip(User $user, int $tripId): bool
+    {
+        $driverId = $this->access->driverProfileId($user);
+
+        return $driverId !== null && Trip::query()
+            ->where('company_id', (int) $this->tenant->companyId())
+            ->where('driver_id', $driverId)
+            ->whereKey($tripId)
+            ->exists();
     }
 
     private function denyReadVehicle(Request $request): ?JsonResponse

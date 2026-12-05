@@ -6,6 +6,8 @@ use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\JournalEntryLine;
 use App\Domain\Accounting\Models\LoanPayment;
 use App\Domain\Accounting\Models\PaymentAccount;
+use App\Domain\Accounting\Models\ReportExport;
+use App\Domain\Accounting\Services\Reporting\ReportTableService;
 use App\Domain\Fleet\Enums\DriverCompensationType;
 use App\Domain\Fleet\Services\DriverCompensationService;
 use App\Domain\Shared\Support\Money;
@@ -13,7 +15,9 @@ use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\TripExpense;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Support\OperationsTestHelpers;
 use Tests\Support\TenantTestHelpers;
 use Tests\TestCase;
@@ -157,6 +161,55 @@ class Phase4EAccountingTest extends TestCase
             'id' => $record['id'],
             'outstanding_amount' => '5000.00',
         ]);
+    }
+
+    public function test_salary_withdrawals_are_allocated_and_kept_apart_from_trip_advances(): void
+    {
+        $ctx = $this->seedOperationalFleet('4ESA');
+        $cash = $this->bankAccount($ctx);
+        $driver = $ctx['driver']->id;
+        $post = function (string $uri, array $body, ?string $key = null) use ($ctx) {
+            $key ??= (string) Str::uuid();
+            $this->withHeader('Idempotency-Key', $key);
+
+            return $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/{$uri}", $body + ['client_uuid' => $key]);
+        };
+
+        // Money drawn during the month, before the salary is accrued; a retry records it once.
+        $key = (string) Str::uuid();
+        $body = ['amount' => '3000.00', 'advance_date' => '2026-01-10', 'payment_account_id' => $cash->id];
+        $advance = $post("drivers/{$driver}/salary-advances", $body, $key)->assertCreated()->json('data.driver_salary_advance.id');
+        $this->assertSame($advance, $post("drivers/{$driver}/salary-advances", $body, $key)->assertCreated()->json('data.driver_salary_advance.id'));
+
+        $record = $post('driver-salary-records', ['driver_id' => $driver, 'period_label' => '2026-01', 'period_start' => '2026-01-01', 'period_end' => '2026-01-31', 'gross_amount' => '15000.00'])
+            ->assertCreated()->json('data.driver_salary_record');
+        $this->assertSame('15000.00', $record['outstanding_amount']);
+        $post("driver-salary-records/{$record['id']}/payments", ['amount' => '2000.00', 'payment_date' => '2026-01-20', 'payment_account_id' => $cash->id])->assertCreated();
+
+        $allocate = ['salary_record_id' => $record['id'], 'amount' => '3000.00', 'allocation_date' => '2026-01-31'];
+        $post("driver-salary-advances/{$advance}/allocate", ['amount' => '3000.01'] + $allocate)->assertStatus(422);
+        $after = $post("driver-salary-advances/{$advance}/allocate", $allocate)->assertCreated()->json('data.driver_salary_record');
+        $this->assertSame('10000.00', $after['outstanding_amount']);
+        $this->assertSame('3000.00', $after['advance_allocated_amount']);
+        $post("driver-salary-advances/{$advance}/allocate", ['amount' => '0.01'] + $allocate)->assertStatus(422);
+
+        $this->assertSame('15000.00', $this->debitNet($ctx, '5100'));
+        $this->assertSame('0.00', $this->debitNet($ctx, '1210'));
+        $this->assertSame('0.00', $this->debitNet($ctx, '1200'));
+        $this->assertSame('-10000.00', $this->debitNet($ctx, '2100'));
+
+        $ledger = $this->asOwnerJson($ctx, 'GET', "/api/v1/drivers/{$driver}/compensation")->assertOk()->json('data.driver_pay.salary_ledger');
+        $this->assertSame('10000.00', $ledger['salary_outstanding']);
+        $this->assertSame('10000.00', $ledger['balance']);
+        $this->assertSame('0.00', $ledger['advance_unallocated']);
+        $this->assertSame(['advance', 'payment', 'salary'], array_column($ledger['lines'], 'type'));
+
+        // The salary report agrees: set off counts as settled.
+        $report = app(ReportTableService::class)->build($ctx['company']->id, 'driver_pay', ['from_date' => '2026-01-01', 'to_date' => '2026-01-31']);
+        $this->assertSame('5000.00', $report['rows'][0]['paid']);
+
+        $this->asDriverJson($ctx, 'POST', "/api/v1/accounting/drivers/{$driver}/salary-advances", $body)->assertForbidden();
+        $this->asDriverJson($ctx, 'GET', "/api/v1/drivers/{$driver}/compensation")->assertForbidden();
     }
 
     public function test_cases_f_g_compensation_rates_and_no_seven_day_cap(): void
@@ -374,6 +427,62 @@ class Phase4EAccountingTest extends TestCase
             'driver_id' => $ctx['driver']->id,
             'freight_amount' => '1000.00',
         ])->assertCreated()->json('data.trip.id');
+    }
+
+    public function test_salary_ledger_carries_balances_across_months_filters_and_exports(): void
+    {
+        $ctx = $this->seedOperationalFleet('4ESL');
+        $bank = $this->bankAccount($ctx);
+        $driver = $ctx['driver']->id;
+        $post = function (string $uri, array $body) use ($ctx) {
+            $key = (string) Str::uuid();
+            $this->withHeader('Idempotency-Key', $key);
+
+            return $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/{$uri}", $body + ['client_uuid' => $key]);
+        };
+        $accrue = fn (string $month, string $end) => $post('driver-salary-records', ['driver_id' => $driver, 'period_label' => $month, 'period_start' => "{$month}-01", 'period_end' => $end, 'gross_amount' => '15000.00'])
+            ->assertCreated()->json('data.driver_salary_record.id');
+        $pay = fn (int $record, string $amount, string $date) => $post("driver-salary-records/{$record}/payments", ['amount' => $amount, 'payment_date' => $date, 'payment_account_id' => $bank->id])->assertCreated();
+
+        // Two withdrawals in January, then a part payment of that salary; one more of each in February.
+        foreach ([['2000.00', '2026-01-05'], ['3000.00', '2026-01-15'], ['1000.00', '2026-02-10']] as [$amount, $date]) {
+            $post("drivers/{$driver}/salary-advances", ['amount' => $amount, 'advance_date' => $date, 'payment_account_id' => $bank->id])->assertCreated();
+        }
+        $january = $accrue('2026-01', '2026-01-31');
+        $pay($january, '4000.00', '2026-02-02');
+        $february = $accrue('2026-02', '2026-02-28');
+        $pay($february, '500.00', '2026-02-28');
+
+        $ledger = fn (string $query = '') => $this->asOwnerJson($ctx, 'GET', "/api/v1/drivers/{$driver}/compensation{$query}")->assertOk()->json('data.driver_pay.salary_ledger');
+        $all = $ledger();
+        $this->assertSame('19500.00', $all['balance']);
+        $this->assertSame('25500.00', $all['salary_outstanding']);
+        $this->assertSame(['2026-01', '2026-02'], array_column($all['months'], 'month'));
+        $this->assertSame(['0.00', '15000.00', '5000.00', '10000.00'], [$all['months'][0]['opening'], $all['months'][0]['earned'], $all['months'][0]['given'], $all['months'][0]['closing']]);
+        $this->assertSame(['10000.00', '15000.00', '5500.00', '19500.00'], [$all['months'][1]['opening'], $all['months'][1]['earned'], $all['months'][1]['given'], $all['months'][1]['closing']]);
+
+        $dated = $ledger('?from=2026-02-01&to=2026-02-28&type=withdrawal');
+        $this->assertSame('10000.00', $dated['opening_balance']);
+        $this->assertSame('19500.00', $dated['closing_balance']);
+        $this->assertSame(['payment', 'advance', 'payment'], array_column($dated['lines'], 'type'));
+        $this->asOwnerJson($ctx, 'GET', "/api/v1/drivers/{$driver}/compensation?type=trip")->assertStatus(422);
+
+        $export = $this->asOwnerJson($ctx, 'POST', '/api/v1/report-exports', ['report_type' => 'driver_ledger', 'format' => 'xlsx', 'scope_id' => $driver, 'from_date' => '2026-02-01', 'to_date' => '2026-02-28'])
+            ->assertCreated()->json('data.report_export');
+        $row = ReportExport::withoutGlobalScopes()->findOrFail($export['id']);
+        $sheet = IOFactory::load(Storage::disk('local')->path($row->storage_path))->getActiveSheet()->toArray(null, true, false);
+        $this->assertSame('Carried forward', $sheet[1][1]);
+        $this->assertEquals(10000, $sheet[1][4]);
+
+        // Setting an advance against salary moves no money: outstanding falls, the balance does not.
+        $advance = $this->asOwnerJson($ctx, 'GET', "/api/v1/drivers/{$driver}/compensation")->json('data.driver_pay.salary_advances');
+        $first = collect($advance)->firstWhere('amount', '3000.00')['id'];
+        $post("driver-salary-advances/{$first}/allocate", ['salary_record_id' => $february, 'amount' => '3000.00', 'allocation_date' => '2026-02-28'])->assertSuccessful();
+        $after = $ledger();
+        $this->assertSame('19500.00', $after['balance']);
+        $this->assertSame('22500.00', $after['salary_outstanding']);
+        $this->assertSame('3000.00', $after['advance_unallocated']);
+        $this->asDriverJson($ctx, 'POST', '/api/v1/report-exports', ['report_type' => 'driver_ledger', 'format' => 'pdf', 'scope_id' => $driver])->assertForbidden();
     }
 
     private function bankAccount(array $ctx, string $gl = '1010'): PaymentAccount

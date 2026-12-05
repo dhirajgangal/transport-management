@@ -66,6 +66,12 @@ class TripResource extends JsonResource
             'unloading_details' => $this->unloading_details,
             'notes' => $this->notes,
             'last_correction_reason' => $this->last_correction_reason,
+            'load_places' => $this->relationLoaded('routeLoads')
+                ? $this->routeLoads->map(fn ($load) => [
+                    'origin_name_snapshot' => $load->origin_name_snapshot,
+                    'destination_name_snapshot' => $load->destination_name_snapshot,
+                ])->values()->all()
+                : null,
             'loads' => $this->relationLoaded('loads')
                 ? TripLoadResource::collection($this->loads)->resolve($request)
                 : null,

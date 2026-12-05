@@ -24,6 +24,7 @@ final class PartyReceiptService
         private readonly JournalPoster $poster,
         private readonly JournalReversalService $reversals,
         private readonly AuditLogger $auditLogger,
+        private readonly PostingIntent $intents,
     ) {}
 
     /**
@@ -36,7 +37,7 @@ final class PartyReceiptService
      *     receipt_kind?: string,
      *     payment_method?: string|null,
      *     transaction_reference?: string|null,
-     *     client_uuid?: string|null,
+     *     client_uuid: string,
      *     notes?: string|null,
      *     allocations?: list<array{receivable_id: int, amount: string}>
      * }  $data
@@ -48,6 +49,23 @@ final class PartyReceiptService
             $amount = Money::normalize((string) $data['amount']);
             if (! Money::isPositive($amount)) {
                 throw new AccountingException('Receipt amount must be positive.', 'invalid_receipt_amount', 422);
+            }
+
+            $clientUuid = (string) $data['client_uuid'];
+            $intent = PostingIntent::hash([
+                (int) $actor->id,
+                (int) $data['party_id'],
+                (int) $data['payment_account_id'],
+                (string) $data['receipt_date'],
+                $amount,
+                (string) ($data['receipt_kind'] ?? ReceiptKind::Settlement->value),
+                $data['payment_method'] ?? null,
+                $data['transaction_reference'] ?? null,
+                $data['notes'] ?? null,
+                array_map(fn (array $row): array => [(int) $row['receivable_id'], Money::normalize((string) $row['amount'])], array_values($data['allocations'] ?? [])),
+            ]);
+            if ($this->intents->posted($companyId, 'party_receipt', $clientUuid, 'post', $intent)) {
+                return PartyReceipt::query()->where('company_id', $companyId)->where('client_uuid', $clientUuid)->firstOrFail();
             }
 
             $party = Party::query()->where('company_id', $companyId)->whereKey($data['party_id'])->firstOrFail();
@@ -62,7 +80,7 @@ final class PartyReceiptService
             $allocations = $data['allocations'] ?? [];
             $allocatedTotal = '0.00';
             foreach ($allocations as $row) {
-                $allocatedTotal = Money::add($allocatedTotal, Money::normalize((string) $row['amount']));
+                $allocatedTotal = Money::add($allocatedTotal, self::positive((string) $row['amount']));
             }
             if (Money::compare($allocatedTotal, $amount) === 1) {
                 throw new AccountingException('Allocated amount exceeds receipt amount.', 'allocation_exceeds_receipt', 422);
@@ -104,16 +122,17 @@ final class PartyReceiptService
                 'company_id' => $companyId,
                 'accounting_date' => (string) $data['receipt_date'],
                 'source_type' => 'party_receipt',
-                'source_id' => (string) ($data['client_uuid'] ?? uniqid('pr_', true)),
+                'source_id' => $clientUuid,
+                'payload_hash' => $intent,
                 'purpose' => 'post',
+                'operation_key' => $clientUuid,
                 'description' => 'Party receipt '.$party->name,
-                'operation_key' => $data['client_uuid'] ?? null,
                 'lines' => $lines,
             ], $actor);
 
             $receipt = PartyReceipt::query()->create([
                 'company_id' => $companyId,
-                'client_uuid' => $data['client_uuid'] ?? null,
+                'client_uuid' => $clientUuid,
                 'party_id' => $party->id,
                 'payment_account_id' => $paymentAccount->id,
                 'receipt_date' => $data['receipt_date'],
@@ -148,23 +167,24 @@ final class PartyReceiptService
     /**
      * Allocate unallocated receipt credit to a receivable (reclass advance → AR).
      */
-    public function allocate(PartyReceipt $receipt, int $receivableId, string $amount, User $actor): PartyReceipt
+    public function allocate(PartyReceipt $receipt, int $receivableId, string $amount, string $clientUuid, User $actor): PartyReceipt
     {
-        return DB::transaction(function () use ($receipt, $receivableId, $amount, $actor) {
+        return DB::transaction(function () use ($receipt, $receivableId, $amount, $clientUuid, $actor) {
             $locked = PartyReceipt::query()->whereKey($receipt->id)->lockForUpdate()->firstOrFail();
+            $allocAmount = self::positive($amount);
+            $intent = PostingIntent::hash([(int) $locked->id, $receivableId, $allocAmount]);
+            if ($this->intents->posted((int) $locked->company_id, 'party_receipt_allocation', $clientUuid, 'allocate', $intent)) {
+                return $locked;
+            }
             if ($locked->status === DocumentStatus::Reversed) {
                 throw new AccountingException('Cannot allocate a reversed receipt.', 'receipt_reversed', 422);
             }
 
-            $allocAmount = Money::normalize($amount);
-            if (! Money::isPositive($allocAmount)) {
-                throw new AccountingException('Allocation amount must be positive.', 'invalid_allocation_amount', 422);
-            }
             if (Money::compare($allocAmount, Money::toApiString($locked->unallocated_amount)) === 1) {
                 throw new AccountingException('Allocation exceeds unallocated receipt amount.', 'allocation_exceeds_unallocated', 422);
             }
 
-            $this->allocateToReceivable($locked, $receivableId, $allocAmount, $actor, alreadyJournaled: false);
+            $allocation = $this->allocateToReceivable($locked, $receivableId, $allocAmount, $actor, alreadyJournaled: false);
 
             $locked->allocated_amount = Money::add(Money::toApiString($locked->allocated_amount), $allocAmount);
             $locked->unallocated_amount = Money::subtract(Money::toApiString($locked->amount), Money::toApiString($locked->allocated_amount));
@@ -172,11 +192,13 @@ final class PartyReceiptService
             $locked->save();
 
             // Reclass journal: Dr Customer Advance / Cr AR
-            $this->poster->post([
+            $journal = $this->poster->post([
                 'company_id' => (int) $locked->company_id,
                 'accounting_date' => DateValue::toDateString($locked->receipt_date) ?? now()->toDateString(),
                 'source_type' => 'party_receipt_allocation',
-                'source_id' => $locked->id.'-'.$receivableId.'-'.$allocAmount,
+                'source_id' => $clientUuid,
+                'payload_hash' => $intent,
+                'operation_key' => $clientUuid,
                 'purpose' => 'allocate',
                 'description' => 'Apply customer credit to receivable',
                 'lines' => [
@@ -192,6 +214,8 @@ final class PartyReceiptService
                     ],
                 ],
             ], $actor);
+            $allocation->journal_entry_id = $journal->id;
+            $allocation->save();
 
             $this->auditLogger->log('party_receipt.allocated', $actor, (int) $locked->company_id, $locked);
 
@@ -229,6 +253,20 @@ final class PartyReceiptService
                 $allocation->status = DocumentStatus::Reversed;
                 $allocation->updated_by = $actor->id;
                 $allocation->save();
+            }
+
+            // Later allocations moved advance credit with their own journals; those are reversed too.
+            // The id prefix finds allocation journals posted before they were linked to their row.
+            $allocationJournals = JournalEntry::query()
+                ->where('company_id', $locked->company_id)
+                ->where(fn ($query) => $query
+                    ->whereIn('id', $allocations->pluck('journal_entry_id')->filter()->all())
+                    ->orWhere(fn ($legacy) => $legacy
+                        ->where('source_type', 'party_receipt_allocation')
+                        ->where('source_id', 'like', $locked->id.'-%')))
+                ->get();
+            foreach ($allocationJournals as $allocationJournal) {
+                $this->reversals->reverse($allocationJournal, $reason, $actor);
             }
 
             $journal = JournalEntry::query()->whereKey($locked->journal_entry_id)->firstOrFail();
@@ -292,5 +330,15 @@ final class PartyReceiptService
         $receivable->save();
 
         return $allocation;
+    }
+
+    private static function positive(string $amount): string
+    {
+        $normalized = Money::normalize($amount);
+        if (! Money::isPositive($normalized)) {
+            throw new AccountingException('Allocation amount must be positive.', 'invalid_allocation_amount', 422);
+        }
+
+        return $normalized;
     }
 }

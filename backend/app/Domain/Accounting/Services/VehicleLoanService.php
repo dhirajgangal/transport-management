@@ -168,114 +168,159 @@ final class VehicleLoanService
             );
         }
 
-        return DB::transaction(function () use ($companyId, $loanId, $data, $actor, $amount) {
-            /** @var VehicleLoan $loan */
-            $loan = VehicleLoan::query()->where('company_id', $companyId)->whereKey($loanId)->lockForUpdate()->firstOrFail();
+        return DB::transaction(fn () => $this->postClassified($companyId, $loanId, $data, $actor, $amount, null));
+    }
 
-            $principal = Money::normalize((string) $data['principal_amount']);
-            $interest = Money::normalize((string) $data['interest_amount']);
-            $fee = isset($data['fee_amount']) ? Money::normalize((string) $data['fee_amount']) : '0.00';
-            $components = Money::add($principal, $interest, $fee);
-            if (Money::compare($components, $amount) !== 0) {
-                throw new AccountingException('Principal + interest + fee must equal payment amount.', 'loan_breakdown_mismatch');
+    /**
+     * Gives a saved EMI its principal and interest and posts it, once.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function classifyPendingPayment(int $companyId, int $paymentId, array $data, User $actor): LoanPayment
+    {
+        return DB::transaction(function () use ($companyId, $paymentId, $data, $actor) {
+            $pending = LoanPayment::query()->where('company_id', $companyId)->whereKey($paymentId)->lockForUpdate()->firstOrFail();
+            if ($pending->breakdown_status !== LoanPaymentBreakdownStatus::Pending || $pending->journal_entry_id !== null) {
+                throw new AccountingException('This payment is already classified.', 'loan_payment_classified');
             }
-
-            if (($data['funding_source'] ?? 'company') === 'partner') {
-                if (empty($data['partner_funding_classification'])) {
-                    throw new AccountingException(
-                        'Partner-paid EMI requires approved funding classification.',
-                        'partner_funding_classification_required',
-                    );
-                }
-            }
-
-            $paymentAccount = PaymentAccount::query()
-                ->where('company_id', $companyId)
-                ->whereKey($data['payment_account_id'])
-                ->firstOrFail();
-
-            $lines = [];
-            if (Money::isPositive($principal) || Money::compare($principal, '0.00') === 0) {
-                if (! Money::isZero($principal)) {
-                    $lines[] = [
-                        'account_code' => '2500',
-                        'debit' => $principal,
-                        'credit' => null,
-                        'vehicle_id' => $loan->vehicle_id,
-                    ];
-                }
-            }
-            if (! Money::isZero($interest)) {
-                $lines[] = [
-                    'account_code' => '5300',
-                    'debit' => $interest,
-                    'credit' => null,
-                    'vehicle_id' => $loan->vehicle_id,
-                ];
-            }
-            if (! Money::isZero($fee)) {
-                $lines[] = [
-                    'account_code' => '5900',
-                    'debit' => $fee,
-                    'credit' => null,
-                    'vehicle_id' => $loan->vehicle_id,
-                ];
-            }
-            $lines[] = [
-                'account_id' => $paymentAccount->gl_account_id,
-                'debit' => null,
-                'credit' => $amount,
-                'vehicle_id' => $loan->vehicle_id,
-                'payment_account_id' => $paymentAccount->id,
+            $data += [
+                'payment_date' => $pending->payment_date?->toDateString(),
+                'funding_source' => $pending->funding_source,
+                'partner_id' => $pending->partner_id,
+                'partner_funding_classification' => $pending->partner_funding_classification,
+                'loan_installment_id' => $pending->loan_installment_id,
+                'payment_reference' => $pending->payment_reference,
             ];
-
-            $sourceId = (string) ($data['client_uuid'] ?? 'loan_emi_'.$loan->id.'_'.Str::uuid());
-            $journal = $this->poster->post([
-                'company_id' => $companyId,
-                'accounting_date' => (string) $data['payment_date'],
-                'source_type' => 'loan_payment',
-                'source_id' => $sourceId,
-                'purpose' => 'emi',
-                'description' => 'Vehicle loan EMI payment',
-                'lines' => $lines,
-            ], $actor);
-
-            $payment = LoanPayment::query()->create([
-                'company_id' => $companyId,
-                'client_uuid' => $data['client_uuid'] ?? null,
-                'vehicle_loan_id' => $loan->id,
-                'loan_installment_id' => $data['loan_installment_id'] ?? null,
-                'payment_date' => $data['payment_date'],
-                'amount' => $amount,
-                'principal_amount' => $principal,
-                'interest_amount' => $interest,
-                'fee_amount' => $fee,
-                'breakdown_status' => LoanPaymentBreakdownStatus::Complete,
-                'funding_source' => $data['funding_source'] ?? 'company',
-                'partner_id' => $data['partner_id'] ?? null,
-                'partner_funding_classification' => $data['partner_funding_classification'] ?? null,
-                'payment_account_id' => $paymentAccount->id,
-                'payment_reference' => $data['payment_reference'] ?? null,
-                'status' => DocumentStatus::Posted->value,
-                'journal_entry_id' => $journal->id,
-                'notes' => $data['notes'] ?? null,
-                'created_by' => $actor->id,
-                'updated_by' => $actor->id,
-            ]);
-
-            if (! Money::isZero($principal)) {
-                $loan->outstanding_principal = Money::subtract(
-                    Money::toApiString($loan->outstanding_principal),
-                    $principal,
-                );
-                $loan->updated_by = $actor->id;
-                $loan->save();
+            $data['payment_account_id'] ??= $pending->payment_account_id;
+            if (empty($data['payment_account_id'])) {
+                throw new AccountingException('Choose the account that paid this EMI.', 'payment_account_required');
             }
 
-            $this->auditLogger->log('loan_payment.posted', $actor, $companyId, $payment);
-
-            return $payment->fresh() ?? $payment;
+            return $this->postClassified($companyId, (int) $pending->vehicle_loan_id, $data, $actor, Money::toApiString($pending->amount), $pending);
         });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function postClassified(int $companyId, int $loanId, array $data, User $actor, string $amount, ?LoanPayment $pending): LoanPayment
+    {
+        /** @var VehicleLoan $loan */
+        $loan = VehicleLoan::query()->where('company_id', $companyId)->whereKey($loanId)->lockForUpdate()->firstOrFail();
+
+        $principal = Money::normalize((string) $data['principal_amount']);
+        $interest = Money::normalize((string) $data['interest_amount']);
+        $fee = isset($data['fee_amount']) ? Money::normalize((string) $data['fee_amount']) : '0.00';
+        foreach ([$principal, $interest, $fee] as $part) {
+            if (Money::compare($part, '0.00') === -1) {
+                throw new AccountingException('Principal, interest and fee cannot be negative.', 'invalid_loan_amount');
+            }
+        }
+        if (! Money::isPositive($amount)) {
+            throw new AccountingException('Payment amount must be positive.', 'invalid_loan_amount');
+        }
+        if (Money::compare($principal, Money::toApiString($loan->outstanding_principal)) === 1) {
+            throw new AccountingException('Principal exceeds the outstanding principal.', 'loan_principal_exceeds');
+        }
+        $components = Money::add($principal, $interest, $fee);
+        if (Money::compare($components, $amount) !== 0) {
+            throw new AccountingException('Principal + interest + fee must equal payment amount.', 'loan_breakdown_mismatch');
+        }
+
+        if (($data['funding_source'] ?? 'company') === 'partner') {
+            if (empty($data['partner_funding_classification'])) {
+                throw new AccountingException(
+                    'Partner-paid EMI requires approved funding classification.',
+                    'partner_funding_classification_required',
+                );
+            }
+        }
+
+        $paymentAccount = PaymentAccount::query()
+            ->where('company_id', $companyId)
+            ->whereKey($data['payment_account_id'])
+            ->firstOrFail();
+
+        $lines = [];
+        if (Money::isPositive($principal) || Money::compare($principal, '0.00') === 0) {
+            if (! Money::isZero($principal)) {
+                $lines[] = [
+                    'account_code' => '2500',
+                    'debit' => $principal,
+                    'credit' => null,
+                    'vehicle_id' => $loan->vehicle_id,
+                ];
+            }
+        }
+        if (! Money::isZero($interest)) {
+            $lines[] = [
+                'account_code' => '5300',
+                'debit' => $interest,
+                'credit' => null,
+                'vehicle_id' => $loan->vehicle_id,
+            ];
+        }
+        if (! Money::isZero($fee)) {
+            $lines[] = [
+                'account_code' => '5900',
+                'debit' => $fee,
+                'credit' => null,
+                'vehicle_id' => $loan->vehicle_id,
+            ];
+        }
+        $lines[] = [
+            'account_id' => $paymentAccount->gl_account_id,
+            'debit' => null,
+            'credit' => $amount,
+            'vehicle_id' => $loan->vehicle_id,
+            'payment_account_id' => $paymentAccount->id,
+        ];
+
+        $sourceId = (string) ($data['client_uuid'] ?? 'loan_emi_'.$loan->id.'_'.Str::uuid());
+        $journal = $this->poster->post([
+            'company_id' => $companyId,
+            'accounting_date' => (string) $data['payment_date'],
+            'source_type' => 'loan_payment',
+            'source_id' => $pending ? 'loan_pending_'.$pending->id : $sourceId,
+            'purpose' => 'emi',
+            'description' => 'Vehicle loan EMI payment',
+            'lines' => $lines,
+        ], $actor);
+
+        $payment = $pending ?? new LoanPayment;
+        $payment->forceFill([
+            'company_id' => $companyId,
+            'client_uuid' => $pending ? $pending->client_uuid : ($data['client_uuid'] ?? null),
+            'vehicle_loan_id' => $loan->id,
+            'loan_installment_id' => $data['loan_installment_id'] ?? null,
+            'payment_date' => $data['payment_date'],
+            'amount' => $amount,
+            'principal_amount' => $principal,
+            'interest_amount' => $interest,
+            'fee_amount' => $fee,
+            'breakdown_status' => LoanPaymentBreakdownStatus::Complete,
+            'funding_source' => $data['funding_source'] ?? 'company',
+            'partner_id' => $data['partner_id'] ?? null,
+            'partner_funding_classification' => $data['partner_funding_classification'] ?? null,
+            'payment_account_id' => $paymentAccount->id,
+            'payment_reference' => $data['payment_reference'] ?? null,
+            'status' => DocumentStatus::Posted->value,
+            'journal_entry_id' => $journal->id,
+            'notes' => $data['notes'] ?? null,
+            'created_by' => $pending->created_by ?? $actor->id,
+            'updated_by' => $actor->id,
+        ])->save();
+
+        if (! Money::isZero($principal)) {
+            $loan->outstanding_principal = Money::subtract(
+                Money::toApiString($loan->outstanding_principal),
+                $principal,
+            );
+            $loan->updated_by = $actor->id;
+            $loan->save();
+        }
+
+        $this->auditLogger->log('loan_payment.posted', $actor, $companyId, $payment);
+
+        return $payment->fresh() ?? $payment;
     }
 
     /**
@@ -292,6 +337,7 @@ final class VehicleLoanService
             ->map(fn (LoanPayment $p) => [
                 'id' => $p->id,
                 'payment_date' => $p->payment_date?->toDateString(),
+                'kind' => $p->funding_source === 'disbursement' ? 'disbursement' : 'payment',
                 'amount' => Money::toApiString($p->amount),
                 'principal_amount' => $p->principal_amount !== null ? Money::toApiString($p->principal_amount) : null,
                 'interest_amount' => $p->interest_amount !== null ? Money::toApiString($p->interest_amount) : null,

@@ -5,6 +5,8 @@ namespace App\Domain\Accounting\Services;
 use App\Domain\Accounting\Enums\RecognitionStatus;
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\Receivable;
+use App\Domain\Accounting\Support\CreditTerms;
+use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Trips\Enums\TripStatus;
@@ -117,7 +119,7 @@ final class FreightReceivableService
                 'allocated_amount' => '0.00',
                 'outstanding_amount' => $amount,
                 'accounting_date' => $date,
-                'due_date' => $dueDate,
+                'due_date' => $dueDate ?? CreditTerms::dueDate($date, Party::query()->whereKey($locked->party_id)->value('payment_terms_days')),
                 'recognition_status' => RecognitionStatus::Recognized,
                 'source_type' => 'trip_load_freight',
                 'source_id' => (string) $locked->id,

@@ -354,7 +354,7 @@ class Phase6SubscriptionTest extends TestCase
         $ctx = $this->seedOperationalFleet('S6U');
         $admin = $this->loginPlatformAdmin();
         $seed = $this->seedSaasPlan($ctx['owner']);
-        $this->asOwnerJson($ctx, 'POST', '/api/v1/subscription/trial', ['plan_id' => $seed['plan']->id])->assertCreated();
+        $this->seedPaidSubscription($ctx['company']->id, $seed['plan']->id, $ctx['owner']);
         $oldVersionId = $seed['version_id'];
 
         $new = $this->seedSaasPlan($ctx['owner'], code: 'ENT', limits: [
@@ -362,7 +362,7 @@ class Phase6SubscriptionTest extends TestCase
             'limit_drivers' => 50,
             'limit_users' => 50,
             'limit_storage_bytes' => 100_000_000,
-        ]);
+        ], pricing: ['price_monthly' => '1999.00', 'price_yearly' => '19990.00', 'trial_enabled' => true, 'trial_days' => 14]);
 
         $reqId = $this->asOwnerJson($ctx, 'POST', '/api/v1/subscription/plan-change-requests', [
             'plan_id' => $new['plan']->id,
@@ -378,6 +378,20 @@ class Phase6SubscriptionTest extends TestCase
         $this->assertSame(50, $sub->limits_snapshot['vehicles']);
         $this->assertSame($oldVersionId, SaasPlanChangeRequest::query()->withoutGlobalScope('company')->find($reqId)->from_plan_version_id);
         $this->assertNotNull($admin->id);
+    }
+
+    public function test_trial_has_no_billing_cycle_so_plan_change_is_refused(): void
+    {
+        $ctx = $this->seedOperationalFleet('S6N');
+        $seed = $this->seedSaasPlan($ctx['owner']);
+        $this->asOwnerJson($ctx, 'POST', '/api/v1/subscription/trial', ['plan_id' => $seed['plan']->id])->assertCreated();
+        $new = $this->seedSaasPlan($ctx['owner'], code: 'ENT', pricing: ['price_monthly' => '1999.00', 'price_yearly' => '19990.00', 'trial_enabled' => true, 'trial_days' => 14]);
+
+        $this->asOwnerJson($ctx, 'POST', '/api/v1/subscription/plan-change-requests', [
+            'plan_id' => $new['plan']->id,
+            'change_type' => 'upgrade',
+        ])->assertStatus(422)->assertJsonPath('error.code', 'plan_change_interval_missing');
+        $this->assertSame(0, SaasPlanChangeRequest::query()->withoutGlobalScope('company')->count());
     }
 
     public function test_trial_extension_suspend_and_reactivate_mutate_the_stored_trial(): void

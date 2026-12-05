@@ -6,7 +6,6 @@ use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Services\AccountingPeriodService;
 use App\Domain\Accounting\Services\VehicleFixedExpenseService;
 use App\Domain\Fleet\Enums\OdometerSource;
-use App\Domain\Fleet\Models\ExpenseCategory;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Services\OdometerService;
 use App\Domain\Fuel\Services\DieselEntryService;
@@ -14,18 +13,25 @@ use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Sync\Enums\SyncOperationType;
 use App\Domain\Sync\Exceptions\SyncException;
+use App\Domain\Sync\Models\SyncAttachmentUpload;
 use App\Domain\Sync\Models\SyncEntityMap;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Trips\Enums\AdvanceKind;
 use App\Domain\Trips\Enums\AdvancePaymentMode;
+use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripAdvance;
 use App\Domain\Trips\Models\TripExpense;
+use App\Domain\Trips\Services\TripExpenseEntryService;
 use App\Domain\Trips\Services\TripLifecycleService;
 use App\Domain\Trips\Services\TripLoadService;
+use App\Http\Controllers\Api\V1\Operations\TripController;
+use App\Http\Controllers\Api\V1\Operations\TripLoadController;
 use App\Models\User;
 use App\Policies\DriverEntryPolicy;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -44,6 +50,7 @@ final class SyncOperationExecutor
         private readonly AccountingPeriodService $periods,
         private readonly SyncChangeRecorder $changes,
         private readonly OperationalAccess $ops,
+        private readonly TripExpenseEntryService $expenses,
     ) {}
 
     /**
@@ -112,17 +119,10 @@ final class SyncOperationExecutor
      */
     private function tripCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
-        if (! $this->ops->can($actor, 'trips.manage') && ! $this->ops->can($actor, 'trips.status.update.own')) {
-            throw new SyncException('Trip create permission required.', 'sync_forbidden', 403);
-        }
+        $this->authorize($this->ops->canManageTrips($actor));
 
-        $data = $payload;
+        $data = Validator::make($payload, TripController::rules())->validate();
         $data['client_uuid'] = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
-        // Drivers must not push commercial freight via sync payload authority — strip if present for drivers.
-        if ($this->ops->isDriver($actor)) {
-            unset($data['freight_amount']);
-        }
-
         try {
             $trip = $this->trips->create($data, $actor, $companyId);
         } catch (InvalidArgumentException $e) {
@@ -162,6 +162,12 @@ final class SyncOperationExecutor
     private function tripLifecycle(array $payload, int $companyId, User $actor, string $action, ?int $expectedVersion): array
     {
         $trip = $this->resolveTrip($companyId, $payload);
+        if ($this->ops->isDriver($actor)) {
+            $this->authorize($action !== 'cancel' && $this->ops->canUpdateOwnTripStatus($actor));
+            $this->authorizeOwnTrip($trip, $actor);
+        } else {
+            $this->authorize($this->ops->canManageTrips($actor));
+        }
         $this->assertExpectedVersion($companyId, 'trip', $trip, $expectedVersion, $payload);
 
         try {
@@ -201,10 +207,12 @@ final class SyncOperationExecutor
     private function tripLoadCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
         $trip = $this->resolveTrip($companyId, $payload);
-        $data = $payload;
+        $data = Validator::make($payload, TripLoadController::rules())->validate();
         $data['client_uuid'] = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
         if ($this->ops->isDriver($actor)) {
-            // ADR-033: optional own-load freight echo only — never invent company commercial.
+            $this->authorizeOwnTrip($trip, $actor);
+        } else {
+            $this->authorize($this->ops->canManageTrips($actor));
         }
 
         $load = $this->loads->create($trip, $data, $actor);
@@ -227,8 +235,10 @@ final class SyncOperationExecutor
      */
     private function dieselCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
+        $this->authorize($this->ops->canManageDiesel($actor));
         $data = $payload;
         $data['client_uuid'] = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
+        $data['receipt_attachment_id'] = $this->receiptId($payload, $companyId, $actor);
         if (! empty($payload['trip_client_entity_uuid'])) {
             $data['trip_id'] = $this->serverId($companyId, 'trip', (string) $payload['trip_client_entity_uuid']);
         }
@@ -260,14 +270,11 @@ final class SyncOperationExecutor
      */
     private function tripExpenseCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
+        $this->authorize($this->ops->canManageExpenses($actor));
         $trip = $this->resolveTrip($companyId, $payload);
         if ($this->ops->isDriver($actor)) {
             app(DriverEntryPolicy::class)->authorizeExpenseTrip($actor, $trip->id);
         }
-        $category = ExpenseCategory::query()
-            ->where('company_id', $companyId)
-            ->whereKey($payload['expense_category_id'])
-            ->firstOrFail();
         $uuid = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
 
         $existing = TripExpense::query()
@@ -287,22 +294,17 @@ final class SyncOperationExecutor
             ];
         }
 
-        $expense = TripExpense::query()->create([
-            'company_id' => $companyId,
-            'client_uuid' => $uuid,
+        foreach (['expense_category_id', 'amount', 'expense_date'] as $field) {
+            if (empty($payload[$field])) {
+                throw new SyncException("{$field} is required.", 'sync_validation_failed', 422);
+            }
+        }
+        $expense = $this->expenses->create([
+            ...$payload,
             'trip_id' => $trip->id,
-            'trip_load_id' => $payload['trip_load_id'] ?? null,
-            'allocation_scope' => 'trip',
-            'expense_category_id' => $category->id,
-            'amount' => Money::normalize((string) $payload['amount']),
-            'expense_name' => $payload['expense_name'] ?? null,
-            'expense_description' => $payload['expense_description'] ?? null,
-            'expense_date' => $payload['expense_date'],
-            'notes' => $payload['notes'] ?? null,
-            'receipt_attachment_id' => $payload['receipt_attachment_id'] ?? null,
-            'created_by' => $actor->id,
-            'updated_by' => $actor->id,
-        ]);
+            'client_uuid' => $uuid,
+            'receipt_attachment_id' => $this->receiptId($payload, $companyId, $actor),
+        ], $actor);
 
         $version = $this->changes->bumpMapVersion($companyId, 'trip_expense', $uuid, (int) $expense->id, $actor);
         $this->changes->record($companyId, 'trip_expense', (int) $expense->id, 'upsert', $actor, [
@@ -362,6 +364,7 @@ final class SyncOperationExecutor
      */
     private function odometerCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
+        $this->authorize($this->ops->canManageTrips($actor) || $this->ops->can($actor, 'diesel.manage'));
         $vehicle = Vehicle::query()
             ->where('company_id', $companyId)
             ->whereKey($payload['vehicle_id'])
@@ -404,7 +407,11 @@ final class SyncOperationExecutor
      */
     private function tripAdvanceCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
+        $this->authorize($this->ops->canManageTrips($actor) && $this->ops->canReadCommercial($actor));
         $trip = $this->resolveTrip($companyId, $payload);
+        if ($trip->status === TripStatus::Cancelled) {
+            throw new SyncException('Cannot add advance to cancelled trip.', 'sync_validation_failed', 422);
+        }
         $uuid = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
         $mapped = SyncEntityMap::query()
             ->where('company_id', $companyId)
@@ -444,6 +451,43 @@ final class SyncOperationExecutor
             'entity_version' => $version,
             'result' => ['trip_advance_id' => $advance->id, 'note' => 'Silak advance — journals only via authorized accounting APIs'],
         ];
+    }
+
+    private function authorize(bool $allowed): void
+    {
+        if (! $allowed) {
+            throw new AuthorizationException;
+        }
+    }
+
+    private function authorizeOwnTrip(Trip $trip, User $actor): void
+    {
+        $driverId = $this->ops->driverProfileId($actor);
+        $this->authorize($driverId !== null && $trip->driver_id === $driverId);
+    }
+
+    /**
+     * A receipt captured offline is uploaded first; the operation names it by the device's own id,
+     * so the queued payload never changes between retries.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function receiptId(array $payload, int $companyId, User $actor): ?int
+    {
+        if (empty($payload['receipt_client_attachment_uuid'])) {
+            return isset($payload['receipt_attachment_id']) ? (int) $payload['receipt_attachment_id'] : null;
+        }
+        $id = SyncAttachmentUpload::query()
+            ->where('company_id', $companyId)
+            ->where('user_id', $actor->id)
+            ->where('client_attachment_uuid', (string) $payload['receipt_client_attachment_uuid'])
+            ->where('status', 'stored')
+            ->value('attachment_id');
+        if ($id === null) {
+            throw new SyncException('Receipt has not been uploaded yet.', 'sync_dependency_missing', 422);
+        }
+
+        return (int) $id;
     }
 
     /**

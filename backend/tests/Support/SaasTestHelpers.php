@@ -2,9 +2,12 @@
 
 namespace Tests\Support;
 
+use App\Domain\SaaS\Enums\BillingInterval;
 use App\Domain\SaaS\Models\SaasPlan;
+use App\Domain\SaaS\Models\SaasSubscription;
 use App\Domain\SaaS\Services\FeatureCatalogService;
 use App\Domain\SaaS\Services\PlanService;
+use App\Domain\SaaS\Services\SubscriptionLifecycleService;
 use App\Domain\Tenancy\Models\Company;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -44,6 +47,14 @@ trait SaasTestHelpers
             'plan' => $plan->fresh(['currentVersion']),
             'version_id' => (int) $plan->fresh()->currentVersion->id,
         ];
+    }
+
+    /** An active monthly subscription. Unlike a trial, it has a billing cycle to compare plan prices on. */
+    protected function seedPaidSubscription(int $companyId, int $planId, User $actor): SaasSubscription
+    {
+        $lifecycle = app(SubscriptionLifecycleService::class);
+
+        return $lifecycle->activatePaid($lifecycle->beginCheckout($companyId, $planId, BillingInterval::Monthly, $actor), $actor);
     }
 
     protected function enableCompanyEnforcement(Company $company): void

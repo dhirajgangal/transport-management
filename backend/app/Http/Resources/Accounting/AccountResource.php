@@ -23,6 +23,7 @@ class AccountResource extends JsonResource
             'name_hi' => $this->name_hi,
             'name_gu' => $this->name_gu,
             'classification' => EnumValue::toString($this->classification),
+            'cash_kind' => $this->cash_kind,
             'normal_balance' => EnumValue::toString($this->normal_balance),
             'is_system' => (bool) $this->is_system,
             'is_postable' => (bool) $this->is_postable,

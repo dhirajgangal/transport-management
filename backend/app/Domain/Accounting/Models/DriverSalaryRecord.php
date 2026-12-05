@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
  * @property string $gross_amount
  * @property string $payable_amount
  * @property string $paid_amount
+ * @property string|null $advance_allocated_amount
  * @property string $outstanding_amount
  * @property string $status
  * @property int|null $accrual_journal_entry_id
@@ -27,7 +28,7 @@ class DriverSalaryRecord extends CompanyScopedModel
     protected $fillable = [
         'company_id', 'uuid', 'client_uuid', 'driver_id', 'salary_history_id', 'period_label',
         'period_start', 'period_end', 'gross_amount', 'adjustment_amount', 'payable_amount',
-        'paid_amount', 'outstanding_amount', 'status', 'accrual_journal_entry_id', 'notes',
+        'paid_amount', 'advance_allocated_amount', 'outstanding_amount', 'status', 'accrual_journal_entry_id', 'notes',
         'created_by', 'updated_by',
     ];
 
@@ -40,6 +41,7 @@ class DriverSalaryRecord extends CompanyScopedModel
             'adjustment_amount' => 'decimal:2',
             'payable_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
+            'advance_allocated_amount' => 'decimal:2',
             'outstanding_amount' => 'decimal:2',
         ];
     }

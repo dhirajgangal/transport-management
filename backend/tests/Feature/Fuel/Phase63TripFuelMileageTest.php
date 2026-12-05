@@ -3,6 +3,7 @@
 namespace Tests\Feature\Fuel;
 
 use App\Domain\Accounting\Models\JournalEntry;
+use App\Domain\Fleet\Models\Driver;
 use App\Domain\Fuel\Services\TripFuelMileageService;
 use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Services\EntitlementService;
@@ -234,6 +235,13 @@ class Phase63TripFuelMileageTest extends TestCase
         $this->assertSame('1200.0', $monthly['actual']['total_distance_km']);
         $this->assertFalse($monthly['actual_and_estimated_combined']);
         $this->assertSame('pending', $monthly['cross_month_allocation_policy']);
+
+        $yearly = $this->asOwnerJson($ctx, 'GET', '/api/v1/vehicles/'.$ctx['vehicle']->id.'/mileage-report/yearly?year='.now()->year)
+            ->assertOk()
+            ->json('data.yearly_mileage_report');
+        $this->assertCount(12, $yearly['months']);
+        $this->assertSame($monthly['actual'], $yearly['months'][now()->month - 1]['actual']);
+        $this->assertSame('1200.0', $yearly['actual']['total_distance_km']);
     }
 
     public function test_low_mileage_warning_and_vehicle_config(): void
@@ -323,6 +331,24 @@ class Phase63TripFuelMileageTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_s01_driver_reaches_only_their_own_trip_mileage(): void
+    {
+        $ctx = $this->seedOperationalFleet('S01');
+        $tripId = $this->createMultiLoadTrip($ctx);
+        $reading = ['reading_type' => 'opening', 'litres' => '50.000', 'odometer_km' => '100.0'];
+
+        $own = $this->asDriverJson($ctx, 'GET', "/api/v1/trips/{$tripId}/fuel-mileage/preview")->assertOk();
+        $this->assertNotNull($own->json('data.mileage_preview'));
+
+        $other = Driver::factory()->create(['company_id' => $ctx['company']->id]);
+        Trip::query()->whereKey($tripId)->update(['driver_id' => $other->id]);
+
+        $this->asDriverJson($ctx, 'GET', "/api/v1/trips/{$tripId}/fuel-mileage/preview")->assertForbidden();
+        $this->asDriverJson($ctx, 'GET', "/api/v1/trips/{$tripId}/fuel-mileage")->assertForbidden();
+        $this->asDriverJson($ctx, 'POST', "/api/v1/trips/{$tripId}/fuel-readings", $reading)->assertForbidden();
+        $this->asOwnerJson($ctx, 'GET', "/api/v1/trips/{$tripId}/fuel-mileage/preview")->assertOk();
+    }
+
     public function test_no_method_default_imposed(): void
     {
         $ctx = $this->seedOperationalFleet('M63I');
@@ -340,6 +366,30 @@ class Phase63TripFuelMileageTest extends TestCase
         $this->assertNull($preview['measurement_method']);
         $this->assertSame('incomplete', $preview['calculation_status']);
         $this->assertStringContainsString('pending', $preview['message']);
+    }
+
+    public function test_partial_reading_keeps_the_other_level_and_foreign_references_are_refused(): void
+    {
+        $ctx = $this->seedOperationalFleet('M63P');
+        $other = $this->seedOperationalFleet('M63Q');
+        $tripId = $this->createMultiLoadTrip($ctx);
+        $url = "/api/v1/trips/{$tripId}/fuel-readings";
+
+        $this->asOwnerJson($ctx, 'GET', $url)->assertOk()->assertJsonPath('data.trip_fuel_reading', null);
+        $this->asOwnerJson($ctx, 'POST', $url, ['opening_tank_litres' => '100.000'])->assertCreated();
+        $this->asOwnerJson($ctx, 'POST', $url, ['closing_tank_litres' => '0'])->assertCreated();
+        $this->asOwnerJson($ctx, 'GET', $url)->assertOk()
+            ->assertJsonPath('data.trip_fuel_reading.opening_tank_litres', '100.000')
+            ->assertJsonPath('data.trip_fuel_reading.closing_tank_litres', '0.000');
+        $this->asOwnerJson($ctx, 'POST', $url, ['closing_tank_litres' => null])->assertCreated()
+            ->assertJsonPath('data.trip_fuel_reading.closing_tank_known', false)
+            ->assertJsonPath('data.trip_fuel_reading.opening_tank_litres', '100.000');
+
+        $this->asOwnerJson($ctx, 'POST', $url, ['opening_photo_attachment_id' => 999999])->assertStatus(422);
+        $this->asOwnerJson($ctx, 'POST', '/api/v1/fuel-tank-movements', [
+            'vehicle_id' => $other['vehicle']->id, 'movement_type' => 'drain', 'litres' => '5',
+        ])->assertStatus(422);
+        $this->asOwnerJson($other, 'GET', $url)->assertNotFound();
     }
 
     /**

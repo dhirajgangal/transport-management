@@ -84,7 +84,8 @@ class DriverCompensationController extends Controller
 
     public function store(Request $request, int $trip): JsonResponse
     {
-        if (! $this->access->canManageTrips($request->user()) && ! $this->access->isDriver($request->user())) {
+        // A driver never records their own pay.
+        if (! $this->access->canManageTrips($request->user()) || $this->access->isDriver($request->user())) {
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
@@ -143,6 +144,8 @@ class DriverCompensationController extends Controller
 
         $rows = DriverCompensationEntry::query()
             ->where('trip_id', $tripModel->id)
+            // A trip may have changed hands; a driver sees only their own pay.
+            ->when($this->access->isDriver($request->user()), fn ($q) => $q->where('driver_id', $this->access->driverProfileId($request->user())))
             ->orderBy('id')
             ->get()
             ->map(fn (DriverCompensationEntry $e) => $this->serializeEntry($e));
@@ -205,7 +208,7 @@ class DriverCompensationController extends Controller
         }
 
         $data = $request->validate([
-            'driver_id' => ['nullable', 'integer'],
+            'driver_id' => ['nullable', 'integer', Rule::exists('drivers', 'id')->where('company_id', $this->tenantContext->companyId())],
             'compensation_type' => ['required', Rule::enum(DriverCompensationType::class)],
             'daily_allowance_amount' => ['nullable', 'string'],
             'daily_wage_amount' => ['nullable', 'string'],
@@ -259,6 +262,8 @@ class DriverCompensationController extends Controller
             'configured_max_days_snapshot' => $entry->configured_max_days_snapshot,
             'entry_date' => DateValue::toDateString($entry->entry_date),
             'notes' => $entry->notes,
+            'posting_status' => (string) ($entry->posting_status ?: 'unposted'),
+            'paid_amount' => Money::toApiString($entry->paid_amount ?? '0'),
         ];
     }
 

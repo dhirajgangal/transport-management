@@ -11,6 +11,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleDocument;
 use App\Domain\Shared\Models\Attachment;
 use App\Domain\Shared\Services\AttachmentStorageService;
+use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\EnumValue;
@@ -30,6 +31,7 @@ class DocumentController extends Controller
         private readonly MasterAccess $masterAccess,
         private readonly AuditLogger $auditLogger,
         private readonly AttachmentStorageService $attachments,
+        private readonly IdempotencyService $idempotency,
     ) {}
 
     public function uploadVehicleDocument(Request $request, int $vehicle): JsonResponse
@@ -54,48 +56,50 @@ class DocumentController extends Controller
 
         $vehicleModel = Vehicle::query()->findOrFail($vehicle);
 
-        $document = DB::transaction(function () use ($request, $data, $vehicleModel) {
-            $attachment = $this->attachments->store(
-                $data['file'],
-                'vehicles/'.$vehicleModel->id.'/documents',
-                $request->user(),
-            );
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $vehicleModel): JsonResponse {
+            $document = DB::transaction(function () use ($request, $data, $vehicleModel) {
+                $attachment = $this->attachments->store(
+                    $data['file'],
+                    'vehicles/'.$vehicleModel->id.'/documents',
+                    $request->user(),
+                );
 
-            $replacesId = $data['replaces_document_id'] ?? null;
-            if ($replacesId) {
-                VehicleDocument::query()
-                    ->where('id', $replacesId)
-                    ->where('vehicle_id', $vehicleModel->id)
-                    ->update(['is_current' => false]);
-            } else {
-                VehicleDocument::query()
-                    ->where('vehicle_id', $vehicleModel->id)
-                    ->where('document_type', $data['document_type'])
-                    ->where('is_current', true)
-                    ->update(['is_current' => false]);
-            }
+                $replacesId = $data['replaces_document_id'] ?? null;
+                if ($replacesId) {
+                    VehicleDocument::query()
+                        ->where('id', $replacesId)
+                        ->where('vehicle_id', $vehicleModel->id)
+                        ->update(['is_current' => false]);
+                } else {
+                    VehicleDocument::query()
+                        ->where('vehicle_id', $vehicleModel->id)
+                        ->where('document_type', $data['document_type'])
+                        ->where('is_current', true)
+                        ->update(['is_current' => false]);
+                }
 
-            return VehicleDocument::query()->create([
-                'company_id' => $vehicleModel->company_id,
-                'vehicle_id' => $vehicleModel->id,
-                'document_type' => $data['document_type'],
-                'title' => $data['title'] ?? null,
-                'document_number' => $data['document_number'] ?? null,
-                'issued_on' => $data['issued_on'] ?? null,
-                'expires_on' => $data['expires_on'] ?? null,
-                'attachment_id' => $attachment->id,
-                'replaces_document_id' => $replacesId,
-                'is_current' => true,
-                'uploaded_by' => $request->user()->id,
-                'notes' => $data['notes'] ?? null,
-            ]);
-        });
+                return VehicleDocument::query()->create([
+                    'company_id' => $vehicleModel->company_id,
+                    'vehicle_id' => $vehicleModel->id,
+                    'document_type' => $data['document_type'],
+                    'title' => $data['title'] ?? null,
+                    'document_number' => $data['document_number'] ?? null,
+                    'issued_on' => $data['issued_on'] ?? null,
+                    'expires_on' => $data['expires_on'] ?? null,
+                    'attachment_id' => $attachment->id,
+                    'replaces_document_id' => $replacesId,
+                    'is_current' => true,
+                    'uploaded_by' => $request->user()->id,
+                    'notes' => $data['notes'] ?? null,
+                ]);
+            });
 
-        $this->auditLogger->log('vehicle.document_uploaded', $request->user(), $vehicleModel->company_id, $document);
+            $this->auditLogger->log('vehicle.document_uploaded', $request->user(), $vehicleModel->company_id, $document);
 
-        return ApiResponse::success([
-            'document' => $this->serializeVehicleDocument($document),
-        ], status: 201);
+            return ApiResponse::success([
+                'document' => $this->serializeVehicleDocument($document),
+            ], status: 201);
+        }, null, IdempotencyService::uploadFingerprint($data));
     }
 
     public function listVehicleDocuments(Request $request, int $vehicle): JsonResponse
@@ -142,48 +146,50 @@ class DocumentController extends Controller
 
         $driverModel = Driver::query()->findOrFail($driver);
 
-        $document = DB::transaction(function () use ($request, $data, $driverModel) {
-            $attachment = $this->attachments->store(
-                $data['file'],
-                'drivers/'.$driverModel->id.'/documents',
-                $request->user(),
-            );
+        return $this->idempotency->handle($request, $request->user(), function () use ($request, $data, $driverModel): JsonResponse {
+            $document = DB::transaction(function () use ($request, $data, $driverModel) {
+                $attachment = $this->attachments->store(
+                    $data['file'],
+                    'drivers/'.$driverModel->id.'/documents',
+                    $request->user(),
+                );
 
-            $replacesId = $data['replaces_document_id'] ?? null;
-            if ($replacesId) {
-                DriverDocument::query()
-                    ->where('id', $replacesId)
-                    ->where('driver_id', $driverModel->id)
-                    ->update(['is_current' => false]);
-            } else {
-                DriverDocument::query()
-                    ->where('driver_id', $driverModel->id)
-                    ->where('document_type', $data['document_type'])
-                    ->where('is_current', true)
-                    ->update(['is_current' => false]);
-            }
+                $replacesId = $data['replaces_document_id'] ?? null;
+                if ($replacesId) {
+                    DriverDocument::query()
+                        ->where('id', $replacesId)
+                        ->where('driver_id', $driverModel->id)
+                        ->update(['is_current' => false]);
+                } else {
+                    DriverDocument::query()
+                        ->where('driver_id', $driverModel->id)
+                        ->where('document_type', $data['document_type'])
+                        ->where('is_current', true)
+                        ->update(['is_current' => false]);
+                }
 
-            return DriverDocument::query()->create([
-                'company_id' => $driverModel->company_id,
-                'driver_id' => $driverModel->id,
-                'document_type' => $data['document_type'],
-                'title' => $data['title'] ?? null,
-                'document_number' => $data['document_number'] ?? null,
-                'issued_on' => $data['issued_on'] ?? null,
-                'expires_on' => $data['expires_on'] ?? null,
-                'attachment_id' => $attachment->id,
-                'replaces_document_id' => $replacesId,
-                'is_current' => true,
-                'uploaded_by' => $request->user()->id,
-                'notes' => $data['notes'] ?? null,
-            ]);
-        });
+                return DriverDocument::query()->create([
+                    'company_id' => $driverModel->company_id,
+                    'driver_id' => $driverModel->id,
+                    'document_type' => $data['document_type'],
+                    'title' => $data['title'] ?? null,
+                    'document_number' => $data['document_number'] ?? null,
+                    'issued_on' => $data['issued_on'] ?? null,
+                    'expires_on' => $data['expires_on'] ?? null,
+                    'attachment_id' => $attachment->id,
+                    'replaces_document_id' => $replacesId,
+                    'is_current' => true,
+                    'uploaded_by' => $request->user()->id,
+                    'notes' => $data['notes'] ?? null,
+                ]);
+            });
 
-        $this->auditLogger->log('driver.document_uploaded', $request->user(), $driverModel->company_id, $document);
+            $this->auditLogger->log('driver.document_uploaded', $request->user(), $driverModel->company_id, $document);
 
-        return ApiResponse::success([
-            'document' => $this->serializeDriverDocument($document),
-        ], status: 201);
+            return ApiResponse::success([
+                'document' => $this->serializeDriverDocument($document),
+            ], status: 201);
+        }, null, IdempotencyService::uploadFingerprint($data));
     }
 
     public function listDriverDocuments(Request $request, int $driver): JsonResponse

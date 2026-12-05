@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Accounting;
 
+use App\Domain\Accounting\Enums\AccountClassification;
 use App\Domain\Accounting\Enums\PaymentAccountType;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\PaymentAccount;
@@ -43,7 +44,7 @@ class PaymentAccountController extends Controller
         }
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:160'],
+            'name' => ['required', 'string', 'max:160', Rule::unique('payment_accounts')->where('company_id', $this->tenantContext->companyId())],
             'account_type' => ['required', Rule::enum(PaymentAccountType::class)],
             'gl_account_id' => ['required', 'integer'],
             'bank_name' => ['nullable', 'string', 'max:160'],
@@ -55,6 +56,12 @@ class PaymentAccountController extends Controller
 
         $companyId = (int) $this->tenantContext->companyId();
         $gl = Account::query()->where('company_id', $companyId)->whereKey($data['gl_account_id'])->firstOrFail();
+
+        // Eligibility comes from the ledger account's classification, never from its name.
+        $kinds = $data['account_type'] === PaymentAccountType::Cash->value ? ['cash', 'petty_cash'] : ['bank'];
+        if ($gl->classification !== AccountClassification::Asset || ! in_array($gl->cash_kind, $kinds, true) || ! $gl->is_active || ! $gl->is_postable) {
+            return ApiResponse::error('ineligible_ledger_account', 'Choose an active Cash, Petty Cash or Bank ledger account that matches the account type.', 422);
+        }
 
         $payment = PaymentAccount::query()->create([
             'company_id' => $companyId,
@@ -77,5 +84,32 @@ class PaymentAccountController extends Controller
         return ApiResponse::success([
             'payment_account' => (new PaymentAccountResource($payment))->resolve(),
         ], status: 201);
+    }
+
+    /** The type and ledger account never change, so recorded history keeps its meaning. */
+    public function update(Request $request, int $paymentAccount): JsonResponse
+    {
+        if (! $this->access->canManage($request->user())) {
+            return ApiResponse::error('forbidden', 'Accounting manage required.', 403);
+        }
+
+        $companyId = (int) $this->tenantContext->companyId();
+        $row = PaymentAccount::query()->where('company_id', $companyId)->whereKey($paymentAccount)->firstOrFail();
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:160', Rule::unique('payment_accounts')->where('company_id', $companyId)->ignore($row->id)],
+            'bank_name' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'masked_account_number' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'ifsc_masked' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'is_default' => ['sometimes', 'boolean'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'status' => ['sometimes', 'in:active,archived'],
+        ]);
+        if (($data['status'] ?? null) === 'archived') {
+            $data['is_default'] = false;
+        }
+        $row->fill($data + ['updated_by' => $request->user()->id])->save();
+        $this->auditLogger->log('payment_account.updated', $request->user(), $companyId, $row);
+
+        return ApiResponse::success(['payment_account' => (new PaymentAccountResource($row))->resolve()]);
     }
 }

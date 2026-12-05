@@ -7,10 +7,12 @@ use App\Domain\Accounting\Models\FastagAccount;
 use App\Domain\Accounting\Models\JournalEntry;
 use App\Domain\Accounting\Models\JournalEntryLine;
 use App\Domain\Accounting\Models\PaymentAccount;
+use App\Domain\Accounting\Services\FastagAccountService;
 use App\Domain\Fastag\Models\FastagProvider;
 use App\Domain\Fastag\Models\FastagSyncRun;
 use App\Domain\Fastag\Models\FastagVehicleMapping;
 use App\Domain\Fastag\Reconciliation\FastagReconciliationContract;
+use App\Domain\Fastag\Services\FastagWalletReconciliationService;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Services\EntitlementService;
@@ -284,7 +286,14 @@ class Phase62AFastagIntegrationTest extends TestCase
             'transaction_date' => now()->toDateString(),
             'payment_account_id' => $cash->id,
             'client_uuid' => $uuid,
-        ])->assertStatus(422)->assertJsonPath('error.code', 'fastag_client_uuid_duplicate');
+        ])->assertCreated(); // same key, same body: a replay
+
+        $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/fastag-accounts/{$acct}/recharges", [
+            'amount' => '1001.00',
+            'transaction_date' => now()->toDateString(),
+            'payment_account_id' => $cash->id,
+            'client_uuid' => $uuid,
+        ])->assertStatus(409)->assertJsonPath('error.code', 'idempotency_conflict');
 
         $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/fastag-accounts/{$acct}/toll-transactions", [
             'amount' => '100.00',
@@ -301,6 +310,21 @@ class Phase62AFastagIntegrationTest extends TestCase
 
         $this->assertSame('0.00', $this->debitNet($ctx, '5030'));
         $this->assertSame('1000.00', $this->debitNet($ctx, '1300'));
+
+        $this->asOwnerJson($ctx, 'POST', "/api/v1/accounting/fastag-accounts/{$acct}/refunds", [
+            'amount' => '250.00',
+            'transaction_date' => now()->toDateString(),
+            'refund_of' => 'recharge',
+            'payment_account_id' => $cash->id,
+            'client_uuid' => (string) Str::uuid(),
+        ])->assertCreated();
+
+        // The wallet figures follow the 1300 ledger: a refunded recharge lowers them.
+        $this->assertSame('750.00', $this->debitNet($ctx, '1300'));
+        $statement = app(FastagAccountService::class)->statement($ctx['company']->id, $acct);
+        $this->assertSame('-250.00', end($statement['transactions'])['signed_amount']);
+        $check = app(FastagWalletReconciliationService::class)->reconcile($ctx['company']->id, $acct);
+        $this->assertSame('-150.00', $check['refunds']);
     }
 
     public function test_manual_available_when_gps_recon_planned(): void

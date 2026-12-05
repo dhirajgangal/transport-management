@@ -137,7 +137,7 @@ class DieselEntry extends CompanyScopedModel
 
     public function fuelPump(): BelongsTo
     {
-        return $this->belongsTo(FuelPump::class);
+        return $this->belongsTo(FuelPump::class)->withTrashed();
     }
 
     public function receipt(): BelongsTo

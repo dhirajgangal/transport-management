@@ -47,6 +47,8 @@ class RegisterCompanyController extends Controller
                 'name' => $request->string('company_name')->toString(),
                 'code' => strtoupper($request->string('company_code')->toString()),
                 'status' => CompanyStatus::Trial,
+                // Nothing can be recorded until a trial or paid plan is running.
+                'subscription_enforcement' => true,
                 'timezone' => $request->input('timezone', config('transport.company_default_timezone', 'Asia/Kolkata')),
                 'currency' => config('transport.company_default_currency', 'INR'),
                 'contact_name' => $owner->name,

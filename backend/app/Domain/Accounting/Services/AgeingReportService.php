@@ -8,6 +8,9 @@ use App\Domain\Accounting\Models\PartyReceipt;
 use App\Domain\Accounting\Models\Payable;
 use App\Domain\Accounting\Models\PumpPayment;
 use App\Domain\Accounting\Models\Receivable;
+use App\Domain\Accounting\Support\CreditTerms;
+use App\Domain\Fuel\Models\FuelPump;
+use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use Carbon\CarbonImmutable;
@@ -19,7 +22,7 @@ final class AgeingReportService
      */
     public function receivables(int $companyId, ?string $asOf = null): array
     {
-        $asOfDate = CarbonImmutable::parse($asOf ?? now()->toDateString())->toDateString();
+        $asOfDate = CarbonImmutable::parse($asOf ?? CreditTerms::today())->toDateString();
         $rows = Receivable::query()
             ->where('company_id', $companyId)
             ->where('recognition_status', RecognitionStatus::Recognized)
@@ -27,8 +30,10 @@ final class AgeingReportService
             ->orderBy('party_id')
             ->get();
 
+        $names = Party::withTrashed()->where('company_id', $companyId)->whereIn('id', $rows->pluck('party_id'))->pluck('name', 'id');
         $items = [];
         $total = '0.00';
+        $overdue = '0.00';
         foreach ($rows as $row) {
             $outstanding = Money::toApiString($row->outstanding_amount);
             $total = Money::add($total, $outstanding);
@@ -38,9 +43,16 @@ final class AgeingReportService
                 $days = CarbonImmutable::parse($due)->diffInDays(CarbonImmutable::parse($asOfDate), false);
                 $bucket = $days <= 0 ? 'current' : ($days <= 30 ? '1_30' : ($days <= 60 ? '31_60' : '61_plus'));
             }
+            $late = CreditTerms::daysOverdue($due, $asOfDate);
+            if ($late > 0) {
+                $overdue = Money::add($overdue, $outstanding);
+            }
             $items[] = [
+                'days_overdue' => $late,
                 'receivable_id' => $row->id,
                 'party_id' => $row->party_id,
+                'party_name' => $names[$row->party_id] ?? null,
+                'accounting_date' => DateValue::toDateString($row->accounting_date),
                 'trip_load_id' => $row->trip_load_id,
                 'outstanding_amount' => $outstanding,
                 'due_date' => $due,
@@ -51,6 +63,7 @@ final class AgeingReportService
         return [
             'as_of' => $asOfDate,
             'total_outstanding' => $total,
+            'overdue_total' => $overdue,
             'items' => $items,
         ];
     }
@@ -68,12 +81,14 @@ final class AgeingReportService
             ->orderBy('fuel_pump_id')
             ->get();
 
+        $names = FuelPump::withTrashed()->where('company_id', $companyId)->whereIn('id', $rows->pluck('fuel_pump_id'))->pluck('name', 'id');
         $items = [];
         $total = '0.00';
         foreach ($rows as $row) {
             $outstanding = Money::toApiString($row->outstanding_amount);
             $total = Money::add($total, $outstanding);
             $items[] = [
+                'fuel_pump_name' => $names[$row->fuel_pump_id] ?? null,
                 'payable_id' => $row->id,
                 'fuel_pump_id' => $row->fuel_pump_id,
                 'outstanding_amount' => $outstanding,
@@ -103,6 +118,8 @@ final class AgeingReportService
                 'type' => 'party_receipt',
                 'id' => $r->id,
                 'party_id' => $r->party_id,
+                'party_name' => Party::withTrashed()->where('company_id', $companyId)->whereKey($r->party_id)->value('name'),
+                'date' => DateValue::toDateString($r->receipt_date),
                 'unallocated_amount' => Money::toApiString($r->unallocated_amount),
             ]);
 
@@ -115,6 +132,8 @@ final class AgeingReportService
                 'type' => 'pump_payment',
                 'id' => $p->id,
                 'fuel_pump_id' => $p->fuel_pump_id,
+                'fuel_pump_name' => FuelPump::withTrashed()->where('company_id', $companyId)->whereKey($p->fuel_pump_id)->value('name'),
+                'date' => DateValue::toDateString($p->payment_date),
                 'unallocated_amount' => Money::toApiString($p->unallocated_amount),
             ]);
 
