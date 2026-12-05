@@ -23,7 +23,7 @@ Platform users, invitations and sessions (ADR-059) are super admin only, reads i
 | Module / field | Owner | Office staff | Driver |
 |----------------|-------|--------------|--------|
 | Company settings | F | R (limited) | N |
-| Team / memberships | F | R | N |
+| Team / memberships (member list, role change and removal are owner only; anyone may accept their own invitation) | F | N for member list | N |
 | Vehicles | F | F | O read assigned |
 | Vehicle documents | F | F | O read assigned |
 | Drivers | F | F | O profile |

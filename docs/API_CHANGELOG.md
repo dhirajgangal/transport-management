@@ -1,5 +1,150 @@
 # API Changelog
 
+## 0.23.31 — 4 December 2026
+
+- `GET /trips` accepts `search` (trip number, vehicle registration, trip and load places). Drivers search their own trips only. No new migration.
+
+## 0.23.30 — 4 December 2026
+
+- New `POST /accounting/accounts/{account}/cash-kind`: marks a company asset ledger cash, petty cash or bank once; journals and mappings unchanged.
+- `GET /auth/mobile/devices` adds `is_current`.
+- Fixed: the scheduled `saas:process-subscription-states` run failed without a tenant context, so trials and paid periods never expired. No new migration.
+
+## 0.23.29 — 4 December 2026
+
+- `POST /accounting/payment-accounts` accepts only a matching cash, petty cash or bank ledger (422 `ineligible_ledger_account`). Eligibility uses the new `accounts.cash_kind`, not names.
+- Accounts return `cash_kind`; `POST /accounting/accounts` accepts it for asset accounts.
+- FASTag statement exports translate transaction types into the export language.
+- Apply migration `2026_12_04_110000_account_cash_kind` and ship API and app together.
+
+## 0.23.28 — 4 December 2026
+
+- Party, pump and driver salary ledgers order same-day lines by posting sequence, not reference text. Running balances and exports follow the same order. No field changes.
+
+## 0.23.27 — 4 December 2026
+
+- Archived masters: `status=archived` on parties, fuel pumps, partners, vehicle groups, vehicle types, expense categories, locations, routes and materials (masters.manage), plus `POST /{resource}/{id}/restore` for each (422 `restore_conflict`). Ledgers and reports keep archived names (ADR-067).
+- Reusing an archived category code, vehicle type, material or vehicle group name returns 422 instead of a server error.
+- Driver pay accepts `from`, `to`, `type`; `salary_ledger` adds `opening_balance`, `closing_balance` and `months`.
+- New report export type `driver_ledger`. Party and pump ledger exports honour `filters.q`.
+
+## 0.23.26 — 4 December 2026
+
+- Driver salary advances: `POST /accounting/drivers/{driver}/salary-advances` and `POST /accounting/driver-salary-advances/{id}/allocate` (ADR-066). New system account 1210.
+- Driver pay (`/drivers/{driver}/compensation`, `/driver/compensation`) adds `salary_ledger`, `salary_advances` and `advance_allocated_amount` per salary record. Salary outstanding is payable less paid less allocated advance.
+- Apply migration `2026_12_04_100000_driver_salary_advances` and ship API and app together.
+
+## 0.23.25 — 4 December 2026
+
+- New `POST /trips/{trip}/stops/{stop}/progress` and `POST|GET /trips/{trip}/stops/{stop}/evidence` (ADR-065). `GET /trips/{trip}/stops` adds `evidence` per stop and `can_record_progress`.
+- Party credit: `outstanding` adds `as_of`, `overdue_total`, `missing_due_date_total`, `days_overdue`; party `receivables` adds `due_date`, `days_overdue`; receivable ageing adds `overdue_total` and `days_overdue`, and its default date is today in Asia/Kolkata.
+- Party ledger adds `opening_balance`; with `from`, running and closing balances now include what happened before it. Party statement exports show that opening row.
+- Party opening-balance post accepts an optional `due_date`.
+- Yearly vehicle mileage adds `months` (12 actual monthly totals).
+
+## 0.23.24 — 4 December 2026
+
+- New `GET /trips/{trip}/fuel-readings`. A field omitted on POST now keeps its saved value instead of clearing it. Photo, full-tank entry, movement vehicle and trip ids must belong to the company and vehicle (422).
+- `POST /driver-compensation/rates` refuses a driver of another company (422).
+- GPS history: `observed_distance_m` is computed over the whole range and excludes poor accuracy, impossible speed, bad timestamps, location jumps, long gaps and sub-10 m noise (`config/gps.php` `distance`). It is `null` when no usable segment exists. New `distance_excluded` counts. Odometer distance is unchanged.
+
+## 0.23.23 — 4 December 2026
+
+- `DELETE /sync/attachments/{clientUuid}` discards the caller's own unused offline receipt.
+- Sync `trip.create` and `trip_load.create` now validate the same fields as the online endpoints.
+- Sync bootstrap adds `masters.drivers` for users who manage trips (empty for drivers).
+- GPS: points captured before a session stopped are accepted when they arrive late.
+- GPS: a driver sees only positions from their own sessions.
+
+## 0.23.22 — 4 December 2026
+
+- `PATCH`/`PUT /company/settings` is owner only (office staff 403).
+- A locked or expired subscription refuses business writes on every tenant route (`subscription.records`); billing, support, notifications, company profile, memberships, exports, sync device and push stay open. New registrations are subscription-enforced. Past trial or period dates apply immediately. Existing `compatibility_open` companies are unchanged.
+- Partner current `debit` above the payable balance, and a reversal that would make it negative, are refused with 422 `partner_balance_would_be_negative`. Historical rows are unchanged.
+- Sync push now applies the online rules: role and own-trip permissions, driver expenses arrive `pending`, category, cancelled-trip and posted-settlement checks. Drivers can no longer push trip create, cancel or advances.
+- Sync push accepts `payload.receipt_client_attachment_uuid` for diesel and trip expenses (upload through `/sync/attachments` first). Refusals that were reported as `failed` are now `rejected` with `sync_reference_missing` or `sync_validation_failed`.
+- No migration.
+
+## 0.23.21 — 3 December 2026
+
+- Partner current `payment` above the payable balance is refused with 422 `partner_payment_exceeds_balance`, including concurrent requests.
+- New driver advance, settlement and daily/trip compensation journals carry the trip's vehicle. Posted journals are unchanged; monthly salary stays unallocated.
+- New `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (in-app only). A platform ticket reply creates a `support_reply` notice for the company.
+- `POST /support/tickets` and `.../replies` honour `Idempotency-Key`.
+- `POST /subscription/trial` ignores `trial_days`: the plan version decides the length.
+- `GET /subscription/usage`, `/invoices`, `/payments/{uuid}` now need `subscription.read` or settings access (drivers 403).
+- Subscription payload adds `plan_name`. No migration.
+
+## 0.23.20 — 3 December 2026
+
+- `GET /reports/tables/{type}` adds `partners`, `investments`, `profit_sharing` (as of `to_date`; capital read access required).
+- `vehicles` and `groups` summaries add `unallocated_income`, `unallocated_expense`, `company_profit` from the books (vehicles: unfiltered view only).
+- `expenses` adds non-trip rows with `state` `not_in_books` (vehicle expense records) or `in_books`, and summary keys for each. The lists are not added together.
+- `POST /report-exports` adds `partner_current_statement` (`scope_id` = current account) and `distribution_run` (`scope_id` = run).
+- Capital transactions, partner current transactions and vehicle acquisitions honour `Idempotency-Key`.
+- No migration.
+
+## 0.23.19 — 3 December 2026
+
+- `GET /reports/tables/{type}`: trips, vehicles, groups, profit_loss, annual, diesel, expenses, driver_pay, cash_flow, trial_balance, balance_sheet. Trip contribution, recognized income and recorded profit or loss are separate keys.
+- `POST /report-exports` accepts `table_{type}` (with `filters`) and `capital_statement` (`scope_id` = capital account). Table exports need report read access. PDF negative amounts no longer carry a leading apostrophe.
+- `PATCH /accounting/payment-accounts/{id}`; names are unique per company; archived accounts refuse new postings (`payment_account_archived`). Reversals still post.
+- `payment_terms_days` on a party or pump now sets the due date of new receivables and diesel payables. Empty means no due date. Existing rows are unchanged.
+- `GET|POST /accounting/fastag-accounts/{id}/balance-checks`: evidence-based provider balance, no journal.
+- Migration `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks`.
+
+## 0.23.18 — 3 December 2026
+
+- `PATCH /accounting/fastag-accounts/{id}`: name, provider, tag, status `active|closed`. A closed wallet refuses new postings and statement uploads (`fastag_account_closed`).
+- Receipt and pump-payment allocate and reverse, and party/pump opening-balance post, honour `Idempotency-Key` (replay returns the first response; `/submissions/{key}/cancel` settles it).
+- `GET /accounting/party-receipts` and `/pump-payments`: `from`, `to`, `q` (name or reference), `page`, `per_page`; rows carry `party_name`/`fuel_pump_name`; response adds `has_more`.
+- Ageing items and unallocated rows carry names and dates.
+- Payment account statement adds `opening_balance`, orders by accounting date, and a `from` filter now carries the earlier balance forward (previously started at zero).
+- `POST /report-exports` accepts `party_ledger`, `pump_ledger`, `payment_account_statement`, `fastag_statement` (`scope_id`, optional `from_date`/`to_date`); needs the matching ledger read permission as well as export permission.
+
+## 0.23.17 · 3 December 2026
+
+- Fixed: a recharge refund now lowers the FASTag wallet statement balance (`signed_amount` is negative) and is netted out of `balance_reconciliation.refunds`, matching the 1300 ledger. It previously raised both.
+
+- FASTag toll, aggregate toll and refund honour `Idempotency-Key`. New `GET /accounting/fastag/vehicle-toll-report`.
+- Statement import: a custom `column_map` sent to preview is kept for validation; date and amount columns are required (`fastag_statement_mapping_incomplete`); `validate` accepts `dry_run`; rows without date or amount are issues; rows already imported are `duplicate_row`; a file is refused only when the same content was already staged; a staged import cannot be re-mapped.
+- Reconciliation: only unreconciled toll rows can be matched or posted; a manual entry matches one row; aggregate allocation counts earlier allocations; approved matches cannot be reviewed; rejecting frees the rows. Staged rows add `statement_import_id`, `source_row`, `link`; list filters by `statement_import_id`.
+
+## 0.23.16 · 3 December 2026
+
+- Drivers can no longer create compensation entries (403). Drivers read odometer logs and fuel mileage only for their assigned vehicle.
+- Multiple partial advance returns, each with its own journal; accepted after posting with `payment_account_id`. New `POST /accounting/driver-advance-settlements/{id}/reverse`. Migration `2026_12_03_110000_advance_return_journals`.
+- Loan disbursement, EMI, Cash Credit drawdown, repayment and interest honour `Idempotency-Key`. New `POST /accounting/loan-payments/{id}/classify` for a pending EMI. EMI now refuses negative parts and principal above outstanding (`loan_principal_exceeds`).
+- New `POST /submissions/{key}/cancel` to settle an unconfirmed money entry. Posting a trip advance honours `Idempotency-Key`.
+- Loan payment history adds `kind` (`payment` or `disbursement`).
+
+## 0.23.15 · 3 December 2026
+
+- Trip expenses have `approval_status` (`pending`, `approved`, `rejected`) and `rejection_reason`. Driver claims start pending. New `POST /trip-expenses/{id}/approve|reject`; list filter `approval_status`. Totals, profit and settlement count approved only. Existing rows are approved. Migration `2026_12_03_100000_trip_expense_approval`.
+- Posted or settled expenses cannot be changed or removed; drivers cannot change a decided one.
+- Advance settlement: adds `pending_expense_amount`, `rejected_expense_amount`, `unused_advance_amount`, `posting_status`. Returns cannot exceed the unused advance and accept an idempotency key. Posting is refused with pending expenses or unposted advances. Reimbursement needs a posted settlement and cannot exceed what is payable.
+- One compensation entry per trip and driver; salary periods of a driver cannot overlap.
+- New `GET /driver/compensation` and `GET /drivers/{driver}/compensation`; compensation entries add `posting_status`, `paid_amount`; advances add `posting_status`.
+- `GET /trip-expenses` adds `totals` (`pending_amount`, `approved_amount`, `rejected_amount`); trip list rows add `load_places` (load origin and destination names only). Salary and compensation payments honour `Idempotency-Key`.
+
+## 0.23.14 — 2026-12-03 (team management, invitations, archive restore, trip replay)
+
+Breaking: inviting an email or mobile that already has a login now creates an `invited` membership with no access until the person accepts. A newly created login is still active at once. A suspended member may be invited again.
+
+New: `GET /memberships/team`, `PATCH`/`DELETE /memberships/{membership}` (owner only, `422 last_owner`); `GET /memberships/invitations`, `POST .../{membership}/accept|decline`; `POST /drivers/{driver}/restore`; `POST /vehicle-groups/{vehicleGroup}/members/{member}/end`. `GET /vehicles?status=archived` and `GET /drivers?employment_status=archived` list archived records to `masters.manage`. Restoring ends open assignments and applies subscription limits. `POST /trips/{trip}/loads` and `/stops` honour `Idempotency-Key`. A driver can no longer list stops of another driver's trip. Editing or deleting a stop on a closed trip returns 422 instead of 500.
+
+## 0.23.13 — 2026-12-03 (replay-safe uploads)
+
+`POST /attachments`, `POST /vehicles/{vehicle}/documents` and `POST /drivers/{driver}/documents` honour `Idempotency-Key`. The request is compared by its fields and file contents: the same key and file returns the stored result, a different one returns `409 idempotency_conflict`. Requests without the header behave as before.
+
+## 0.23.12 — 2026-12-03 (restart-safe FASTag recharge, account creation keys, statement totals)
+
+Breaking: `client_uuid` is now required on FASTag recharge and the amount must be unsigned with at most two decimals. Repeating a key with the same terms returns the original (previously `422 fastag_client_uuid_duplicate`); different terms return `409 idempotency_conflict`. New `GET /accounting/fastag-accounts/{fastagAccount}/recharges/{clientUuid}` and `POST .../cancel`. The recharge payload adds `company_id`, `client_uuid`, `fastag_account_id`, `payment_account_id`, `transaction_date`. Vehicle loan, cash credit facility and FASTag account creation honour `Idempotency-Key`. Payment account statement lines add `source_type`; the statement adds `total_debit` and `total_credit`. Party receivables add `trip_number`.
+
+## 0.23.11 — 2026-12-03 (settlement replay, allocation and driver mileage corrections)
+
+Breaking: `client_uuid` is now required on party receipt and pump payment create and allocate. Repeating a key returns the original; different terms return `409 idempotency_conflict`. New `GET /accounting/{party-receipts|pump-payments}/{clientUuid}` and `POST .../{clientUuid}/cancel` (`posting_not_found`, `posting_cancelled`). Amounts must be unsigned with at most two decimals, and each allocation must be positive. Reversing a receipt now also reverses its later allocation journals. Drivers reach fuel mileage preview, result and readings only for their own assigned trip.
+
 ## 0.23.10 — 2026-11-29 (platform report exports)
 
 `GET /platform/reports` returns company growth, subscription lifecycle, contracted MRR, outstanding SaaS invoices, plan usage, upcoming expirations, and aggregate fleet, trip, and support counts. `GET /platform/reports/export` downloads that report as Excel or PDF. Tenant ledgers are not included. `GET /platform/audit-events` accepts `from`, `to`, and `actor`.

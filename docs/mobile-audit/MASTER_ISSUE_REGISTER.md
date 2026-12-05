@@ -1,5 +1,7 @@
 # Mobile master issue register
 
+> 3 December 2026: A-FUNC-01 and A-FUNC-02 are fixed in the working tree (see `MOBILE_PROGRESS.md`). The entries below record the original findings.
+
 ## 28 November 2026 · Final transfer verification
 
 **Retry-After could be bypassed. Corrected and verified on `Medium_Phone`:** a one-hour cap and a clock-change shortcut allowed requests before the server permitted them.

@@ -1,5 +1,11 @@
 # Super Admin handoff · C3.3 approval gate
 
+## UI correction batch · 2 December 2026
+
+Company edit uses the two-column identity card and a read-only lifecycle card. Invoice detail, roles, invite, and sessions keep the shared compact forms and tables. Billing statuses, including succeeded, are translated in English, Hindi, and Gujarati. Export controls that have no API are labeled unavailable. The header search label was removed because there is no platform search API. Approved snapshot files were not overwritten. No development company, invoice, invitation, or session was changed.
+
+Still blocked for release: real email delivery, the unverified development-database incident, external notifications, tenant financial support access, sync and service health, fleet analytics, system monitoring, FASTag, and GPS. The 14 approved light baselines still show the old header search and export buttons.
+
 ## MFA setup fix · 29 November 2026 · awaiting approval
 
 **Cause.** `POST /api/v1/auth/platform/mfa/setup` returned HTTP 500 on the developer API: `SQLSTATE[42S22]` unknown column `mfa_pending_secret`. The development database does not have migration `2026_11_28_200000_c33_platform_mfa_recovery`. `backend/storage/logs/laravel.log` shows seven such failures for user 1 between 23:43 and 23:59 IST on 28 November. The write is reached only for a signed-in account without confirmed MFA. The client showed the generic "Request failed".

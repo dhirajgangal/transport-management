@@ -16,17 +16,64 @@ This programme sits beside `docs/DEVELOPMENT_ROADMAP.md` and `docs/mobile-audit/
 | UI-06 | Components | Approved with the pilot |
 | UI-07 | Pilot | **Approved** 29 November 2026 ("Approve pilot") |
 | UI-08 | Owner and staff rollout | **Approved** 29 November 2026 ("Approve UI-08"), including the ledger wording; rows held back remain |
-| UI-09 | Driver rollout | **Awaiting your approval** |
-| UI-10 | Light and dark | Not started |
-| UI-11 | Languages and accessibility | Not started |
+| UI-09 | Driver rollout | **Approved** 2 December 2026 ("Approve UI-09"); items held back remain |
+| UI-10 | Light and dark | **Approved** 2 December 2026 ("Approve UI-10"), including the light error colour |
+| UI-11 | Languages and accessibility | **Approved** 3 December 2026 ("Approve UI-11"); open items listed below remain |
 | UI-12 | Android and iOS verification | Not started |
 | UI-13 | Performance and regression | Not started |
 
 No commit or push. The list of modified application files is kept below.
 
+## Languages and accessibility (UI-11), 3 December 2026
+
+Approved 3 December 2026. UI-12 and later are not started. No visual baseline. Evidence and limits: `UI_VERIFICATION.md`.
+
+Owner (45) and driver (11) screens were walked on Android in Hindi and Gujarati at 360×640 dp and font scale 1.3, and selected driver screens at font scale 2.0.
+
+| Found | Fix |
+|---|---|
+| **Crash:** 14 accounting list screens looped until React stopped them ("Maximum update depth") when rendered with no active company, for example on a link that starts the app. Present before this programme. | one shared, stable permission list (`usePermissions`) |
+| Filter buttons were 40 dp high | 48 dp |
+| On a small screen the FASTag reconciliation controls covered the list, and repeated its note | a pinned footer takes at most 45% of the screen and scrolls; note shown once |
+| Built-in account names showed in English | the account's Hindi or Gujarati name is used |
+| "L" for litres, ten status words and Gujarati "Offline" were untranslated | translated |
+| Driver expense categories broke words apart at font scale 2.0 | one column when text is that large |
+
+Every control found had a screen reader name.
+
+Still open:
+
+- Expense category, vehicle type and other names typed or seeded on the server show as stored, mostly English.
+- Server error messages are in English.
+- A link that cold-starts the app on a screen shows "Permission not available": the session is restored only from the start screen.
+- At font scale 2.0 the tops of some Gujarati header marks look slightly cut.
+- Hindi and Gujarati wording needs a native reader.
+
+## Light and dark (UI-10), 2 December 2026
+
+Approved 2 December 2026. UI-11 and later are not started. No visual baseline. Evidence and limits: `UI_VERIFICATION.md`.
+
+Every reachable owner screen (45) and driver screen (11) was captured in both themes on Android, with the main sheets and states. Contrast of the theme colours was computed. This was a visual review by eye, not a pixel comparison.
+
+| Fault found | Fix |
+|---|---|
+| Light error text was 4.2:1 on the soft fill and 4.48:1 on the page | `#C81E1E` in place of the kit's `#DC2626` (4.9:1 to 5.7:1) |
+| Muted text on the dark hero panel could fall to 4.2:1 over white artwork | panel fill 0.82 → 0.86 |
+| Loading spinner, pull-to-refresh and one icon used the button blue on dark (2.7:1) | the dark text blue; refresh disc follows the card colour |
+| Root screen changes and the start-up spinner had no themed background | theme background |
+| The app's theme choice did not reach system surfaces | the choice is passed to the system (`Appearance.setColorScheme`); text cursor and iOS keyboard and calendar follow |
+| Driver home "Open trip" was solid blue; the reference uses the soft button | soft button |
+
+Still different, for your decision or a later phase:
+
+- The Android date dialog is white even in dark. It stayed white with the whole phone in dark, so Expo Go draws it that way; an installed build is not verified.
+- Field and card borders are faint (about 1.2:1 to 1.8:1). They follow the design kit; stronger borders would change the approved look.
+- The disabled button on FASTag reconciliation is very faint in light.
+- Accounting entry forms still use the older chip controls (correction A3).
+
 ## Driver rollout (UI-09), 29 November 2026
 
-**STOP.** UI-10 and later are not started. No commit or push. No visual baseline. Evidence and limits: `UI_VERIFICATION.md`.
+Approved 2 December 2026. UI-10 and later are not started. This programme made no commit or push; the work up to the upload fix is in commit `4e0d331`, made by the owner. No visual baseline. Evidence and limits: `UI_VERIFICATION.md`.
 
 ### Faults found
 

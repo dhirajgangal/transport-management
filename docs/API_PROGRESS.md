@@ -1,5 +1,91 @@
 # API Progress Tracker
 
+## 2026-12-05 — Git checkpoint preparation (not committed)
+
+- Screens: 151 complete, 10 partial, 1 unverified, 0 missing, 14 blocked (176). Earlier entries below keep the counts of their date.
+- Disposable MySQL on port 33417 (`run.sh concurrency tests`): full backend suite 394 of 394 passed, 4,796 assertions.
+- Mobile: Jest 501/501 (34 suites), TypeScript and ESLint passed. Super Admin: TypeScript and ESLint passed; Vitest 47 of 52, the same 5 failures as on `4e0d331` (`adminRecovery`, `companyBillingWorkflows`).
+- Pint fails on `Platform/CompanyController.php` and `Platform/SaasPlatformController.php`. PHPStan reports 26 errors.
+- Client-confirmed rules recorded (ADR-070); no code or posting change.
+
+## 2026-12-04 — Batch 7: offline and GPS completion (development checkpoint)
+
+- Contract 0.23.30 unchanged, no new migration. Mobile only: fleet mileage date filters, fuel movement vehicle and type filters, estimated vehicle mileage now requested, Save held while a receipt photo is read.
+- Screens unchanged: 136 complete, 25 partial, 1 unverified, 0 missing, 14 blocked (176).
+- Android development build, one emulator, isolated API: offline trip, diesel and expense with camera receipts, restart, dropped reply, no duplicates; mileage filters; fuel movement; location refusal, consent withdrawal and company switch.
+- Run on port 33417: SaaS 19, Platform 38 (separate session's fixes, re-run here), Gps 17, Sync 18, Fuel 12, Operations 52, Imports 4, Contract 2 passed. Mobile Jest 501/501, tsc and lint clean. Pint: two earlier Platform files and `routes/console.php` (edited outside this batch, left as is).
+
+## 2026-12-04 — Batch 6: SaaS, support and settings (development checkpoint)
+
+- Contract 0.23.30, no new migration. Cash/bank ledger creation and one-time classification; signed-in devices screen; settings links; trial/plan ending state; scheduled expiry fix.
+- Screens: 136 complete, 25 partial, 1 unverified, 0 missing, 14 blocked (176).
+- Run on isolated port 33417: Contract 2, Operations 52, Fastag 23, Masters 25, Tenancy 13, Auth 21, Mobile 1 passed; new tests 2 passed; Accounting 119 of 135, the other 16 pass under `transportpro_testing` (21/21 concurrency). The SaaS and Platform failures seen in this run were fixed afterwards (SaaS 19/19, Platform 38/38). Mobile Jest 501/501, tsc and lint clean; shared contract regenerated, super-admin tsc clean; PHPStan 26 (unchanged); Pint: two earlier Platform files. Imports, Gps, Fuel, Sync not run.
+
+## 2026-12-04 — Batch 5: reports and partner accounting completion (development checkpoint)
+
+- Contract 0.23.29, migration `2026_12_04_110000_account_cash_kind`. Payment account ledger eligibility (ADR-068); translated FASTag export types; investment detail screen.
+- Screens: 131 complete, 29 partial, 2 unverified, 0 missing, 14 blocked (176).
+- Run on isolated port 33417: Contract 2, Operations 52, Fastag 23, Masters 25, Tenancy 13 passed; Accounting 118 of 134 there, the other 16 need the name `transportpro_testing` and pass under it (21/21 concurrency). Mobile Jest 501/501, tsc and lint clean; super-admin tsc clean; PHPStan 26 (unchanged); Pint: two earlier Platform files only. Full suite not run.
+
+## 2026-12-04 — Batch 4: accounting, loans and FASTag completion (development checkpoint)
+
+- Contract 0.23.28, no migration. Ledger posting order; statement refresh after entry; garage and other-expense shortcuts.
+- Screens: 130 complete, 32 partial, 2 unverified, 0 missing, 12 blocked (176).
+- Run on isolated port 33417: Contract 2, Operations 52, Fastag 23, Masters 25, Tenancy 13 passed; Accounting 116 of 132 there, the other 16 need the name `transportpro_testing` and pass under it (21/21 concurrency). Mobile Jest 501/501, tsc and lint clean; PHPStan 26 (unchanged); Pint: two earlier Platform files only. Full suite not run.
+
+## 2026-12-04 — Batch 3: archive restore, driver ledger, trip and expense completion (development checkpoint)
+
+- Contract 0.23.27, no migration. Archived filter and restore for nine master types (ADR-067); driver ledger months, carry-forward, filters and export; filtered party and pump ledger exports.
+- Screens: 125 complete, 37 partial, 2 unverified, 0 missing, 12 blocked (176).
+- Run on isolated port 33417: Contract 2, Operations 52, Masters 25, Tenancy 13 passed; Accounting 116 of 132 there, the 16 others need the name `transportpro_testing` and pass under it (21/21 concurrency). Mobile Jest 501/501, tsc and lint clean; Super Admin tsc clean; PHPStan 26 (unchanged). Pint: two earlier Platform files only. Full suite not run.
+
+## 2026-12-04 — Remaining-features batch (development checkpoint, not release approval)
+
+- GPS distance filter; tank-reading, movement and driver-rate validation; `GET /trips/{trip}/fuel-readings`; contract 0.23.24.
+- Mobile: tank readings, fuel movements, mileage settings, online toll record, locked-period screen, route stops, password change, driver rate form; fixes for the driver Home error after restart and for tracking on company switch.
+- Screens: 89 complete, 72 partial, 2 unverified, 0 missing, 13 blocked (176).
+- Run: backend full suite 381 tests on the disposable server, 23 not passing there; 18 of them need the name `transportpro_testing` and pass under it (concurrency 21/21, health and guard 3/3, isolated port 33417). The other 5 are the earlier SaaS/Platform failures. Mobile Jest 501/501, tsc and lint clean; Super Admin tsc clean; Pint passed; PHPStan 26 (unchanged baseline).
+
+## Offline gaps and Phase 6 GPS (mobile) · 4 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.23, no new migration. Isolated harness: Sync 18, Gps 16, Contract 2, Operations 51, Fuel 11, Auth 21, Tenancy 13, Fastag 23 passed; SaaS and Platform keep the 5 earlier failures; 16 Accounting concurrency tests fail only because they require the database name `transportpro_testing`. PHPStan 26 earlier findings. Mobile typecheck and lint clean, Jest 499/499. Android debug build succeeded (13 min); iOS not built.
+
+## Offline storage and sync, Phase 5.1 · 4 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.22, no new migration for sync. Backend 377 tests: 372 passed, 5 earlier Platform/SaaS failures. Mobile typecheck and lint clean, Jest 496/496. PHPStan 26 earlier findings. Android debug development build succeeded (arm64) and was checked on one emulator against the isolated backend; iOS not built.
+
+## Partner corrections, SaaS, registration and support · 4 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.21, no new migration; the three 3 December migrations are still pending outside disposable databases. On `transportpro_testing`: SaaS, Platform, Contract, Auth, Accounting and Operations 252 of 257 passed; the 5 failures are the earlier plan-change and report-export tests. Pint passed; PHPStan 26 findings, none from new code. Full suite not run.
+
+## Partner capital, investment and distribution · 3 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.20, no new migration. Environments still need `2026_12_03_100000_trip_expense_approval`, `..110000_advance_return_journals` and `..120000_terms_due_dates_and_fastag_balance_checks` (run only on disposable databases so far). On `transportpro_testing`: Accounting, Fastag and Contract suites 153 passed; Pint passed; PHPStan 27 earlier findings only. Full suite not run.
+
+## Reports and monthly closing · 3 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.19. Migration `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks` (applied only to the disposable verify database). Report tables and exports, payment account update/archive, credit-term due dates, FASTag balance checks, capital statement export. On `transportpro_testing`: Accounting 127, Fastag 23, Contract 2 passed; Operations 51 and Fuel 11 passed before the last two report-only edits; Pint passed; PHPStan 27 pre-existing findings. Full suite not run.
+
+## Accounting and ledger completion · 3 December 2026 · awaiting approval
+
+Not committed. Contract 0.23.18, no migration. Idempotent allocation, reversal and opening-balance posting; filtered paged payment lists; statement brought-forward balance fixed; statement exports; FASTag wallet update/close. On `transportpro_testing`: Accounting 126, Operations 51, Fastag 23, Contract 2 passed; Pint passed; PHPStan 27 pre-existing findings. Full suite not run.
+
+## FASTag import and posting safety · 3 December 2026 · awaiting approval
+
+Not committed. Column map is honoured, dry-run validation, duplicate file/row refusal, toll-only matching, no double match or over-allocation, idempotent toll/aggregate/refund, vehicle toll report, recharge-refund balance sign fixed (API_CHANGELOG 0.23.17). On `transportpro_testing`: Accounting 125, Operations 51, Fastag 23, Contract 2 passed; Pint passed; PHPStan 27 pre-existing findings.
+
+## Settlement reversal, loan and Cash Credit replay · 3 December 2026 · awaiting approval
+
+Contract 0.23.16. Migration `2026_12_03_110000_advance_return_journals` (applied only to the disposable verify database). PHPUnit Accounting 125, Operations 51, Fastag 22, Fuel 11, Masters 22, Contract 2, Sync 16, Tenancy 13 passed on `transportpro_testing`; full suite not run. Open rules in `BLOCKERS.md`.
+
+## Expense approval, settlement and driver pay · 3 December 2026 · awaiting approval
+
+Contract 0.23.15. Migration `2026_12_03_100000_trip_expense_approval`. PHPUnit Operations 51 and Accounting 121 passed on `transportpro_testing`; full suite not run. Open rules in `BLOCKERS.md`.
+
+## Team, archive and trip safety · 3 December 2026 · awaiting approval
+
+Team list/role/revoke, invitation accept/decline, driver restore, archived filters, group membership end (`API_CHANGELOG.md` 0.23.14). Stop and load creates are idempotent; stop reads respect driver scope. Focused PHPUnit passed; five Platform/SaaS tests fail (see `BLOCKERS.md`).
+
 ## Platform report exports · 29 November 2026
 
 `GET /platform/reports` and `GET /platform/reports/export` return company growth, subscription lifecycle, contracted MRR, outstanding SaaS invoices, plan usage, upcoming expirations, and fleet, trip, and support counts. Excel and PDF contain those aggregates. Tenant ledgers are not included. `GET /platform/audit-events` accepts `from`, `to`, and `actor`. Contract 0.23.10. No migration. Testing database: `PlatformReportExportTest` passed, 20 assertions; `OpenApiRouteCoverageTest` passed, 2 tests, 11 assertions. Super Admin `tsc --noEmit` passed. Live reports for 1 Jun–29 Nov 2026: 8 companies, MRR INR 2830.50, November paid INR 9499.00, outstanding 0.00, 5 vehicles, 6 drivers, trip counts by status, and 1 resolved support ticket. Search `Silver` left one plan row. Excel was `13,980` bytes, `PK` zip, spreadsheet content type. PDF was `28,497` bytes and started with `%PDF`. Audit actor `Platform` from 1–28 Nov 2026 returned 26 events ending 28 Nov 2026, 11:59 pm, with no 29 Nov rows. No development invoice, payment, or plan version was created.
@@ -435,3 +521,20 @@ Commands on 2026-11-26:
 
 Details: `docs/MOBILE_PROGRESS.md`.
 
+## Partial-screen batch 1 — 4 December 2026 (API 0.23.25, uncommitted)
+
+- Party credit overdue figures and brought-forward statement; driver stop progress and evidence (ADR-065); yearly mileage months.
+- Isolated MySQL: Operations 52, Fuel 12, Contract 2, LedgerCompletion 2 passed. Accounting 130: the 16 failures are the concurrency tests, which require the `transportpro_testing` name and were not re-run this batch. Full suite not run.
+- Pint passed; PHPStan 26 (unchanged baseline); Mobile Jest 501, tsc clean, lint 0 errors; Super Admin tsc clean.
+
+## Batch 2: vehicles, drivers and masters (4 December 2026, uncommitted)
+
+- Salary advances and salary ledger (ADR-066); no forced 30-day party default.
+- Fixed: `POST /vehicles` with `assign_driver_id` returned 500; the `driver_pay` report failed on any salary record (wrong column names) and now counts set-off advances as settled.
+- Run on the isolated server: Accounting 131 tests, 16 failures that need the `transportpro_testing` database name; those files then passed there (PartnerPaymentBalance 1, TransferCancelRace 6, TransferConcurrency 4, SettlementConcurrency 5, MySqlConcurrency 5). Operations 52, Masters 23, Contract 2 passed. Mobile Jest 501 passed, TypeScript clean. PHPStan at its 26 baseline. Pint reports two Platform controllers not changed here. Full suite not run.
+
+
+## Batch 8: final partial screens (4 December 2026, API 0.23.31, uncommitted)
+
+- `GET /trips?search=`; driver profile rows; first-run introduction; Save busy while photos are read; `routes/console.php` formatting (schedule unchanged).
+- Isolated MySQL: Operations 53 passed (includes new TripSearchTest), Contract 2 passed. Mobile Jest 501 passed, TypeScript and lint clean. PHPStan at its 26 baseline; Pint passed on the changed PHP files. Contract schema regenerated. Full suite not run.

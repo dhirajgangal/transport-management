@@ -92,6 +92,13 @@ Pull page size: max **100**
 
 `trip.create`, `trip.start`, `trip.complete`, `trip.cancel`, `trip_load.create`, `diesel.create`, `trip_expense.create`, `vehicle_expense.enter`, `odometer.create`, `trip_advance.create`
 
+## Rules applied to pushed operations (0.23.22)
+
+- Same role and ownership rules as the online API. A driver's trip expense arrives `pending`.
+- `payload.receipt_client_attachment_uuid` names a receipt the same user already uploaded.
+- A business refusal is `rejected` (final); a server failure is `failed` and may be resent unchanged.
+- A replayed answer carries the first outcome in `status`; `replayed` alone does not mean applied.
+
 ## Error codes (selected)
 
 | Code | Meaning |
@@ -100,6 +107,10 @@ Pull page size: max **100**
 | `sync_device_revoked` | Device revoked |
 | `sync_batch_too_large` | >50 ops |
 | `sync_operation_not_allowed` | Not in offline allowlist |
+| `sync_dependency_missing` | Parent record or receipt not on the server |
+| `sync_reference_missing` | A referenced record was not found |
+| `sync_validation_failed` | Entry failed the online validation rules |
+| `sync_forbidden` | Role or ownership does not allow the entry |
 | `sync_dependency_blocked` | Parent missing / not applied |
 | `sync_idempotency_payload_conflict` | UUID reused with different body |
 | `sync_stale_version` | Optimistic concurrency failure |

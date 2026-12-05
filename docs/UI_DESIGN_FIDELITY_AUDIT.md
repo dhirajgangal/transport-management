@@ -224,6 +224,10 @@ Live captures from a production build against the isolated API, synthetic data, 
 
 Shared: the sidebar no longer marks Users & roles "Later phase", which affects approved light baselines showing the sidebar. Hindi and Gujarati platform-user captures and all new strings need human language review. At 390 px, users, invite and sessions have no horizontal page overflow.
 
+## UI corrections · 2 December 2026
+
+Report catalog cards now follow the V2.1 nine-card grid: icon, title, hint, and an open link. Sync health and service health stay on the grid and are labeled Deferred. Notification and support pagination uses Previous and Next. Audit export, user export, session review, and session search are labeled deferred instead of looking like working buttons. The 14 approved light baselines were not edited. The Super Admin browser session was signed out, so a new signed-in screenshot was not captured.
+
 ## Super Admin MFA setup · 29 November 2026
 
 Compared with V2.1 `mfa`: the sign-in panel is unchanged. First-time setup, which V2.1 does not show, adds the QR code, manual key, copy button and six-digit field. Captures with the QR and key masked: `docs/admin-audit/evidence/mfa-fix/`. Status: PARTIAL. No baseline was written.

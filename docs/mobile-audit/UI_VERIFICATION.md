@@ -94,7 +94,9 @@ Emulator font scale, display size and density, night mode, airplane mode, hard-k
 | UI-02 mapping | approved 29 November 2026 |
 | UI-07 pilot | approved 29 November 2026 ("Approve pilot"); no baseline was approved |
 | UI-08 owner and staff rollout | approved 29 November 2026 ("Approve UI-08"); no baseline was approved |
-| UI-09 driver rollout | awaiting approval |
+| UI-09 driver rollout | approved 2 December 2026 ("Approve UI-09"); no baseline was approved |
+| UI-10 light and dark | approved 2 December 2026 ("Approve UI-10"); no baseline was approved |
+| UI-11 languages and accessibility | approved 3 December 2026 ("Approve UI-11"); no baseline was approved |
 | Visual baselines | none created, none approved |
 | iOS | unverified |
 
@@ -306,6 +308,57 @@ Still true: if the answer to a save is lost after a receipt upload, a retry uplo
 Seen once and not reproduced: a driver logout during these checks ended on "Session ended" instead of the login screen (no token remained). Three further driver logouts and one owner logout went to login. The test script had also typed into a screen without a field around that time, which opened the developer performance panel.
 
 Cleanup: signed out, access-token count 0; synthetic files removed from the emulator; developer button restored; Expo Go, Metro 8082, API 8047, MySQL 33417 and the watch stopped.
+
+## UI-10 light and dark · 2 December 2026
+
+The scratch folder had been cleared, so a new disposable database was created, migrated and seeded with synthetic data behind the isolation harness. The served bundle named only `10.0.2.2:8047`; the 0.5 s watch recorded no emulator connection to 8000, 8001 or 3306.
+
+| Command in `mobile/` | Result |
+|---|---|
+| `npx --no-install tsc --noEmit` | exit 0 |
+| `npx --no-install eslint . --max-warnings 0` | exit 0 |
+| `npx --no-install jest --ci --watchman=false` | 20 suites, **451 passed** |
+| `npx --no-install expo install --check` | reports newer patch releases of `expo`, `expo-file-system`, `expo-router`; not updated |
+
+New test `tests/theme.test.ts` (14): text, muted, link, success, warning and error colours keep 4.5:1 on page, card and soft fill in both themes; white keeps 4.5:1 on filled buttons and the hero gradient. It computes tokens only.
+
+| On Android, Expo Go | Evidence in `evidence/ui-10/` |
+|---|---|
+| 45 owner screens, light and dark, English | `l-*`, `d-*` |
+| 11 driver screens, light and dark | `l-drv-*`, `d-drv-*` |
+| Dark: selector, date dialog, keyboard, documents sheet, confirmation, logout, offline banner, error state, login, trip sheet, success message | `d-o*` |
+| Theme choice System, Light and Dark, with the phone switched between light and dark: all seven changes showed the expected page colour | pixel read, no image |
+
+The captures were taken after the colour fixes; only the driver home was re-captured after its button change.
+
+Not verified: iOS, an installed build, a physical phone; staff screens in this pass; Hindi and Gujarati in this pass; trip cancel and verify sheets, unassign step and skeleton loading in dark; pull-to-refresh colours were not seen.
+
+Cleanup: signed out, access-token count 0; emulator settings match those recorded before the session; Expo Go, Metro 8082, API 8047, MySQL 33417 and the watch stopped.
+
+## UI-11 languages and accessibility · 3 December 2026
+
+Same disposable synthetic database and isolation. The served bundle named only `10.0.2.2:8047`; the 0.5 s watch recorded no emulator connection to 8000, 8001 or 3306.
+
+| Command in `mobile/` | Result |
+|---|---|
+| `npx --no-install tsc --noEmit` | exit 0 |
+| `npx --no-install eslint . --max-warnings 0` | exit 0 |
+| `npx --no-install jest --ci --watchman=false` | 22 suites, **456 passed** |
+
+New tests: Hindi and Gujarati have every key with the same placeholders and are written in their script apart from listed names, codes and formats; the permission list renders once with no active company.
+
+| On Android, Expo Go | Evidence in `evidence/ui-11/` |
+|---|---|
+| Owner screens, Hindi and Gujarati, 360×640 dp, font 1.3 | `hi-*`, `gu-*` |
+| Driver screens, both languages | `hi-drv-*`, `gu-drv-*` |
+| Driver, Gujarati, font 2.0 | `max-*` |
+| Accounting list opened by a cold-start link after the crash fix | `cold-chart.png`: no crash |
+
+The screen reader check read the accessibility tree: it looked for clickable controls with no name and for controls under 48 dp. Smaller values left in the walk were rows cut off by scrolling. The Gujarati owner walk ran after the footer and filter fixes; the Hindi owner walk ran before them.
+
+Not verified: TalkBack itself (reading order, announcements, focus), switch access, iOS, a physical phone, staff screens, keyboard overlap, and sheets or dialogs in these languages beyond the trip completion sheet.
+
+Cleanup: signed out, access-token count 0; screen size, font scale and other emulator settings restored; Expo Go, Metro 8082, API 8047, MySQL 33417 and the watch stopped. The Expo Go developer button, hidden for the captures, was turned back on afterwards.
 
 ## Template for later phases
 

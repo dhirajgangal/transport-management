@@ -4,8 +4,8 @@ Recommendations below are **not approvals**.
 
 | ID | Question | Options (summary) | Blocks | Recommendation (non-binding) |
 |----|----------|-------------------|--------|------------------------------|
-| DR-A05 | Revenue recognition date? | Departure / completion / verify / invoice | Auto recognition; cross-month | Keep explicit recognize until decided |
-| DR-A06 | Cross-month trip assignment? | Ops month / accounting month / split | 4F period views | Keep ops vs accounting dates distinct |
+| DR-A05 | Revenue recognition date? | Departure / completion / verify / invoice | Auto recognition; cross-month | Client confirmed 5 Dec: after delivery (ADR-070); not implemented |
+| DR-A06 | Cross-month trip assignment? | Ops month / accounting month / split | 4F period views | Client confirmed 5 Dec: trip-start month for business reporting (ADR-070) |
 | DR-A08 | Unknown EMI P/I? | Schedules / keep pending | Interest expense | Keep `loan_breakdown_pending` |
 | DR-A11 | Acquisition capitalization? | Asset vs expense split of basis | Capitalize journals | Keep `capitalization_policy_blocked` |
 | DR-A01 | Negative partner balances? | Carry / cash / capital adjust | Distribution posting | Keep posting blocked |

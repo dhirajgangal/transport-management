@@ -3,6 +3,31 @@
 Ask the product owner / accountant only for items that block correct behavior.  
 Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
+## GPS (Phase 6) — open items, 4 December 2026
+
+- Map is a drawing: no map provider is approved (B-GPS-03). Retention is not set (B-GPS-01).
+- Consent wording is a marked draft (B-GPS-02).
+- GPS distance is now filtered; the limits (50 m accuracy, 55 m/s, 600 s gap, 10 m noise) are technical defaults awaiting client confirmation.
+- Not exercised: reboot, battery saver, a physical phone, iOS. Company switch while sharing and consent withdrawal were verified on the emulator on 4 December.
+
+## Remaining-features batch — open items, 4 December 2026
+
+- `stop-update`: ADR-065 (4 December). Drivers record arrival, completion and delivery evidence on their own trip in progress; adding and editing stops stays with the office.
+- Driver salary advances (4 December, ADR-066): journals need accountant confirmation; no reversal exists for salary advances, allocations or salary payments; recovery of excess salary advances is manual and office-controlled (ADR-070).
+- Party credit days (4 December): no default is applied; whether any company or party should default to 30 days needs approval.
+- Party 30-day credit (4 December): due dates apply when freight is recognised, but recognition stays blocked (DR-A05/A06). Today only posted opening balances create receivables in the app.
+- `reset-password`: no email or SMS delivery of codes, so a full reset was not run on the device.
+- `subscription-invoices`: no invoice data, only the empty state was seen.
+- Existing `FuelTankMovement`, tank-reading and driver-rate rows were not checked for references to another company (ids are validated from now on).
+- Tank readings, fuel transfer and mileage settings screens are not built (M22-FM-03, 04, 09).
+- Driver home showed "Something went wrong" after an app restart while API calls returned 200; cause not investigated.
+
+## Offline sync (Phase 5.1) — open items, 4 December 2026
+
+- iOS development build not built or verified (no Xcode). No release build.
+- Receipts of deleted entries are soft-deleted on the server; the file is kept until a retention rule exists. Orphans from failed online saves are not cleaned up.
+- Five migrations (`2026_12_03_100000`, `2026_12_03_110000`, `2026_12_03_120000`, `2026_12_04_100000` and `2026_12_04_110000`) are pending outside disposable databases.
+
 ## Business / accounting
 
 | ID | Severity | Item | Needed from stakeholder |
@@ -27,7 +52,7 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 | B-23 | High (before production data) | Transfers posted before ADR-055 may share one journal: either a real second transfer is missing from the ledger, or a retry left an extra document | Run the query below on each database, then an accountant decides per row. No automatic repair |
 | B-DRV-02 | ~~Resolved~~ | ટિકિટ ભાડું = home-to-truck travel fare (`ticket_fare`) — ADR-037 | — |
 | B-DRV-03 | Reduced (verify in prod cutover) | Source-level accrue/pay to 2110 implemented + tests; keep monitoring expense-category dual entry | ADR-038 |
-| B-12 | High (4A) | Revenue recognition & cross-month trip month assignment | DR-A05, DR-A06 |
+| B-12 | High (4A) | Revenue recognition & cross-month assignment: rules confirmed (ADR-070), implementation and accounting date open | DR-A05, DR-A06 |
 | B-13 | Medium (4D) | Partner remuneration statutory treatment; joint-account internal split | DR-A09, DR-A10 |
 | B-14 | Medium (4D+/mapping) | What portion of workbook investment basis is capitalized asset — 4C captures basis only | DR-A11 |
 | B-15 | Medium (4E) | Loan principal/interest/outstanding not present in sheets | Provide schedules or accept unclassified EMI (DR-A08) |
@@ -71,6 +96,7 @@ HAVING COUNT(*) > 1;
 | B-MILE-01 | Client preferred fuel measurement method (tank vs full-tank vs estimate) | Product confirmation — no default imposed. Fleet read requires an explicit `basis` and does not choose one |
 | B-MILE-02 | Cross-month fuel allocation for calendar-period mileage | Policy pending. Fleet and vehicle reports return `cross_month_allocation_policy: pending` |
 | B-FASTAG-04 | FASTag toll reversal when the toll is linked to a trip expense | No reversal route (ADR-053). Refunds exist. A void of the linked expense is not approved while B-02 is open |
+| B-FASTAG-05 | Adjusting a FASTag difference | A provider balance can be recorded with a text reference as evidence (0.23.19); no photo upload in the app, and no approved rule for a journal adjustment |
 
 ## Resolved
 
@@ -106,3 +132,111 @@ HAVING COUNT(*) > 1;
 |----|------|--------|
 | C32-B1 | ~~No MFA reset or recovery~~ Addressed in C3.3 (awaiting approval). A sole super admin without authenticator and codes still needs database work. | Keep two enrolled super admins; have each generate recovery codes after release |
 | C32-B2 | Real invitation email is not tested. The local `.env` names the `smtp` mailer since 28 November 23:50 IST. | Mail provider, sender domain, public `SUPER_ADMIN_URL` and a delivery test |
+
+## Funding sources and advance modes · open 3 December 2026
+
+May an aggregate toll be funded from a payment account or a liability, and may a trip advance be non-cash? The app posts aggregate tolls from the wallet only and asks the user for the advance mode the server already accepts (cash, online, other). Owner decision needed.
+
+## Partner capital and distribution · open 3 December 2026
+
+- Report date rules (planned date else creation date; salary by period end; April–March year; a vehicle may appear in several groups, company counted once) were confirmed by the owner on 3 December.
+- Resolved 3 December: a partner payment above the payable balance is refused. Resolved 4 December: debits and reversals are guarded too. Rows already negative are unchanged.
+- Current-account credit and debit entries post against opening balance equity; not offered in the app until DR-A09 is decided.
+- Preview amounts are typed by the user. Taking them from a month result waits for DR-A05/A06 and the final profit formula (B-02).
+- Resolved 3 December: new trip advance, settlement and trip compensation journals carry the trip vehicle; older journals are not rewritten. Monthly salary stays unallocated until its vehicle allocation policy is approved.
+- Loss settlement, capitalization, distribution posting and monthly closing remain blocked.
+- Workbook check: every percentage and equal-split stage in the original workbooks matched the engine within one paisa. Two single 50% cells are not full share groups and were not compared. Rounding stays provisional (DR-A17).
+
+## Reports and closing · open 3 December 2026
+
+- Final closing, revenue recognition and distribution posting remain blocked (DR-A05, A06, A16).
+- Balance sheet is not statutory: capitalization and depreciation undecided.
+
+## Accounting and ledgers · open 3 December 2026
+
+- Payment accounts: anyone with `accounting.manage` chooses the ledger account when creating one; confirm.
+- Credit terms are optional per party and pump. Entries created before terms were entered keep no due date.
+- No bank integration.
+
+## Team, trips and master data · 3 December 2026
+
+Resolved in the working tree: member list, role change and removal; existing logins accept an invitation; archived restore; group membership end; A-FUNC-01 and A-FUNC-02.
+
+Still open:
+
+- Custom permissions are deferred; predefined roles only.
+- Freight recognition and related accounting stay blocked (ADR-033, DR-A05/A06, B-12).
+- Resolved 4 December (see Batch 6): the Platform/SaaS feature test failures recorded here are fixed.
+
+## Expense approval, settlement and driver pay · open 3 December 2026
+
+Behaviour chosen in code; owner or accountant to confirm.
+
+- Expenses recorded before this change count as approved.
+- After a settlement is posted, no expense can be added, changed or approved for that trip. No supplementary settlement rule exists; the owner can reverse the whole settlement and post again.
+- Reversal is refused once a reimbursement has been paid. No rule exists for undoing a paid reimbursement.
+- No reversal exists for loan disbursement, EMI or Cash Credit entries. A wrong entry needs an accountant's rule.
+- Disbursement is offered once per loan in the app; tranche disbursement is undecided.
+- New guards: one compensation entry per trip and driver; a driver's salary periods cannot overlap.
+- Diesel is not part of driver advance settlement; diesel verification is separate.
+- Revenue recognition remains blocked (ADR-033, B-12).
+- Deploy: apply all five pending migrations (see `DATABASE.md`) and ship API and app together.
+
+## SaaS, registration and support · open 4 December 2026
+
+- Email, SMS and push delivery are blocked, so a user cannot receive a password reset code. Someone must approve a delivery provider.
+- Live payment gateway is blocked. The app does not call checkout or renew; renewal and plan questions go to support tickets. The checkout API itself still cancels a running trial when called: confirm whether to refuse it while no gateway is live.
+- A paid subscription may record a plan-change request. A trial has no billing cycle, so it cannot; the app opens a support ticket.
+- Resolved 4 December: new registrations are subscription-enforced; without a trial or paid plan no business record can be created. Companies already `compatibility_open` are unchanged.
+- Self-registration has no email or mobile verification; it is rate limited only.
+- Resolved 4 December: company settings are owner only. Partner balances can no longer be pushed below zero by a debit, payment or reversal; historical rows are unchanged.
+- Repeat trials, proration, grace period and automatic renewal stay disabled.
+- Resolved 4 December (see Batch 6): those Platform/SaaS tests now pass.
+
+## Batch 3 · open 4 December 2026
+
+- Salary-advance reversal: no approved rule; stays blocked.
+- Freight recognition (DR-A05/A06, B-12, ADR-033): stays blocked, so new freight does not become a receivable from the app.
+- Custom permissions stay deferred; predefined roles only.
+
+## Batch 4 · open 4 December 2026
+
+- Loan and Cash Credit reversal, salary reversals, freight recognition, FASTag toll reversal (B-FASTAG-04), difference adjustment (B-FASTAG-05) and external bank integrations stay blocked.
+- Resolved in Batch 5 (ADR-068): payment account ledger choices are restricted.
+- Capital allocation, partner-paid and acquisition detail: see Batch 5.
+
+## Batch 5 · open 4 December 2026
+
+- `capital-allocation` (B-14): no approved rule for splitting one investment across vehicles. No API; not built.
+- `partner-paid`: no approved accounting treatment for an expense a partner paid (reimbursable, capital, loan or pending). No API; not built.
+- Partner current-account credit and debit entries stay not offered: they would post against 3000 Opening balance offset without an approved rule.
+- No Petty Cash system ledger is seeded. A custom one needs `cash_kind` through the API; the app cannot create ledger accounts, and no route marks an existing custom account.
+- Existing payment accounts mapped to other ledgers were not checked or changed.
+- Still blocked: capitalization, loss settlement, freight recognition, financial reversals, distribution posting, final monthly closing.
+
+## Batch 6 · open 4 December 2026
+
+- Still blocked: email, SMS and push delivery (so password-reset codes do not arrive), live payment gateway and in-app checkout, paid plan change and proration, custom team permissions.
+- Ledger classification cannot be corrected once set (ADR-069).
+- Resolved 4 December: the 7 Platform and SaaS test failures (also noted above). `tests/Feature/SaaS` 19/19 and `tests/Feature/Platform` 38/38 pass on the isolated database (re-run in Batch 7). A trial still cannot record a plan change, from the app or the platform.
+- Environments must run the scheduler for trial expiry; rows already past expiry change on the first successful run. No database was repaired.
+- Supersedes the Batch 5 notes that the app cannot create ledger accounts or mark an existing custom one.
+
+## Batch 7 · open 4 December 2026
+
+- Map provider (drawn map only), approved consent text, GPS retention period (purge stays off), email/SMS/push and accounting policies stay blocked.
+- iOS, a physical phone and a release build have not been run.
+- Resolved in Batch 8: all photo forms show Save busy while a photo is read; observed on the expense form on the Android development build.
+- Mileage date filters use the date a trip's mileage was calculated, not the trip date. The driver mileage report has no filters.
+
+## Batch 8 · open 4 December 2026
+
+- All open decisions are consolidated in `docs/PENDING_BUSINESS_DECISIONS.md`.
+- Driver help: no office contact is stored, so the design's row is not offered.
+- Trip search and the new driver rows need API and app shipped together; no new migration.
+- The test emulator has about 300 MB free; Android purged the app cache and some camera captures returned no photo. Not checked on a physical phone.
+
+## Scheduler and pending migrations
+
+- Each server needs `php artisan schedule:run` every minute. It runs `saas:process-subscription-states` hourly and `gps:purge-locations` daily; the purge does nothing until `GPS_RETENTION_PURGE_ENABLED=true` and an approved `GPS_RETENTION_DAYS` are set.
+- Uncommitted migrations to apply with the matching API and app, in order: `2026_12_03_100000_trip_expense_approval`, `2026_12_03_110000_advance_return_journals`, `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks`, `2026_12_04_100000_driver_salary_advances`, `2026_12_04_110000_account_cash_kind`. They were applied only to isolated databases. The development database was not accessed, so what else is pending there is unknown.

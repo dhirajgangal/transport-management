@@ -148,7 +148,7 @@ erDiagram
 
 | Table | Notes |
 |-------|-------|
-| `accounts` | Company COA; system + custom |
+| `accounts` | Company COA; system + custom. `cash_kind` (nullable: cash, petty_cash, bank) marks ledgers a payment account may use; migration `2026_12_04_110000` sets it for system codes 1000 and 1010 only; a company asset ledger can be marked once through the API (ADR-068) |
 | `journal_entries` / `journal_entry_lines` | Double-entry; restrict delete |
 | `accounting_periods` | Monthly open/soft_closed/locked |
 | `payment_accounts` | Cash/bank linked to GL |
@@ -268,3 +268,17 @@ Phase 1: `companies` (incl. logo/suspension columns), `company_settings`, `compa
 Phase 2: `attachments`, `vehicle_types`, `locations`, `vehicles`, `drivers`, `driver_vehicle_assignments`, `parties`, `fuel_pumps`, `fuel_pump_rates`, `partners`, `vehicle_partners`, `expense_categories`, `routes`, `materials`, `vehicle_documents`, `driver_documents`.
 
 Phase 3: `trips`, `trip_status_histories`, `trip_advances`, `diesel_entries`, `trip_expenses`, `vehicle_expenses`, `vehicle_odometer_logs`, `idempotency_keys`; `attachments.attachable_*` + `purpose`; follow-up `2026_11_24_211000_phase3_trip_field_extensions` adds `client_uuid` + trip detail columns.
+
+## Pending migrations (5 December 2026)
+
+Applied only to disposable databases. Apply in this order, after a backup and `php artisan migrate:status`, and ship the matching API and a new mobile build together. What else is pending on the development database is unknown.
+
+| Migration | Change | Existing data |
+|---|---|---|
+| `2026_12_03_100000_trip_expense_approval` | `trip_expenses`: approval status, approver, time, rejection reason, index | Rows become `approved` |
+| `2026_12_03_110000_advance_return_journals` | Settlement events: journal and payment account; settlements: `posting_revision` | Nullable / 0 |
+| `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks` | `payables.due_date`; table `fastag_balance_checks` | No due date backfilled |
+| `2026_12_04_100000_driver_salary_advances` | `advance_allocated_amount`; tables `driver_salary_advances`, `driver_salary_advance_allocations` | 0 |
+| `2026_12_04_110000_account_cash_kind` | `accounts.cash_kind` | Only system codes 1000 (cash) and 1010 (bank) are set |
+
+Rolling back drops the new columns and tables with their data.

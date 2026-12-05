@@ -35,8 +35,8 @@ Items confirmed by workbook formulas vs items requiring approval. Do not silentl
 | DR-A01 | Negative partner balances | Carry-forward vs cash settlement vs capital adjust? | 4D |
 | DR-A02 | Rented vehicle partnerships | Allowed? Interaction with rental owner payments? | 4D |
 | DR-A04 | Mid-month partnership change | Pro-rata vs month-end snapshot? | 4D/4F |
-| DR-A05 | Revenue recognition date | Departure, completion, verify, or invoice date? | Open — 4B ships explicit recognize only; auto blocked |
-| DR-A06 | Cross-month trips | Which month gets freight/contribution? | 4A/4F |
+| DR-A05 | Revenue recognition date | Departure, completion, verify, or invoice date? | Client: after goods delivery (ADR-070). Not implemented; auto stays blocked |
+| DR-A06 | Cross-month trips | Which month gets freight/contribution? | Client: trip-start month for business reporting (ADR-070). Accounting date open |
 | DR-A08 | Loan P/I classification | Provide schedules or keep unclassified EMI? | 4E |
 | DR-A09 | Partner remuneration statutory | Expense vs appropriation vs drawing? | 4D |
 | DR-A10 | Joint account internal split | Further distribution inside joint partner? | 4D |

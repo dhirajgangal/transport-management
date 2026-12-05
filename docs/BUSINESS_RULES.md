@@ -72,6 +72,15 @@ Anything else is **Open** — do not invent implementations.
 19. GPS is optional, consent-based; never fabricate location/ETA.
 20. Platform contracted MRR (ADR-052) uses the newest subscription's price snapshot. Only status `active` with a known interval counts. Yearly snapshots divide by 12 in decimal arithmetic. Currencies are not converted. Provider `test` is not collected revenue. A missing subscription is not an active or zero-price subscription.
 
+- Payment accounts (ADR-068): cash type uses a Cash or Petty Cash ledger, bank type uses a Bank ledger. Existing mappings are left as they are.
+
+### Client-confirmed 5 December 2026 (ADR-070; not yet implemented)
+
+- Freight is recognised after goods delivery. Posting stays blocked until approved for implementation.
+- Party credit days are calculated from the trip start date.
+- A cross-month trip belongs to the trip-start month for business reporting.
+- Excess salary advances remain recoverable; the office controls recovery manually.
+
 ## Documented discrepancy (not a rule)
 
 September-2025 sheet:
@@ -90,7 +99,7 @@ September-2025 sheet:
 | BR-02 | Expense classification | Exact split of EMI, salary, insurance between trip cost vs monthly P&amp;L |
 | BR-03 | Fuel allocation | How to allocate diesel across trips / cross-month trips / losses |
 | BR-04 | Taxes | GST/other tax treatment on freight and expenses |
-| BR-05 | Salary rules | Monthly vs trip-based; deductions; advance recovery order |
+| BR-05 | Salary rules | Monthly vs trip-based; deductions (advance recovery is manual, ADR-070) |
 | BR-06 | Rental vehicles | Payment rules to vehicle owners vs partners |
 | BR-07 | Rounding | Partner distribution rounding (who gets remainder paisa) |
 | BR-08 | Negative profit | Distribution / carry-forward behavior |

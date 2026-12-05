@@ -492,3 +492,41 @@
 
 - **Decision (owner, 28 November 2026):** Platform accounts only: invitation acceptance, password change and password reset. Tenant, driver and mobile rules stay at eight. Sign-in applies no length rule.
 - **Status:** Implemented; awaiting approval.
+
+## ADR-064 — Route stops are written by the office only
+
+- **Date:** 4 December 2026
+- **Decision:** Only trip managers add, edit or delete trip stops. Drivers read the stops of their own trips. The driver add and update actions in the V2.1 `route-stops` and `stop-update` designs are not built.
+
+## ADR-065 — Drivers record stop progress and delivery evidence
+
+- **Date:** 4 December 2026
+- **Decision:** Supersedes ADR-064 in part, on the client's instruction. On their own trip while it is in progress, a driver may record a stop's arrival and completion (server time, once) and add delivery evidence. Adding, editing and deleting stops, and every commercial field, stay with the office.
+
+## ADR-066 — Driver salary advances are held apart from trip advances
+
+- **Date:** 4 December 2026
+- **Decision:** On the client's requirement, money drawn against salary is recorded in its own asset account (1210), never in trip advances (1200). Setting it against a month's salary is a manual step (Dr 2100 / Cr 1210); nothing is set off automatically.
+- **Open:** accountant confirmation of the two journals; there is no reversal for a salary advance, allocation or salary payment yet.
+
+## ADR-067 — Archived masters are restorable
+
+- **Date:** 4 December 2026
+- **Decision:** On the client's instruction, users with masters.manage can list and restore archived parties, fuel pumps, partners, vehicle groups, vehicle types, expense categories, locations, routes and materials. A restore is refused when a live record holds the same name (expense categories: code). Archived records still hold their unique name. History, balances and reports are not changed. No plan quota applies to these masters; subscription write restrictions do.
+
+## ADR-068 — Payment accounts use eligible cash and bank ledgers only
+
+- **Date:** 4 December 2026
+- **Decision:** Approved by the owner. An ordinary payment account may point only to an active, postable asset account classified `cash`, `petty_cash` (cash type) or `bank` (bank type). Backend and mobile enforce it from `accounts.cash_kind`, never from names. Cash Credit and FASTag keep their own workflows. Existing mappings are not changed or checked.
+
+## ADR-069 — A cash classification is set once
+
+- **Date:** 4 December 2026
+- **Decision:** On the instruction to complete safe ledger classification. A company's own active, postable asset ledger without a classification may be marked cash, petty cash or bank once. System ledgers, other classes, and a ledger mapped to a payment account of the other type are refused. The classification cannot be changed or cleared. Journals and mappings are not touched.
+- **Status:** Implemented; awaiting approval.
+
+## ADR-070 — Client-confirmed freight, credit, month and advance rules
+
+- **Date:** 5 December 2026
+- **Decision:** (1) Freight is recognised after goods delivery. (2) Party credit days are calculated from the trip start date. (3) A cross-month trip is assigned to the trip-start month for business reporting. (4) Excess salary advances remain recoverable, with manual office-controlled recovery.
+- **Status:** Recorded. Not implemented. No accounting posting is enabled by this record; freight recognition stays blocked (ADR-033) until implementation and accountant confirmation are approved. Open points are in `PENDING_BUSINESS_DECISIONS.md`.
