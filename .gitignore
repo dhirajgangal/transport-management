@@ -91,3 +91,4 @@ mobile/modules/**/android/build/
 backend/storage/app/qa/
 **/*credentials*.json
 .env.*.local
+mobile/modules/**/android/.gradle/
