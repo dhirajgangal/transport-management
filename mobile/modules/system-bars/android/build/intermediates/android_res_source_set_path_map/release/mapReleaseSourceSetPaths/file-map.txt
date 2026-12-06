@@ -1,9 +1,0 @@
-expo.modules.systembars.system-bars-pngs-0 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/generated/res/pngs/release
-expo.modules.systembars.system-bars-updated_navigation_xml-1 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/generated/updated_navigation_xml/release
-expo.modules.systembars.system-bars-mergeReleaseResources-2 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-expo.modules.systembars.system-bars-mergeReleaseResources-3 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-expo.modules.systembars.system-bars-release-4 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/merged_res/release/mergeReleaseResources
-expo.modules.systembars.system-bars-release-5 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/packaged_res/release/packageReleaseResources
-expo.modules.systembars.system-bars-main-6 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/src/main/res
-expo.modules.systembars.system-bars-release-7 /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/src/release/res
-gradleHome-0 /Users/dhirajgangal/.gradle

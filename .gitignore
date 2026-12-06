@@ -73,3 +73,21 @@ yarn-error.log*
 
 # Local verification screenshots: kept on disk and backed up separately, never committed
 /docs/mobile-audit/evidence/
+
+# Release signing, backups and local evidence (Phase 11)
+*.keystore
+*.jks
+*.p12
+keystore.properties
+*.sql
+*.sql.gz
+*.dump
+onenivesh-banner/
+docs/phase9-device-evidence/
+mobile/modules/**/android/build/
+.claude/
+.tmp/
+.phpunit.result.cache
+backend/storage/app/qa/
+**/*credentials*.json
+.env.*.local
