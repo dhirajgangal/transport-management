@@ -17003,7 +17003,8 @@ export interface operations {
                     checksum_sha256?: string;
                     /** Format: uuid */
                     operation_uuid?: string;
-                    parent_entity_type?: string;
+                    /** @enum {string} */
+                    parent_entity_type?: "trip" | "diesel_entry" | "trip_expense" | "vehicle_expense";
                     /** Format: uuid */
                     parent_client_entity_uuid?: string;
                     parent_server_entity_id?: number;
