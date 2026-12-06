@@ -1,5 +1,6 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space, touchTarget } from '@/theme/tokens';
@@ -21,9 +22,9 @@ export function SectionHeader({
         {subtitle ? <AppText variant="caption" muted>{subtitle}</AppText> : null}
       </View>
       {action ? (
-        <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={8} style={{ minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.md }}>
+        <AnimatedPressable accessibilityRole="button" onPress={action.onPress} hitSlop={8} style={{ minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.md }}>
           <AppText variant="label" numberOfLines={1} style={{ color: colors.primaryText }}>{action.label}</AppText>
-        </Pressable>
+        </AnimatedPressable>
       ) : null}
     </View>
   );

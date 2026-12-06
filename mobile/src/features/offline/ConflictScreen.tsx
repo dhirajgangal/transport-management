@@ -31,7 +31,7 @@ export function ConflictScreen({ operationUuid }: { operationUuid: string }) {
   const [confirming, setConfirming] = useState(false);
   const { queue, load, sync } = useSyncStore();
   const row = queue.find((item) => item.operation_uuid === operationUuid);
-  const header = { title: t('sync.reviewTitle'), subtitle: t('sync.reviewSubtitle'), icon: 'offline' as const, fallback: '/(app)/sync' as const };
+  const header = { title: t('sync.reviewTitle'), subtitle: t('sync.reviewSubtitle'), icon: 'sync' as const, fallback: '/(app)/sync' as const };
   const back = () => router.replace('/(app)/sync');
 
   if (!row) {

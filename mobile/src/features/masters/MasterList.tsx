@@ -4,12 +4,14 @@ import { type Href, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+import { masterScene } from '@/features/masters/scene';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
 import { AppScreen } from '@/components/AppScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { FilterBar } from '@/components/FilterBar';
+import { NoResultsState } from '@/components/NoResultsState';
 import { GroupedRow, ListItem } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SearchField } from '@/components/SearchField';
@@ -109,12 +111,11 @@ export function MasterList({
             {error?.kind === 'forbidden' ? <PermissionDeniedState onBack={() => router.back()} /> : null}
             {error && error.kind !== 'forbidden' && error.kind !== 'cancelled' ? <ErrorState onRetry={() => void list.refetch()} /> : null}
             {list.isSuccess && items.length === 0 ? (
-              <EmptyState
-                icon={definition.icon}
-                title={t('masters.emptyTitle')}
-                body={filtering ? t('masters.emptyBody') : t('ops.emptyBody')}
-                action={manage && !filtering ? { label: t(definition.addKey), onPress: openNew } : undefined}
-              />
+              filtering ? (
+                <NoResultsState body={t('masters.emptyBody')} onClear={() => { setDraft(''); setSearch(''); setFilter(''); }} />
+              ) : (
+                <EmptyState scene={masterScene(definition.kind, definition.icon)} icon={definition.icon} title={t('masters.emptyTitle')} body={t('ops.emptyBody')} />
+              )
             ) : null}
           </View>
         }

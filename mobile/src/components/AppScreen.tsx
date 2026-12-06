@@ -3,6 +3,8 @@ import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensio
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import { Illustration, type Scene } from '@/components/Illustration';
+import { BannerContext } from '@/components/art/BannerContext';
 import { AppHeader, type AppHeaderProps } from '@/components/AppHeader';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -53,6 +55,8 @@ export function AppScreen({
   children,
   header,
   headerContent,
+  art,
+  center = false,
   scroll = false,
   padded = true,
   footer,
@@ -60,6 +64,10 @@ export function AppScreen({
   edges = ['top', 'bottom'],
 }: ViewProps & {
   header?: AppHeaderProps;
+  /** A compact drawing above the content of a section's landing or form screen. */
+  art?: Scene;
+  /** Balances a short form in the middle of the screen; it still scrolls when the keyboard is up. */
+  center?: boolean;
   /** Replaces the standard header, for a screen whose header is a greeting. */
   headerContent?: ReactNode;
   scroll?: boolean;
@@ -78,17 +86,19 @@ export function AppScreen({
   const padding = padded ? layout.screenPadding : 0;
   const { height } = useWindowDimensions();
   const { area, overlap, measure } = useKeyboardOverlap();
+  const banner = art ? <Illustration scene={art} size="banner" /> : null;
   const body = scroll ? (
     <ScrollView
       style={{ flex: 1 }}
       refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding, paddingBottom: padding + (footer ? 0 : bottom), gap: layout.stackGap }}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: center ? 'center' : undefined, padding, paddingBottom: padding + (footer ? 0 : bottom), gap: layout.stackGap }}
     >
+      {banner}
       {children}
     </ScrollView>
   ) : (
-    <View style={{ flex: 1, padding, paddingBottom: padding + (footer ? 0 : bottom), gap: layout.stackGap }}>{children}</View>
+    <View style={{ flex: 1, padding, paddingBottom: padding + (footer ? 0 : bottom), gap: layout.stackGap }}>{banner}{children}</View>
   );
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -106,7 +116,7 @@ export function AppScreen({
       <OfflineBanner />
       <View ref={area} onLayout={measure} collapsable={false} style={{ flex: 1, paddingBottom: overlap }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {body}
+        <BannerContext.Provider value={art !== undefined}>{body}</BannerContext.Provider>
         {footer ? (
           // On a short screen or with large text, tall footers scroll instead of covering the screen.
           <View style={{ maxHeight: height * FOOTER_SHARE, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line }}>

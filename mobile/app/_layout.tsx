@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { View } from 'react-native';
 import * as Network from 'expo-network';
 import { getLocales } from 'expo-localization';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
@@ -20,8 +21,8 @@ import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
-import { LoadingState } from '@/components/LoadingState';
 import { ToastHost } from '@/components/Toast';
+import { useScreenAnimation } from '@/components/Motion';
 import { openAppDatabase } from '@/database/client';
 
 void SplashScreen.preventAutoHideAsync();
@@ -29,7 +30,13 @@ void SplashScreen.preventAutoHideAsync();
 /** The root screens sit on the theme's background, so a change of screen never flashes white. */
 function ThemedStack() {
   const { colors } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />;
+  const animation = useScreenAnimation('rise');
+  return <Stack screenOptions={{ headerShown: false, animation, contentStyle: { backgroundColor: colors.background } }} />;
+}
+
+function LaunchBackground() {
+  const { colors } = useTheme();
+  return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 }
 
 export default function RootLayout() {
@@ -59,17 +66,15 @@ export default function RootLayout() {
     void i18n.changeLanguage(locale);
   }, [locale]);
 
+  // Appearance belongs to this phone: an account never changes it, and only a choice made on the
+  // Appearance screen is sent to the account.
   useEffect(() => {
     if (!user) {
       return;
     }
     const nextLocale = normalizeLocale(user.locale);
-    const nextTheme = user.preferred_theme;
     if (nextLocale !== usePreferenceStore.getState().locale) {
       void usePreferenceStore.getState().setLocale(secureStore, nextLocale);
-    }
-    if ((nextTheme === 'light' || nextTheme === 'dark' || nextTheme === 'system') && nextTheme !== usePreferenceStore.getState().theme) {
-      void usePreferenceStore.getState().setTheme(secureStore, nextTheme);
     }
   }, [user]);
 
@@ -99,7 +104,8 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <ThemeProvider preference="system">
-          <LoadingState />
+          {/* Still behind the native splash: only the matching background, never a second splash. */}
+          <LaunchBackground />
         </ThemeProvider>
       </SafeAreaProvider>
     );

@@ -4,7 +4,7 @@ import { runSync, type SyncDeps } from '@/sync/engine';
 import { discardEntry, discardedReceipts, listQueue, markReceiptStored, queueEntry, retryEntry, type Scope } from '@/sync/outbox';
 
 // The queue runs on real SQLite here. Encryption itself can only be proved on a device.
-const { DatabaseSync } = require('node:sqlite') as {
+const { DatabaseSync } = jest.requireActual('node:sqlite') as {
   DatabaseSync: new (path: string) => { exec(sql: string): void; prepare(sql: string): { run(...p: SqlValue[]): void; all(...p: SqlValue[]): unknown[] } };
 };
 

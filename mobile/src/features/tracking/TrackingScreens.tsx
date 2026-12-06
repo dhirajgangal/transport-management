@@ -75,11 +75,11 @@ function FleetScreen() {
   const rows = fleet.data?.vehicles ?? [];
   const live = rows.filter((row) => row.is_live).length;
   return (
-    <AppScreen scroll header={{ title: t('track.fleetTitle'), subtitle: t('track.fleetSubtitle'), icon: 'truck', fallback: '/(app)/home' }}
+    <AppScreen scroll header={{ title: t('track.fleetTitle'), subtitle: t('track.fleetSubtitle'), icon: 'tracking', fallback: '/(app)/home' }}
       footer={<AppButton label={t('track.mileage')} trailing="›" onPress={() => router.push('/(app)/tracking/mileage')} />}>
       {!online ? <InfoNote text={t('track.offlineView')} /> : null}
       {fleet.isError ? <ErrorState onRetry={() => { void fleet.refetch(); }} /> : fleet.isPending ? <SkeletonLoader /> : rows.length === 0 ? (
-        <EmptyState icon="truck" title={t('track.noneTitle')} body={t('track.noneBody')} />
+        <EmptyState scene="tracking" icon="truck" title={t('track.noneTitle')} body={t('track.noneBody')} />
       ) : (
         <>
           <RouteMap spots={rows.map(spot)} />
@@ -112,7 +112,7 @@ function RouteHistory({ path, id }: { path: string; id: string }) {
         <DateField label={t('track.day')} value={day} onChange={(value) => value && setDay(value)} />
       </AppCard>
       {history.isError ? <ErrorState onRetry={() => { void history.refetch(); }} /> : history.isPending ? <SkeletonLoader /> : points.length === 0 ? (
-        <EmptyState icon="route" title={t('track.noRouteTitle')} body={t('track.noRouteBody')} />
+        <EmptyState scene="tracking" icon="route" title={t('track.noRouteTitle')} body={t('track.noRouteBody')} />
       ) : (
         <>
           <RouteMap path spots={points.map(spot)} />
@@ -195,7 +195,7 @@ export function SharingScreen() {
   const config = useTenantQuery<{ configuration: { consent_policy_version: string } }>(['config'], '/gps/configuration', allowed);
   const trip = (trips.data?.trips ?? []).find((row) => row.status === 'in_progress' && row.vehicle_id !== null);
   const sharing = local.data?.tripId ?? null;
-  const header = { title: t('track.sharingTitle'), subtitle: t('track.sharingSubtitle'), icon: 'route' as const, fallback: '/(app)/home' as const };
+  const header = { title: t('track.sharingTitle'), subtitle: t('track.sharingSubtitle'), icon: 'tracking' as const, fallback: '/(app)/home' as const };
 
   if (!allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
 

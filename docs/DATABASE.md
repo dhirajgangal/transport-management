@@ -269,9 +269,11 @@ Phase 2: `attachments`, `vehicle_types`, `locations`, `vehicles`, `drivers`, `dr
 
 Phase 3: `trips`, `trip_status_histories`, `trip_advances`, `diesel_entries`, `trip_expenses`, `vehicle_expenses`, `vehicle_odometer_logs`, `idempotency_keys`; `attachments.attachable_*` + `purpose`; follow-up `2026_11_24_211000_phase3_trip_field_extensions` adds `client_uuid` + trip detail columns.
 
-## Pending migrations (5 December 2026)
+## Migration status on the development database (6 December 2026)
 
-Applied only to disposable databases. Apply in this order, after a backup and `php artisan migrate:status`, and ship the matching API and a new mobile build together. What else is pending on the development database is unknown.
+`php artisan migrate:status` on local `transportpro` (127.0.0.1:3306) shows no pending migration. The two `2026_12_03_1000xx`/`1100xx` migrations had already run (batch 7). The other three ran on 6 December 2026 (batch 8), with owner approval, after a verified dump in `backend/storage/app/backups/` (git-ignored). Row counts of the existing tables were unchanged apart from `migrations`; `CHECK TABLE` and a foreign-key orphan scan of all 144 tables were clean.
+
+Another environment must apply them in this order, after a backup and `php artisan migrate:status`, shipping the matching API and a new mobile build together.
 
 | Migration | Change | Existing data |
 |---|---|---|

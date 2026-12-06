@@ -28,7 +28,7 @@ const mockPausedDuringSave: boolean[] = [];
 jest.mock('@/session/offlineSession', () => ({
   readOfflineSession: jest.fn(async () => null),
   saveOfflineSession: jest.fn(async () => {
-    const boundary = require('@/session/identityBoundary') as { isProtectedWorkPaused: () => boolean };
+    const boundary = jest.requireActual('@/session/identityBoundary') as { isProtectedWorkPaused: () => boolean };
     mockPausedDuringSave.push(boundary.isProtectedWorkPaused());
   }),
 }));
@@ -36,7 +36,7 @@ jest.mock('@/session/offlineSession', () => ({
 const mockCoherentAtStop: boolean[] = [];
 jest.mock('@/gps/tracking', () => ({
   stopTracking: jest.fn(async () => {
-    const store = require('@/stores/sessionStore') as { useSessionStore: { getState: () => { sessionCoherent: boolean } } };
+    const store = jest.requireActual('@/stores/sessionStore') as { useSessionStore: { getState: () => { sessionCoherent: boolean } } };
     mockCoherentAtStop.push(store.useSessionStore.getState().sessionCoherent);
   }),
   stopCollecting: jest.fn(async () => undefined),

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 
@@ -26,17 +26,20 @@ export function AttachmentField({ file, onChange, onBusyChange, cameraLabel, pic
   const { colors } = useTheme();
   const [failed, setFailed] = useState<'' | 'masters.pickFailed' | 'camera.failed' | 'camera.denied'>('');
   const [busy, setBusy] = useState(false);
+  const last = useRef<'pick' | 'capture'>('pick');
   const working = (value: boolean) => {
     setBusy(value);
     onBusyChange?.(value);
   };
   const pick = () => {
+    last.current = 'pick';
     setFailed('');
     working(true);
     // Closing the picker without a choice keeps the file already chosen.
     void pickPrivateDocument().then((picked) => { if (picked) onChange(picked); }).catch(() => setFailed('masters.pickFailed')).finally(() => working(false));
   };
   const capture = () => {
+    last.current = 'capture';
     setFailed('');
     working(true);
     void captureReceiptPhoto().then((taken) => {
@@ -44,13 +47,24 @@ export function AttachmentField({ file, onChange, onBusyChange, cameraLabel, pic
       else if (taken) onChange(taken);
     }).catch(() => setFailed('camera.failed')).finally(() => working(false));
   };
-  const camera = <AppButton label={cameraLabel ?? t('camera.take')} variant="secondary" loading={busy} onPress={capture} />;
-  const problem = failed ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{t(failed)}</AppText> : null;
+  const camera = <AppButton label={cameraLabel ?? t('camera.take')} icon="camera" variant="secondary" disabled={busy} onPress={capture} />;
+  const problem = busy ? (
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
+      <ActivityIndicator size="small" color={colors.primaryText} />
+      <AppText variant="caption" muted>{t('camera.preparing')}</AppText>
+    </View>
+  ) : failed ? (
+    <View style={{ gap: space.xs }}>
+      <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{t(failed)}</AppText>
+      {/* A refused permission is not retried: the message says what to change. */}
+      {failed === 'camera.denied' ? null : <AppButton label={t('common.retry')} variant="outline" onPress={() => (last.current === 'capture' ? capture() : pick())} />}
+    </View>
+  ) : null;
   if (!file) {
     return (
       <View style={{ gap: space.sm }}>
         {camera}
-        <AppButton label={pickLabel ?? t('ops.photo')} icon="document" variant="secondary" onPress={pick} />
+        <AppButton label={pickLabel ?? t('ops.photo')} icon="document" variant="secondary" disabled={busy} onPress={pick} />
         {problem}
       </View>
     );
@@ -63,8 +77,8 @@ export function AttachmentField({ file, onChange, onBusyChange, cameraLabel, pic
       <AppText variant="caption" muted>{`${t('ops.photoPicked')}: ${file.name}`}</AppText>
       {camera}
       {problem}
-      <AppButton label={t('ops.changePhoto')} icon="document" variant="secondary" onPress={pick} />
-      <AppButton label={t('ops.removePhoto')} variant="ghost" onPress={() => onChange(null)} />
+      <AppButton label={t('ops.changePhoto')} icon="document" variant="secondary" disabled={busy} onPress={pick} />
+      <AppButton label={t('ops.removePhoto')} variant="ghost" disabled={busy} onPress={() => onChange(null)} />
     </View>
   );
 }

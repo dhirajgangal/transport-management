@@ -67,7 +67,7 @@ export function PartnerAccountsScreen() {
     ) : <AppText muted>{t('ledger.none')}</AppText>
   );
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="partners" scroll header={header}>
       <InfoNote text={t('pt.independent')} />
       <SectionHeader title={t('pt.capitalAccounts')} />
       {list(capital.data, 'capital')}
@@ -84,7 +84,7 @@ export function PartnerAccountsScreen() {
       <ListGroup>
         {(['partners', 'investments', 'profit_sharing'] as const).map((type) => <ListItem key={type} icon="analytics" title={t(`rep.type.${type}`)} onPress={go(`/(app)/accounts/report/${type}`)} />)}
         <ListItem icon="vehicles" title={t('accounts.acquisitions')} onPress={go('/(app)/accounts/acquisitions')} />
-        <ListItem icon="capital" title={t('pt.schemes')} onPress={go('/(app)/accounts/distribution')} />
+        <ListItem icon="remuneration" title={t('pt.schemes')} onPress={go('/(app)/accounts/distribution')} />
       </ListGroup>
       <ActionSheet action={action} onClose={() => setAction(null)} onDone={() => current.refetch()} />
     </AppScreen>

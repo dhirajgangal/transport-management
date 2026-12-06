@@ -47,7 +47,7 @@ export function AccountsHome() {
     queryFn: ({ signal }) => loadObject('/accounting/reports/unallocated', signal),
     retry: false,
   });
-  const header = { title: t('accounts.title'), back: false, icon: 'reports' as const };
+  const header = { title: t('accounts.title'), back: false, icon: 'wallet' as const };
   if (!allowed) {
     return (
       <AppScreen edges={['top']} header={header}>
@@ -66,22 +66,22 @@ export function AccountsHome() {
       links: [
         ...link(has('reports.profit.read', 'reports.read', 'accounting.read'), '/(app)/accounts/reports', t('rep.title'), 'analytics'),
         ...link(has('accounting.manage', 'periods.manage'), '/(app)/accounts/closing', t('rep.closing'), 'trip'),
-        ...link(true, '/(app)/accounts/chart', t('accounts.chart'), 'reports'),
+        ...link(true, '/(app)/accounts/chart', t('accounts.chart'), 'chart-accounts'),
         ...link(true, '/(app)/accounts/journals', t('accounts.journals'), 'document'),
         ...link(true, '/(app)/accounts/periods', t('accounts.periods'), 'trip'),
         ...link(true, '/(app)/accounts/payments', t('accounts.paymentAccounts'), 'wallet'),
-        ...link(canManageAccounting(permissions), '/(app)/accounts/entry?kind=transfer', t('accounts.form.transfer'), 'route'),
+        ...link(canManageAccounting(permissions), '/(app)/accounts/entry?kind=transfer', t('accounts.form.transfer'), 'sync'),
       ],
     },
     {
       title: t('accounts.groupParties'),
       links: [
         ...link(canManagePartyLedger(permissions) || canReadAccounting(permissions), '/(app)/accounts/party', t('accounts.partyLedger'), 'party-ledger'),
-        ...link(true, '/(app)/accounts/receipts', t('accounts.receipts'), 'wallet'),
-        ...link(true, '/(app)/accounts/pump', t('accounts.pumpLedger'), 'fuel-pump'),
-        ...link(true, '/(app)/accounts/pump-payments', t('accounts.pumpPayments'), 'diesel'),
+        ...link(true, '/(app)/accounts/receipts', t('accounts.receipts'), 'collection'),
+        ...link(true, '/(app)/accounts/pump', t('accounts.pumpLedger'), 'pump-ledger'),
+        ...link(true, '/(app)/accounts/pump-payments', t('accounts.pumpPayments'), 'payment'),
         ...link(true, '/(app)/accounts/outstanding?side=receivable', t('ledger.receivables'), 'party-ledger'),
-        ...link(true, '/(app)/accounts/outstanding?side=payable', t('ledger.payables'), 'fuel-pump'),
+        ...link(true, '/(app)/accounts/outstanding?side=payable', t('ledger.payables'), 'pump-ledger'),
         ...link(true, '/(app)/accounts/unallocated', t('ledger.unallocated'), 'filter'),
         ...link(canManageAccounting(permissions), '/(app)/accounts/opening-balance', t('ledger.opening'), 'document'),
       ],
@@ -89,16 +89,16 @@ export function AccountsHome() {
     {
       title: t('accounts.groupLoans'),
       links: [
-        ...link(has('loans.read', 'loans.manage'), '/(app)/accounts/loans', t('accounts.loans'), 'truck'),
-        ...link(has('cash_credit.read', 'cash_credit.manage'), '/(app)/accounts/cash-credit', t('accounts.cashCredit'), 'capital'),
+        ...link(has('loans.read', 'loans.manage'), '/(app)/accounts/loans', t('accounts.loans'), 'loan'),
+        ...link(has('cash_credit.read', 'cash_credit.manage'), '/(app)/accounts/cash-credit', t('accounts.cashCredit'), 'cash-credit'),
       ],
     },
     {
       title: t('accounts.groupDriver'),
       links: [
-        ...link(has('driver_compensation.manage'), '/(app)/accounts/entry?kind=salary-pay', t('accounts.form.salary-pay'), 'driver'),
+        ...link(has('driver_compensation.manage'), '/(app)/accounts/entry?kind=salary-pay', t('accounts.form.salary-pay'), 'payment'),
         ...link(has('driver_compensation.manage', 'driver_salary.read'), '/(app)/accounts/compensation', t('accounts.compensation'), 'driver'),
-        ...link(has('trips.commercial.read'), '/(app)/accounts/settlement', t('accounts.settlement'), 'document'),
+        ...link(has('trips.commercial.read'), '/(app)/accounts/settlement', t('accounts.settlement'), 'settlement'),
         ...link(has('expenses.post'), '/(app)/accounts/fixed', t('accounts.fixedExpenses'), 'expense'),
         ...link(has('expenses.enter', 'expenses.manage', 'accounting.manage') && !has('expenses.post'), '/(app)/accounts/entry?kind=fixed', t('accounts.fixedExpenses'), 'expense'),
       ],
@@ -106,19 +106,19 @@ export function AccountsHome() {
     {
       title: t('accounts.groupFastag'),
       links: [
-        ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag', t('accounts.fastag'), 'wallet'),
-        ...link(has('fastag.manage'), '/(app)/accounts/entry?kind=aggregate', t('accounts.form.aggregate'), 'route'),
+        ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag', t('accounts.fastag'), 'toll'),
+        ...link(has('fastag.manage'), '/(app)/accounts/entry?kind=aggregate', t('accounts.form.aggregate'), 'toll'),
         ...link(has('fastag.manage'), '/(app)/accounts/entry?kind=refund', t('accounts.form.refund'), 'wallet'),
         ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag-imports', t('accounts.imports'), 'document'),
         ...link(has('fastag.read', 'fastag.manage', 'fastag.import'), '/(app)/accounts/fastag-reconciliation', t('accounts.reconciliation'), 'filter'),
         ...link(has('fastag.read', 'fastag.manage'), '/(app)/accounts/fastag-tolls', t('fastag.tollReport'), 'analytics'),
-        ...link(has('online_toll.manage', 'fastag.manage', 'accounting.manage'), '/(app)/accounts/online-toll', t('toll.title'), 'document'),
+        ...link(has('online_toll.manage', 'fastag.manage', 'accounting.manage'), '/(app)/accounts/online-toll', t('toll.title'), 'toll'),
       ],
     },
     {
       title: t('accounts.groupPartners'),
       links: [
-        ...link(has('capital.read', 'capital.manage'), '/(app)/accounts/capital', t('accounts.capital'), 'partner'),
+        ...link(has('capital.read', 'capital.manage'), '/(app)/accounts/capital', t('accounts.capital'), 'capital'),
         ...link(has('capital.read', 'capital.manage'), '/(app)/accounts/acquisitions', t('accounts.acquisitions'), 'vehicles'),
       ],
     },

@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
@@ -152,6 +153,7 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
   const title = load ? `${t('ops.editLoad')} ${textOf(load, 'sequence')}` : t('ops.addLoad');
 
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible
       title={title}
@@ -179,7 +181,7 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
       {!driver && !empty ? <SelectInput searchable label={t('ops.party')} value={form.party_id} onChange={set('party_id')} options={toOptions(options?.parties)} /> : null}
       {!driver ? <SelectInput searchable label={t('ops.material')} value={form.material_id} onChange={set('material_id')} options={toOptions(options?.materials)} /> : null}
       {(['origin', 'destination'] as const).map((end) => (
-        <PlaceFields
+        <PlaceFields required
           key={end}
           label={t(end === 'origin' ? 'ops.origin' : 'ops.destination')}
           nameLabel={t(end === 'origin' ? 'ops.originName' : 'ops.destinationName')}
@@ -197,12 +199,12 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
           {basis === 'fixed' ? <AppInput label={t('ops.freight')} value={form.freight_amount} onChangeText={set('freight_amount')} keyboardType="decimal-pad" /> : null}
         </>
       ) : null}
-      <AppInput label={t('ops.quantity')} value={form.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" />
+      <AppInput required={!driver && !empty && calculated && basis !== 'distance_rate'} label={t('ops.quantity')} value={form.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" />
       <AppInput label={t('ops.unitLabel')} value={form.unit} onChangeText={set('unit')} />
-      {!driver && !empty && basis === 'distance_rate' ? <AppInput label={t('ops.distanceKm')} value={form.distance_km} onChangeText={set('distance_km')} keyboardType="decimal-pad" /> : null}
+      {!driver && !empty && basis === 'distance_rate' ? <AppInput required={calculated} label={t('ops.distanceKm')} value={form.distance_km} onChangeText={set('distance_km')} keyboardType="decimal-pad" /> : null}
       {!driver && !empty && calculated ? (
         <>
-          <AppInput label={t(basis === 'distance_rate' ? 'ops.ratePerKm' : 'ops.ratePerUnit')} value={form.rate} onChangeText={set('rate')} keyboardType="decimal-pad" />
+          <AppInput required label={t(basis === 'distance_rate' ? 'ops.ratePerKm' : 'ops.ratePerUnit')} value={form.rate} onChangeText={set('rate')} keyboardType="decimal-pad" />
           <AppButton label={t('ops.calculateFreight')} variant="secondary" loading={calculate.isPending} onPress={() => {
             if (!guard()) return;
             if (missingInputs) {
@@ -233,11 +235,13 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
         }}
       />
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
 /** A saved location, or a typed name when the place is not in the list. */
-export function PlaceFields({ label, nameLabel, places, id, name, onId, onName }: {
+export function PlaceFields({ required, label, nameLabel, places, id, name, onId, onName }: {
+  required?: boolean;
   label: string;
   nameLabel: string;
   places: { id: string; label: string }[];
@@ -248,8 +252,8 @@ export function PlaceFields({ label, nameLabel, places, id, name, onId, onName }
 }) {
   return (
     <>
-      {places.length > 0 ? <SelectInput searchable label={label} value={id} onChange={onId} options={places} /> : null}
-      {id && places.length > 0 ? null : <AppInput label={nameLabel} value={name} onChangeText={onName} />}
+      {places.length > 0 ? <SelectInput required={required && !name} searchable label={label} value={id} onChange={onId} options={places} /> : null}
+      {id && places.length > 0 ? null : <AppInput required={required} label={nameLabel} value={name} onChangeText={onName} />}
     </>
   );
 }

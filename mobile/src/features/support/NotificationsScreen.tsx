@@ -41,18 +41,18 @@ export function NotificationsScreen() {
   };
 
   return (
-    <AppScreen scroll header={{ title: t('saas.notifications') }}>
+    <AppScreen scroll header={{ title: t('saas.notifications'), icon: 'notifications' }}>
       {!allowed ? <PermissionDeniedState /> : null}
       {allowed && notices.isLoading ? <SkeletonLoader rows={3} /> : null}
       {allowed && notices.isError ? <ErrorState onRetry={() => void notices.refetch()} /> : null}
-      {notices.data?.notifications.length === 0 ? <EmptyState icon="document" title={t('saas.noNoticesTitle')} body={t('saas.noNoticesBody')} /> : null}
+      {!notices.isError && notices.data?.notifications.length === 0 ? <EmptyState icon="notifications" title={t('saas.noNoticesTitle')} body={t('saas.noNoticesBody')} /> : null}
       {notices.data?.unread_count ? <AppButton label={t('saas.markAll')} variant="secondary" onPress={() => mark('/notifications/read-all')} /> : null}
       {notices.data?.notifications.length ? (
         <ListGroup>
           {notices.data.notifications.map((notice) => (
             <ListItem
               key={notice.id}
-              icon={notice.type === 'support_reply' ? 'document' : 'subscription'}
+              icon={notice.type === 'support_reply' ? 'support' : (TYPES as readonly string[]).includes(notice.type) ? 'subscription' : 'notifications'}
               title={title(notice.type)}
               // Other notices carry internal event names after the company name.
               subtitle={notice.type === 'support_reply' ? notice.body : notice.body.split(' · ')[0]}

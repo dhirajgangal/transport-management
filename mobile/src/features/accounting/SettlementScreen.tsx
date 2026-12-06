@@ -24,6 +24,7 @@ import { SubmissionPanel } from '@/features/shared/SubmissionPanel';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { formatInr } from '@/utils/money';
+import { space } from '@/theme/tokens';
 
 const positive = (value: string) => /[1-9]/.test(value) && !value.startsWith('-');
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -51,7 +52,7 @@ export function SettlementScreen({ initialTripId = '' }: { initialTripId?: strin
     queryFn: ({ signal }) => loadRows(`/trips/${tripId}/advances`, 'advances', signal),
     retry: false,
   });
-  const header = { title: t('accounts.settlement'), fallback: '/(app)/accounts' as const, icon: 'reports' as const };
+  const header = { title: t('accounts.settlement'), fallback: '/(app)/accounts' as const, icon: 'settlement' as const };
   if (!allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -76,7 +77,7 @@ export function SettlementScreen({ initialTripId = '' }: { initialTripId?: strin
     }
   };
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="settlement" scroll header={header}>
       <InfoNote text={t('ops.notExpense')} />
       <AppCard>
         <RecordPicker source="trip" label={t('accounts.pick.trip')} value={tripId} onChange={setTripId} />
@@ -85,7 +86,7 @@ export function SettlementScreen({ initialTripId = '' }: { initialTripId?: strin
       {settlement.isError ? <ErrorState onRetry={() => { void settlement.refetch(); }} /> : null}
       {row ? (
         <>
-          <AppCard style={{ gap: 12 }}>
+          <AppCard style={{ gap: space.md }}>
             <StatusBadge label={t(posted ? 'settle.posted' : 'settle.notPosted')} tone={posted ? 'success' : 'neutral'} />
             <FactRows
               facts={[
@@ -106,7 +107,7 @@ export function SettlementScreen({ initialTripId = '' }: { initialTripId?: strin
           {unconfirmed === null ? (
             <>
           {!posted && mayBook && unbooked.length > 0 ? (
-            <AppCard style={{ gap: 12 }}>
+            <AppCard style={{ gap: space.md }}>
               <SectionHeader title={t('settle.bookTitle')} subtitle={t('settle.bookNote')} />
               {unbooked.map((advance) => (
                 <AppButton

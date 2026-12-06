@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -128,6 +129,7 @@ export function ActionSheet({ action, onClose, onDone }: { action: SheetAction |
     setConfirming(true);
   };
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible
       title={action.title}
@@ -143,10 +145,10 @@ export function ActionSheet({ action, onClose, onDone }: { action: SheetAction |
       {fields.map((field) => {
         const value = typed[field.key] ?? field.initial ?? '';
         const change = (next: string) => setTyped((current) => ({ ...current, [field.key]: next }));
-        if (field.type === 'date') return <DateField key={field.key} label={field.label} value={value} onChange={change} />;
-        if (field.type === 'account') return <SelectInput key={field.key} label={field.label} value={value} onChange={change} options={accountChoices} />;
-        if (field.type === 'choice') return <SelectInput key={field.key} label={field.label} value={value} onChange={change} options={field.options ?? []} />;
-        return <AppInput key={field.key} label={field.label} value={value} onChangeText={change} keyboardType={field.type === 'amount' ? 'decimal-pad' : 'default'} />;
+        if (field.type === 'date') return <DateField required={!field.optional} key={field.key} label={field.label} value={value} onChange={change} />;
+        if (field.type === 'account') return <SelectInput required={!field.optional} key={field.key} label={field.label} value={value} onChange={change} options={accountChoices} />;
+        if (field.type === 'choice') return <SelectInput required={!field.optional} key={field.key} label={field.label} value={value} onChange={change} options={field.options ?? []} />;
+        return <AppInput required={!field.optional} key={field.key} label={field.label} value={value} onChangeText={change} keyboardType={field.type === 'amount' ? 'decimal-pad' : 'default'} />;
       })}
       <ConfirmationDialog
         visible={confirming}
@@ -161,5 +163,6 @@ export function ActionSheet({ action, onClose, onDone }: { action: SheetAction |
         }}
       />
     </BottomSheet>
+    </RequiredCheck>
   );
 }

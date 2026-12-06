@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ export function TankReadingsScreen({ tripId }: { tripId: string }) {
   const header = { title: t('fuel.readingsTitle'), subtitle: t('sync.tripNumber', { id: tripId }), icon: 'diesel' as const, fallback: `/(app)/trips/${tripId}` as const };
   if (!allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="diesel" scroll header={header}>
       {saved.isError ? <ErrorState onRetry={() => { void saved.refetch(); }} /> : saved.data === undefined ? <SkeletonLoader variant="detail" rows={2} />
         // Keyed so the form starts from what the server holds.
         : <ReadingForm key={String(saved.dataUpdatedAt)} tripId={tripId} saved={asRecord(saved.data.trip_fuel_reading) ?? {}} />}
@@ -264,12 +265,13 @@ export function FuelMovementsScreen() {
   const rows = collectionOf(list.data ?? {}, 'fuel_tank_movements');
   const name = (id: unknown) => vehicles.find((row) => row.id === String(id))?.label ?? String(id);
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen scroll header={header}>
       <AppCard style={{ gap: space.md }}>
         <ChoiceChips value={type} onChange={setType} options={MOVEMENTS.map((id) => ({ id, label: t(movementLabel[id]) }))} />
-        <SelectInput label={t('ops.vehicle')} value={vehicle} onChange={(id) => { setVehicle(id); setTrip(''); }} options={vehicles} />
+        <SelectInput required label={t('ops.vehicle')} value={vehicle} onChange={(id) => { setVehicle(id); setTrip(''); }} options={vehicles} />
         <SelectInput label={t('fuel.tripOptional')} value={trip} onChange={setTrip} options={collectionOf(trips.data ?? {}, 'trips').map((row) => ({ id: textOf(row, 'id'), label: textOf(row, 'trip_number') || textOf(row, 'id') }))} />
-        <AppInput label={t('fuel.litres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
+        <AppInput required label={t('fuel.litres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
         <AppInput label={t('fuel.notes')} value={notes} onChangeText={setNotes} maxLength={500} />
         <Problem text={notice || readClassified(save.error)?.message || ''} />
         <AppButton label={t('fuel.saveMovement')} loading={save.isPending} onPress={press} />
@@ -277,7 +279,7 @@ export function FuelMovementsScreen() {
       <SectionHeader title={t('fuel.history')} />
       <FilterBar value={byType} onChange={setByType} options={[{ id: 'all', label: t('fuel.allTypes') }, ...MOVEMENTS.map((id) => ({ id, label: t(movementLabel[id]) }))]} />
       <SelectInput label={t('fuel.filterVehicle')} value={byVehicle} onChange={setByVehicle} options={[{ id: '', label: t('fuel.allVehicles') }, ...vehicles]} />
-      {list.isError ? <ErrorState onRetry={() => { void list.refetch(); }} /> : list.data === undefined ? <SkeletonLoader rows={3} /> : rows.length === 0 ? <EmptyState icon="diesel" title={t('ops.emptyTitle')} body={t('fuel.noMovements')} /> : (
+      {list.isError ? <ErrorState onRetry={() => { void list.refetch(); }} /> : list.data === undefined ? <SkeletonLoader rows={3} /> : rows.length === 0 ? <EmptyState plain icon="diesel" title={t('ops.emptyTitle')} body={t('fuel.noMovements')} /> : (
         <ListGroup>
           {rows.map((row) => {
             const kind = MOVEMENTS.find((id) => id === textOf(row, 'movement_type')) ?? 'other';
@@ -286,6 +288,7 @@ export function FuelMovementsScreen() {
         </ListGroup>
       )}
     </AppScreen>
+    </RequiredCheck>
   );
 }
 

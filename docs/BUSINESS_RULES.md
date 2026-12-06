@@ -105,7 +105,7 @@ September-2025 sheet:
 | BR-08 | Negative profit | Distribution / carry-forward behavior |
 | BR-09 | Share changes mid-month | Pro-rata vs month-end snapshot only |
 | BR-10 | Invoice vs trip | When party invoice is used without double-counting freight |
-| BR-11 | Driver “earnings” UI | Mock shows earnings — confirm allowed fields (likely advances/salary only) |
+| BR-11 | ~~Resolved~~ Driver “earnings” UI | ADR-071: current driver visibility unchanged; no earnings calculation or wider financial visibility |
 | BR-12 | Login identifiers | Mobile-only vs email+mobile for tenants |
 | BR-13 | Excel/PDF template | Supply original monthly sheet for pixel/format parity |
 | BR-14 | ~~Resolved~~ Ownership vs profit % | ADR-032 — separate configs; both ownership and direct profit validate to 100% independently |

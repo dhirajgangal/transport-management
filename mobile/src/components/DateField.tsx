@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useTranslation } from 'react-i18next';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
+import { FieldLabel, FieldMessage, fieldFrame, useFieldError } from '@/components/FieldParts';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Glyph } from '@/components/Glyph';
 import { usePreferenceStore } from '@/stores/preferenceStore';
@@ -20,17 +21,22 @@ export function DateField({
   value,
   onChange,
   error,
+  required,
+  disabled,
   clearable = true,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  required?: boolean;
+  disabled?: boolean;
   /** Off where an emptied field would be left unchanged by the server. */
   clearable?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const { t } = useTranslation();
+  const shownError = useFieldError(error, required, value);
   const locale = usePreferenceStore((state) => state.locale);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => new Date());
@@ -50,25 +56,27 @@ export function DateField({
     setOpen(true);
   };
   return (
-    <View style={{ gap: 6 }}>
-      <AppText variant="label">{label}</AppText>
+    <View style={{ gap: layout.labelGap }}>
+      <FieldLabel label={label} required={required} />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <AnimatedPressable
           scale="card"
+          disabled={disabled}
+          accessibilityRole="button"
           accessibilityLabel={`${label}: ${text}`}
           onPress={show}
-          style={{ flex: 1, minHeight: layout.fieldHeight, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.input, borderWidth: 1, borderColor: error ? colors.error : colors.line, backgroundColor: colors.background }}
+          style={{ flex: 1, minHeight: layout.fieldHeight, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.input, ...fieldFrame(colors, { error: shownError, disabled }) }}
         >
           <AppText muted={!value} style={{ flex: 1 }}>{text}</AppText>
           <Glyph name="calendar" size={18} color={colors.primaryText} />
         </AnimatedPressable>
-        {value && clearable ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${t('common.clearChoice')}: ${label}`} onPress={() => onChange('')} style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
+        {value && clearable && !disabled ? (
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel={`${t('common.clearChoice')}: ${label}`} onPress={() => onChange('')} style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
             <AppText variant="label" numberOfLines={1} style={{ color: colors.primaryText }}>{t('common.clear')}</AppText>
-          </Pressable>
+          </AnimatedPressable>
         ) : null}
       </View>
-      {error ? <AppText variant="caption" style={{ color: colors.error }}>{error}</AppText> : null}
+      <FieldMessage error={shownError} />
       {Platform.OS === 'ios' ? (
         <BottomSheet
           visible={open}

@@ -2527,9 +2527,9 @@
       },
       "api_readiness": "BLOCKED_CLIENT_DECISION",
       "blockers": [
-        "B-05"
+        "B-12"
       ],
-      "note": "Driver earnings and freight visibility are not approved for production."
+      "note": "Freight recognition is not implemented. Drivers do not see freight revenue (ADR-071)."
     },
     {
       "screen_id": "route-stops",
@@ -3901,9 +3901,7 @@
         "nearest_v21_reference": "company/driver-detail"
       },
       "api_readiness": "PARTIAL",
-      "blockers": [
-        "B-05"
-      ],
+      "blockers": [],
       "note": "Routes exist in OpenAPI. Phase 9 did not re-verify every response field for this screen."
     },
     {
@@ -4024,9 +4022,7 @@
         "png_status": "v21_available"
       },
       "api_readiness": "PARTIAL",
-      "blockers": [
-        "B-05"
-      ],
+      "blockers": [],
       "note": "Routes exist in OpenAPI. Phase 9 did not re-verify every response field for this screen."
     },
     {
@@ -4184,7 +4180,6 @@
       },
       "api_readiness": "PARTIAL",
       "blockers": [
-        "B-05",
         "B-11"
       ],
       "note": "Routes exist in OpenAPI. Phase 9 did not re-verify every response field for this screen."

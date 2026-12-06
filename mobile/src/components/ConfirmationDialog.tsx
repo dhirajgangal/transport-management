@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
+import { Appear } from '@/components/Motion';
 import { haptic } from '@/motion/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { elevation, radius, space } from '@/theme/tokens';
@@ -41,7 +42,8 @@ export function ConfirmationDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onCancel}>
       <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: space.xxl }}>
-        <View accessibilityViewIsModal style={{ maxHeight: '90%', backgroundColor: colors.card, borderRadius: radius.sheet, borderWidth: 1, borderColor: colors.line, boxShadow: elevation.sheet }}>
+        <Appear style={{ maxHeight: '90%' }}>
+        <View accessibilityViewIsModal style={{ maxHeight: '100%', backgroundColor: colors.card, borderRadius: radius.sheet, borderWidth: 1, borderColor: colors.line, boxShadow: elevation.sheet }}>
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
             <AppText variant="title" accessibilityRole="header">{title}</AppText>
             {body ? <AppText muted>{body}</AppText> : null}
@@ -56,6 +58,7 @@ export function ConfirmationDialog({
             <AppButton label={cancelLabel ?? t('common.cancel')} variant="secondary" onPress={onCancel} />
           </ScrollView>
         </View>
+        </Appear>
       </View>
     </Modal>
   );

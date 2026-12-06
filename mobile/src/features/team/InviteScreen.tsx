@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,7 @@ import { useSendOnce } from '@/features/shared/useSendOnce';
 import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
+import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout } from '@/theme/tokens';
@@ -51,7 +53,9 @@ export function InviteScreen() {
       guard.leave(() => router.back());
     },
   });
-  const header = { title: t('team.add'), subtitle: t('team.ownerOnly'), fallback: '/(app)/team' as const, icon: 'profile' as const };
+  const reach = isEmail ? 'email' : 'mobile';
+  const fieldError = useServerErrors(invite.error, { name, [reach]: contact, role, password });
+  const header = { title: t('team.add'), subtitle: t('team.ownerOnly'), fallback: '/(app)/team' as const, icon: 'team' as const };
   if (!authenticated || !permissions.includes('company.team.manage')) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -75,7 +79,9 @@ export function InviteScreen() {
     sendOnce((done) => invite.mutate(undefined, { onSettled: done }));
   };
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen
+      art="team"
       scroll
       header={header}
       footer={
@@ -86,13 +92,14 @@ export function InviteScreen() {
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        <AppInput label={t('masters.name')} value={name} onChangeText={setName} />
-        <AppInput label={t('team.contact')} value={contact} onChangeText={setContact} autoCapitalize="none" autoCorrect={false} />
-        <SelectInput label={t('team.role')} value={role} onChange={setRole} clearable={false} options={['office_staff', 'driver', 'owner'].map((id) => ({ id, label: t(`team.role_${id}`) }))} />
-        <PasswordInput label={t('masters.password')} value={password} onChangeText={setPassword} />
+        <AppInput required label={t('masters.name')} value={name} onChangeText={setName} error={fieldError('name')} />
+        <AppInput required label={t('team.contact')} value={contact} onChangeText={setContact} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={fieldError(reach)} />
+        <SelectInput required label={t('team.role')} error={fieldError('role')} value={role} onChange={setRole} clearable={false} options={['office_staff', 'driver', 'owner'].map((id) => ({ id, label: t(`team.role_${id}`) }))} />
+        <PasswordInput required label={t('masters.password')} value={password} onChangeText={setPassword} error={fieldError('password')} />
       </AppCard>
       <InfoNote text={t('team.noMessage')} />
       {guard.dialog}
     </AppScreen>
+    </RequiredCheck>
   );
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import type { ClassifiedError } from '@/api/errors';
@@ -8,8 +8,9 @@ import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
+import { FormError } from '@/components/FormError';
 import { AppScreen } from '@/components/AppScreen';
-import { AppText } from '@/components/AppText';
+import { Illustration } from '@/components/Illustration';
 import { InfoNote } from '@/components/InfoNote';
 import { PasswordInput } from '@/components/PasswordInput';
 import { showSuccess } from '@/components/Toast';
@@ -17,7 +18,6 @@ import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
 import { secureStore } from '@/security/secureStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
 
 type Values = Record<string, string>;
@@ -66,13 +66,9 @@ function useAccountForm(initial: Values) {
   return { values, field, send, required, passwordRules, busy, problem };
 }
 
-function Problem({ text }: { text: string | null }) {
-  const { colors } = useTheme();
-  return text ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{text}</AppText> : null;
-}
-
 export function RegisterScreen() {
   const { t } = useTranslation();
+  const role = usePreferenceStore((state) => state.role);
   const router = useRouter();
   const locale = usePreferenceStore((state) => state.locale);
   const signIn = useSessionStore((state) => state.signIn);
@@ -93,17 +89,20 @@ export function RegisterScreen() {
       router.replace('/(app)/onboarding');
     });
 
+  // Drivers and office staff join a company; they are never offered one to register.
+  if (role === 'driver' || role === 'office_staff') return <Redirect href="/login" />;
+
   return (
-    <AppScreen scroll header={{ title: t('saas.registerTitle'), subtitle: t('saas.registerSubtitle') }} footer={<AppButton label={t('saas.register')} loading={form.busy} onPress={submit} />}>
+    <AppScreen art="register" scroll header={{ title: t('saas.registerTitle'), subtitle: t('saas.registerSubtitle') }} footer={<AppButton label={t('saas.register')} loading={form.busy} onPress={submit} />}>
       <AppCard style={{ gap: space.lg }}>
-        <AppInput label={t('saas.companyName')} {...form.field('company_name')} />
-        <AppInput label={t('saas.companyCode')} helper={t('saas.companyCodeHelp')} autoCapitalize="characters" autoCorrect={false} {...form.field('company_code')} />
-        <AppInput label={t('saas.ownerName')} {...form.field('owner_name')} />
-        <AppInput label={t('saas.email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} {...form.field('owner_email')} />
-        <AppInput label={t('saas.mobile')} keyboardType="phone-pad" {...form.field('owner_mobile')} />
-        <PasswordInput label={t('auth.password')} {...form.field('password')} />
-        <PasswordInput label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
-        <Problem text={form.problem} />
+        <AppInput required label={t('saas.companyName')} {...form.field('company_name')} />
+        <AppInput required label={t('saas.companyCode')} helper={t('saas.companyCodeHelp')} autoCapitalize="characters" autoCorrect={false} {...form.field('company_code')} />
+        <AppInput required label={t('saas.ownerName')} {...form.field('owner_name')} />
+        <AppInput required label={t('saas.email')} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" autoCapitalize="none" autoCorrect={false} {...form.field('owner_email')} />
+        <AppInput required label={t('saas.mobile')} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" {...form.field('owner_mobile')} />
+        <PasswordInput required label={t('auth.password')} {...form.field('password')} />
+        <PasswordInput required label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
+        <FormError text={form.problem} />
       </AppCard>
     </AppScreen>
   );
@@ -120,11 +119,12 @@ export function ForgotPasswordScreen() {
       setSent(true);
     });
   return (
-    <AppScreen scroll header={{ title: t('saas.forgotTitle') }} footer={<AppButton label={t('saas.forgotSend')} loading={form.busy} onPress={submit} />}>
+    <AppScreen art="forgot" scroll header={{ title: t('saas.forgotTitle') }} footer={<AppButton label={t('saas.forgotSend')} loading={form.busy} onPress={submit} />}>
       <AppCard style={{ gap: space.lg }}>
-        <AppInput label={t('auth.identifier')} autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
-        <Problem text={form.problem} />
+        <AppInput required label={t('auth.identifier')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
+        <FormError text={form.problem} />
       </AppCard>
+      {sent ? <Illustration scene="success" size="compact" /> : null}
       {sent ? <InfoNote text={t('saas.forgotRecorded')} /> : null}
       <InfoNote text={t('saas.deliveryBlocked')} />
       <AppButton label={t('saas.haveCode')} variant="secondary" onPress={() => router.push({ pathname: '/reset-password', params: { login: form.values.login.trim() } })} />
@@ -143,13 +143,13 @@ export function ResetPasswordScreen({ login = '' }: { login?: string }) {
       router.dismissTo('/login');
     });
   return (
-    <AppScreen scroll header={{ title: t('saas.resetTitle') }} footer={<AppButton label={t('saas.resetSave')} loading={form.busy} onPress={submit} />}>
+    <AppScreen art="reset" scroll header={{ title: t('saas.resetTitle') }} footer={<AppButton label={t('saas.resetSave')} loading={form.busy} onPress={submit} />}>
       <AppCard style={{ gap: space.lg }}>
-        <AppInput label={t('auth.identifier')} autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
-        <AppInput label={t('saas.code')} autoCapitalize="none" autoCorrect={false} {...form.field('token')} />
-        <PasswordInput label={t('saas.newPassword')} {...form.field('password')} />
-        <PasswordInput label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
-        <Problem text={form.problem} />
+        <AppInput required label={t('auth.identifier')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
+        <AppInput required label={t('saas.code')} autoCapitalize="none" autoCorrect={false} {...form.field('token')} />
+        <PasswordInput required label={t('saas.newPassword')} {...form.field('password')} />
+        <PasswordInput required label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
+        <FormError text={form.problem} />
       </AppCard>
     </AppScreen>
   );

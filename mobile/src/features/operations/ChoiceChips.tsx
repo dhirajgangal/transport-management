@@ -1,8 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, touchTarget } from '@/theme/tokens';
+import { radius, touchTarget, space } from '@/theme/tokens';
 
 export function ChoiceChips({
   options,
@@ -18,11 +19,11 @@ export function ChoiceChips({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {options.map((option) => {
         const selected = option.id === value;
         return (
-          <Pressable
+          <AnimatedPressable
             key={option.id}
             accessibilityRole="button"
             accessibilityState={{ selected }}
@@ -41,7 +42,7 @@ export function ChoiceChips({
             <AppText weight="semibold" style={{ color: selected ? colors.onPrimary : colors.text }}>
               {option.label}
             </AppText>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
     </View>

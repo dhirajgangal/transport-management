@@ -6,6 +6,7 @@ import { create } from 'zustand';
 
 import { AppText } from '@/components/AppText';
 import { Glyph } from '@/components/Glyph';
+import { Pop } from '@/components/Motion';
 import { haptic } from '@/motion/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { duration, toastMs } from '@/theme/motion';
@@ -51,7 +52,9 @@ export function ToastHost() {
         accessibilityLiveRegion="polite"
         style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: radius.tile, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.success, boxShadow: elevation.sheet }}
       >
-        <Glyph name="check" color={colors.success} />
+        <Pop>
+          <Glyph name="check" color={colors.success} />
+        </Pop>
         <AppText weight="semibold" style={{ flex: 1 }}>{message}</AppText>
       </Animated.View>
     </View>

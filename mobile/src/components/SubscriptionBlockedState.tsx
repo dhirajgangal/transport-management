@@ -17,6 +17,7 @@ export function SubscriptionBlockedState({ code }: { code?: string }) {
     <View style={{ gap: layout.stackGap }}>
       <StateCard
         icon="lock"
+        scene="subscription"
         title={t(code === 'subscription_quota_exceeded' ? 'saas.limitTitle' : code && code !== 'subscription_feature_denied' ? 'saas.expiredTitle' : 'subscription.restrictedTitle')}
         body={t(role === 'driver' ? 'saas.askOwner' : code === 'subscription_quota_exceeded' ? 'saas.limitReached' : code && code !== 'subscription_feature_denied' ? 'saas.expiredBody' : 'subscription.restrictedBody')}
       />

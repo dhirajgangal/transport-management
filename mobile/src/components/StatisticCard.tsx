@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { SpotArt, type Spot } from '@/components/art/spots';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppCard } from '@/components/AppCard';
 import { AppText } from '@/components/AppText';
-import { space } from '@/theme/tokens';
+import { KitIcon, type KitIconName } from '@/components/KitIcon';
+import { useTheme } from '@/theme/ThemeProvider';
+import { iconSize, radius, space } from '@/theme/tokens';
+
+const touchIcon = 32;
 
 const COUNT_MS = 500;
 
@@ -42,17 +47,28 @@ export function StatisticCard({
   label,
   value,
   note,
+  icon,
+  art,
   onPress,
 }: {
   label: string;
   value: string;
   note?: string;
+  icon?: KitIconName;
+  /** A small colour drawing above the label. It never shares a line with the figure. */
+  art?: Spot;
   onPress?: () => void;
 }) {
+  const { colors } = useTheme();
   const card = (
-    <AppCard style={{ flexGrow: 1, gap: space.xs }}>
+    <AppCard variant="premium" style={{ flexGrow: 1, gap: space.xs }}>
+      {art ? <SpotArt name={art} size={touchIcon + 4} /> : icon ? (
+        <View style={{ width: touchIcon, height: touchIcon, borderRadius: radius.input, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
+          <KitIcon name={icon} size={iconSize.sm} color={colors.primaryText} />
+        </View>
+      ) : null}
       <AppText variant="caption" muted>{label}</AppText>
-      <AppText variant="value" tabular>{value}</AppText>
+      <AppText variant="display" tabular adjustsFontSizeToFit numberOfLines={1}>{value}</AppText>
       {note ? <AppText variant="caption" muted>{note}</AppText> : null}
     </AppCard>
   );

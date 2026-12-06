@@ -6,7 +6,7 @@ import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout, radius, space } from '@/theme/tokens';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerSoft' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dangerSoft' | 'outline' | 'ghost';
 
 export function AppButton({
   label,
@@ -51,9 +51,11 @@ export function AppButton({
           borderRadius: radius.button,
           alignItems: 'center',
           justifyContent: 'center',
-          paddingHorizontal: trailing ? 40 : space.lg,
+          paddingHorizontal: trailing || icon ? 44 : space.lg,
           paddingVertical: space.sm,
           backgroundColor: background,
+          borderWidth: variant === 'outline' ? 1 : 0,
+          borderColor: colors.primaryText,
         },
         style,
       ]}
@@ -61,11 +63,16 @@ export function AppButton({
       {/* Full width, so a translated label wraps inside the button and is never measured short. */}
       <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
         {loading ? <ActivityIndicator size="small" color={textColor} /> : null}
-        {icon && !loading ? <KitIcon name={icon} size={18} color={textColor} /> : null}
-        <AppText variant="button" style={[{ color: textColor, textAlign: 'center' }, loading || icon ? null : { flex: 1 }]}>
+        <AppText variant="button" style={[{ color: textColor, textAlign: 'center' }, loading ? null : { flex: 1 }]}>
           {label}
         </AppText>
       </View>
+      {/* Pinned like the chevron: placed inline, Android measured a Hindi label short and hid its last word. */}
+      {icon && !loading ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 18 }}>
+          <KitIcon name={icon} size={18} color={textColor} />
+        </View>
+      ) : null}
       {trailing ? (
         <AppText variant="button" accessible={false} style={{ position: 'absolute', right: 18, color: textColor }}>
           {trailing}

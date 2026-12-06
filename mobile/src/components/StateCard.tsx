@@ -1,10 +1,10 @@
-import { View } from 'react-native';
-
+import { useContext } from 'react';
 import { AppCard } from '@/components/AppCard';
 import { AppText } from '@/components/AppText';
-import { KitIcon, type KitIconName } from '@/components/KitIcon';
-import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space } from '@/theme/tokens';
+import { BannerContext } from '@/components/art/BannerContext';
+import { Illustration, sceneFor, type Scene } from '@/components/Illustration';
+import type { KitIconName } from '@/components/KitIcon';
+import { space } from '@/theme/tokens';
 
 /** The kit's full-card message for an error, a refusal or a blocked account. */
 export function StateCard({
@@ -12,19 +12,18 @@ export function StateCard({
   title,
   body,
   tone = 'primary',
+  scene,
 }: {
   icon: KitIconName;
   title: string;
   body: string;
   tone?: 'primary' | 'error';
+  scene?: Scene;
 }) {
-  const { colors } = useTheme();
-  const accent = tone === 'error' ? colors.error : colors.primaryText;
+  const bannered = useContext(BannerContext);
   return (
     <AppCard style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxl }}>
-      <View style={{ width: 64, height: 64, borderRadius: radius.card, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
-        <KitIcon name={icon} size={28} color={accent} />
-      </View>
+      {bannered ? null : <Illustration scene={scene ?? (tone === 'error' && icon !== 'lock' ? 'error' : sceneFor(icon))} />}
       <AppText variant="title" accessibilityRole="header" style={{ alignSelf: 'stretch', textAlign: 'center' }}>{title}</AppText>
       <AppText muted style={{ alignSelf: 'stretch', textAlign: 'center' }}>{body}</AppText>
     </AppCard>

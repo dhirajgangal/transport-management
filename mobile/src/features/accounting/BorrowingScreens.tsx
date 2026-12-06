@@ -82,7 +82,7 @@ export function LoanScreen({ id }: { id: string }) {
   const locale = usePreferenceStore((state) => state.locale);
   const loan = useBorrowing(`loan.${id}`, `/accounting/vehicle-loans/${id}`, 'loans.read', 'loans.manage');
   const field = useFields();
-  const header = { title: t('accounts.loans'), fallback: '/(app)/accounts/loans' as const, icon: 'reports' as const };
+  const header = { title: t('accounts.loans'), fallback: '/(app)/accounts/loans' as const, icon: 'loan' as const };
   if (!loan.allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -97,7 +97,7 @@ export function LoanScreen({ id }: { id: string }) {
     field.part('fee_amount', t('loan.fee'), true),
   ];
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="loans" scroll header={header}>
       {loan.detail.isLoading ? <SkeletonLoader rows={3} /> : null}
       {loan.detail.isError ? <ErrorState onRetry={() => { void loan.detail.refetch(); }} /> : null}
       {row ? (
@@ -164,7 +164,7 @@ export function CashCreditScreen({ id }: { id: string }) {
   const locale = usePreferenceStore((state) => state.locale);
   const credit = useBorrowing(`cash-credit.${id}`, `/accounting/cash-credit-facilities/${id}`, 'cash_credit.read', 'cash_credit.manage');
   const field = useFields();
-  const header = { title: t('accounts.cashCredit'), fallback: '/(app)/accounts/cash-credit' as const, icon: 'reports' as const };
+  const header = { title: t('accounts.cashCredit'), fallback: '/(app)/accounts/cash-credit' as const, icon: 'cash-credit' as const };
   if (!credit.allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -175,7 +175,7 @@ export function CashCreditScreen({ id }: { id: string }) {
   const path = `/accounting/cash-credit-facilities/${id}`;
   const dated = [field.amount(), field.date('transaction_date')];
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="cashCredit" scroll header={header}>
       <InfoNote text={t('credit.note')} />
       {credit.detail.isLoading ? <SkeletonLoader rows={3} /> : null}
       {credit.detail.isError ? <ErrorState onRetry={() => { void credit.detail.refetch(); }} /> : null}

@@ -21,7 +21,7 @@ export function OnlineTollScreen() {
   const allowed = authenticated && ['online_toll.manage', 'fastag.manage', 'accounting.manage'].some((p) => permissions.includes(p));
   const options = useQuery({ queryKey: tenantKey({ userId, companyId }, 'masters-dropdowns'), enabled: allowed, queryFn: ({ signal }) => loadDropdowns(signal), retry: false });
   const [action, setAction] = useState<SheetAction | null>(null);
-  const header = { title: t('toll.title'), subtitle: t('toll.subtitle'), icon: 'reports' as const, fallback: '/(app)/accounts' as const };
+  const header = { title: t('toll.title'), subtitle: t('toll.subtitle'), icon: 'toll' as const, fallback: '/(app)/accounts' as const };
   if (!allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   const vehicles = (options.data?.vehicles ?? []).map((row) => ({ id: String(row.id), label: row.label }));
   const open = () => {
@@ -41,7 +41,7 @@ export function OnlineTollScreen() {
     });
   };
   return (
-    <AppScreen scroll header={header} footer={<AppButton label={t('toll.record')} disabled={vehicles.length === 0} onPress={open} />}>
+    <AppScreen art="fastag" scroll header={header} footer={<AppButton label={t('toll.record')} disabled={vehicles.length === 0} onPress={open} />}>
       <InfoNote text={t('toll.note')} />
       <ActionSheet
         action={action}

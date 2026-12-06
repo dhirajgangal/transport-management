@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { RecordPicker } from '@/features/accounting/RecordPicker';
 import { useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
@@ -44,6 +45,7 @@ import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { tenantKey } from '@/session/identityBoundary';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useTenantScope } from '@/session/useTenantScope';
+import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSyncStore } from '@/sync/syncStore';
@@ -105,7 +107,7 @@ export function ExpenseList() {
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
             {list.isSuccess && items.length === 0 ? (
-              <EmptyState icon="expense" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} action={canEnter ? { label: t('ops.addExpense'), onPress: openNew } : undefined} />
+              <EmptyState icon="expense" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} />
             ) : null}
           </View>
         }
@@ -199,12 +201,15 @@ function OnlineExpenseForm({ tripId }: { tripId: string }) {
       guard.leave(() => router.back());
     },
   });
+  const fieldError = useServerErrors(save.error, {
+    expense_category_id: categoryId, amount, expense_date: date, expense_name: name, expense_description: description, notes,
+  });
   // These two system categories are refused by the server without their own field, so it sits beside them.
   const code = options.data?.expense_categories?.find((item) => String(item.id) === categoryId)?.code;
   const needsName = code === 'other_driver';
   const needsDescription = code === 'roadside_garage';
-  const nameInput = <AppInput label={t('ops.expenseName')} value={name} onChangeText={setName} />;
-  const descriptionInput = <AppInput label={t('ops.description')} value={description} onChangeText={setDescription} />;
+  const nameInput = <AppInput required={needsName} label={t('ops.expenseName')} error={fieldError('expense_name')} value={name} onChangeText={setName} />;
+  const descriptionInput = <AppInput required={needsDescription} label={t('ops.description')} error={fieldError('expense_description')} value={description} onChangeText={setDescription} />;
   const header = { title: t('ops.addExpense'), fallback: '/(app)/expenses' as const, icon: 'expense' as const };
   if (!authenticated || !canEnterExpenses(permissions)) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
@@ -225,6 +230,7 @@ function OnlineExpenseForm({ tripId }: { tripId: string }) {
   };
   const categories = (options.data?.expense_categories ?? []).map((item) => ({ id: String(item.id), label: item.label }));
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen
       scroll
       header={header}
@@ -237,24 +243,25 @@ function OnlineExpenseForm({ tripId }: { tripId: string }) {
     >
       <InfoNote text={t('ops.parentExpense')} />
       <AppCard style={{ gap: layout.stackGap }}>
-        <RecordPicker source="trip" label={t('accounts.pick.trip')} value={trip} onChange={(id) => { setTrip(id); setLoadId(''); }} />
+        <RecordPicker required source="trip" label={t('accounts.pick.trip')} value={trip} onChange={(id) => { setTrip(id); setLoadId(''); }} />
         {tripId && trip === tripId ? <AppText variant="caption" muted>{t('driver.tripPrefilled')}</AppText> : null}
         <CategoryShortcuts categories={options.data?.expense_categories ?? []} value={categoryId} onChange={setCategoryId} />
-        <SelectInput label={t('ops.category')} value={categoryId} onChange={setCategoryId} options={categories} />
+        <SelectInput required label={t('ops.category')} error={fieldError('expense_category_id')} value={categoryId} onChange={setCategoryId} options={categories} />
         {needsName ? nameInput : null}
         {needsDescription ? descriptionInput : null}
-        <AppInput label={t('ops.amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-        <DateField label={t('ops.entryDate')} value={date} onChange={setDate} />
+        <AppInput required label={t('ops.amount')} error={fieldError('amount')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+        <DateField required label={t('ops.entryDate')} error={fieldError('expense_date')} value={date} onChange={setDate} />
       </AppCard>
       <AppCard style={{ gap: layout.stackGap }}>
         {needsName ? null : nameInput}
         {needsDescription ? null : descriptionInput}
         <RecordPicker source="load" parentId={trip} label={t('ops.loadOptional')} value={loadId} onChange={setLoadId} />
-        <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} />
+        <AppInput label={t('ops.notes')} error={fieldError('notes')} value={notes} onChangeText={setNotes} />
         <AttachmentField file={file} onChange={setFile} onBusyChange={setReading} />
       </AppCard>
       {guard.dialog}
     </AppScreen>
+    </RequiredCheck>
   );
 }
 

@@ -1,8 +1,10 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useEffect, useState } from 'react';
-import { Pressable , View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { api } from '@/api/runtime';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
@@ -76,9 +78,9 @@ function Problem({ text }: { text: string | undefined }) {
 function RowAction({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center', alignItems: 'flex-end' }}>
+    <AnimatedPressable accessibilityRole="button" onPress={onPress} style={{ minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center', alignItems: 'flex-end' }}>
       <AppText variant="label" numberOfLines={1} style={{ color: colors.primaryText }}>{label}</AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -167,6 +169,7 @@ export function AssignmentPanel({ vehicleId, manage, visible, onClose, onDraft }
     </>
   );
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet visible={visible} title={t('masters.driverHistory')} onClose={close} footer={footer}>
       {manage && !ending ? <SelectInput searchable label={t('masters.assign')} value={driverId} onChange={setDriverId} options={toOptions(dropdowns.data?.drivers)} /> : null}
       {history.isLoading ? <SkeletonLoader rows={2} /> : null}
@@ -185,6 +188,7 @@ export function AssignmentPanel({ vehicleId, manage, visible, onClose, onDraft }
         </ListGroup>
       ) : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
@@ -233,6 +237,7 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
   });
   const rows = documents.data ?? [];
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible={visible}
       title={t('masters.documents')}
@@ -271,7 +276,7 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
       {manage ? (
         <>
           <InfoNote text={t('masters.fileTypes')} />
-          <SelectInput label={t('masters.documentType')} value={kind} onChange={setKind} clearable={false} options={kinds.map((item) => ({ id: item, label: valueLabel(t, item) }))} />
+          <SelectInput required label={t('masters.documentType')} value={kind} onChange={setKind} clearable={false} options={kinds.map((item) => ({ id: item, label: valueLabel(t, item) }))} />
           <AppInput label={t('masters.documentNumber')} value={number} onChangeText={setNumber} autoCapitalize="characters" />
           <DateField label={t('masters.issued')} value={issued} onChange={setIssued} clearable />
           <DateField label={t('masters.expires')} value={expires} onChange={setExpires} clearable />
@@ -279,6 +284,7 @@ export function DocumentsPanel({ path, manage, kinds, visible, onClose, onDraft 
         </>
       ) : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
@@ -351,8 +357,8 @@ function AddRate({ driverId, onAdded }: { driverId: number; onAdded: () => void 
     <AppCard style={{ gap: space.md }}>
       <AppText variant="label">{t('rateForm.title')}</AppText>
       <FilterBar value={kind} onChange={setKind} options={[{ id: 'salaried_driver', label: t('rateForm.salaried') }, { id: 'daily_rate_driver', label: t('rateForm.daily') }]} />
-      <AppInput label={t(kind === 'salaried_driver' ? 'rateForm.allowance' : 'rateForm.wage')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-      <DateField label={t('rateForm.from')} value={from} onChange={setFrom} />
+      <AppInput required label={t(kind === 'salaried_driver' ? 'rateForm.allowance' : 'rateForm.wage')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+      <DateField required label={t('rateForm.from')} value={from} onChange={setFrom} />
       <Problem text={notice || message(add.error)} />
       <AppButton label={t('rateForm.add')} loading={add.isPending} disabled={!/^\d{1,9}(\.\d{1,2})?$/.test(amount.trim()) || !from} onPress={() => send((done) => add.mutate(undefined, { onSettled: done }))} />
     </AppCard>
@@ -378,6 +384,7 @@ export function DriverLoginPanel({ driverId, visible, onClose, onDraft }: DraftP
     },
   });
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible={visible}
       title={t('masters.createLogin')}
@@ -389,9 +396,10 @@ export function DriverLoginPanel({ driverId, visible, onClose, onDraft }: DraftP
         </>
       }
     >
-      <PasswordInput label={t('masters.password')} value={password} onChangeText={setPassword} />
+      <PasswordInput required label={t('masters.password')} value={password} onChangeText={setPassword} />
       <AppInput label={t('masters.email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
@@ -426,6 +434,7 @@ export function PumpRatesPanel({ pumpId, manage, visible, onClose, onDraft }: Dr
   });
   const rows = rates.data ?? [];
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible={visible}
       title={t('masters.rateHistory')}
@@ -439,9 +448,9 @@ export function PumpRatesPanel({ pumpId, manage, visible, onClose, onDraft }: Dr
     >
       {manage ? (
         <>
-          <AppInput label={t('masters.rate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
+          <AppInput required label={t('masters.rate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
           {/* Typed, because the server also accepts a time of day here. */}
-          <AppInput label={t('masters.effective')} value={effective} onChangeText={setEffective} placeholder={t('masters.dateHint')} autoCapitalize="none" />
+          <AppInput required label={t('masters.effective')} value={effective} onChangeText={setEffective} placeholder={t('masters.dateHint')} autoCapitalize="none" />
         </>
       ) : null}
       {rates.isLoading ? <SkeletonLoader rows={2} /> : null}
@@ -459,6 +468,7 @@ export function PumpRatesPanel({ pumpId, manage, visible, onClose, onDraft }: Dr
         </ListGroup>
       ) : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
@@ -513,6 +523,7 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
   const partners = toOptions(dropdowns.data?.partners);
   const rows = history.data ?? [];
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible={visible}
       title={t('masters.partnershipRow')}
@@ -560,11 +571,12 @@ export function PartnershipPanel({ vehicleId, manage, visible, onClose, onDraft 
           ))}
           <AppButton label={t('masters.addPartner')} variant="secondary" onPress={() => setHolders((current) => [...current, { partnerId: '', percent: '' }])} />
           <AppText weight="semibold" tabular>{`${t('masters.shareTotal')}: ${total ?? '—'}%`}</AppText>
-          <DateField label={t('masters.effective')} value={effective} onChange={setEffective} />
+          <DateField required label={t('masters.effective')} value={effective} onChange={setEffective} />
           {!valid && holders.some((item) => item.percent.trim() !== '') ? <AppText style={{ color: colors.error }}>{t('masters.partnershipHelp')}</AppText> : null}
         </>
       ) : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }
 
@@ -618,6 +630,7 @@ export function GroupMembersPanel({ groupId, manage, visible, onClose, onDraft }
   });
   const rows = members.data ?? [];
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible={visible}
       title={t('masters.groupVehicles')}
@@ -656,7 +669,7 @@ export function GroupMembersPanel({ groupId, manage, visible, onClose, onDraft }
         <AppCard style={{ gap: space.md }}>
           <AppText weight="semibold">{t('masters.endMembership')} · {String(ending.vehicle_registration ?? '')}</AppText>
           <AppText variant="caption" muted>{t('masters.endMembershipHelp')}</AppText>
-          <DateField label={t('masters.effectiveTo')} value={endOn} onChange={setEndOn} />
+          <DateField required label={t('masters.effectiveTo')} value={endOn} onChange={setEndOn} />
           <Problem text={message(end.error)} />
           <AppButton label={t('masters.endMembership')} variant="dangerSoft" loading={end.isPending} disabled={!endOn} onPress={() => send((done) => end.mutate(undefined, { onSettled: done }))} />
         </AppCard>
@@ -664,12 +677,13 @@ export function GroupMembersPanel({ groupId, manage, visible, onClose, onDraft }
       {manage ? (
         <>
           <InfoNote text={t('masters.groupHelp')} />
-          <SelectInput searchable label={t('masters.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(dropdowns.data?.vehicles)} />
-          <DateField label={t('masters.effective')} value={from} onChange={setFrom} />
+          <SelectInput required searchable label={t('masters.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(dropdowns.data?.vehicles)} />
+          <DateField required label={t('masters.effective')} value={from} onChange={setFrom} />
           <DateField label={t('masters.effectiveTo')} value={to} onChange={setTo} clearable />
           <AppInput label={t('masters.notes')} value={notes} onChangeText={setNotes} />
         </>
       ) : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }

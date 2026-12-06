@@ -78,7 +78,7 @@ export function PlanList({ subscription, onStarted }: { subscription: Subscripti
         const current = subscription?.plan_id === plan.id;
         const limit = (value: number | null) => (value === null ? t('saas.unlimited') : String(value));
         return (
-          <AppCard key={plan.id} style={{ gap: space.sm }}>
+          <AppCard key={plan.id} variant="premium" style={{ gap: space.sm }}>
             <AppText variant="heading">{plan.name}</AppText>
             {current ? <AppText variant="caption" style={{ color: colors.primaryText }}>{t('saas.yourPlan')}</AppText> : null}
             <FactRows

@@ -95,7 +95,7 @@ export function OutstandingScreen({ side }: { side: 'receivable' | 'payable' }) 
     .map((bucket) => ({ bucket, rows: items.filter((row) => textOf(row, 'ageing_bucket') === bucket) }))
     .filter((group) => group.rows.length > 0);
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen art="partyLedger" scroll header={{ title, fallback: '/(app)/accounts', icon: side === 'receivable' ? 'party-ledger' : 'pump-ledger' }}>
       <AppCard style={{ gap: space.md }}>
         <DateField label={t('ledger.asOf')} value={asOf} onChange={setAsOf} />
         <AppInput label={t('ledger.search')} value={search} onChangeText={setSearch} />
@@ -104,7 +104,7 @@ export function OutstandingScreen({ side }: { side: 'receivable' | 'payable' }) 
       {report.isLoading ? <SkeletonLoader rows={3} /> : null}
       {report.isError ? <ErrorState onRetry={() => { void report.refetch(); }} /> : null}
       {report.data ? (
-        <AppCard>
+        <AppCard variant="premium">
           <FactRows facts={[
             { label: t('ledger.total'), value: money(textOf(report.data, 'total_outstanding')) },
             ...(side === 'receivable' ? [{ label: t('ledger.overdue'), value: money(textOf(report.data, 'overdue_total')) }] : []),
@@ -148,7 +148,7 @@ export function UnallocatedScreen() {
     { side: 'payment' as const, rows: rowsOf(report.data?.pump_payments), title: t('accounts.pumpPayments') },
   ];
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'filter' }}>
       <InfoNote text={t('accounts.unallocatedNote')} />
       {report.isLoading ? <SkeletonLoader rows={3} /> : null}
       {report.isError ? <ErrorState onRetry={() => { void report.refetch(); }} /> : null}
@@ -197,7 +197,7 @@ export function DocumentListScreen({ side }: { side: DocumentSide }) {
   return (
     <AppScreen
       scroll
-      header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}
+      header={{ title, fallback: '/(app)/accounts', icon: side === 'receipt' ? 'collection' : 'payment' }}
       footer={mayCreate ? <AppButton label={t('masters.add')} trailing="›" onPress={() => router.push(`/(app)/accounts/entry?kind=${side}` as '/(app)/accounts')} /> : undefined}
     >
       <AppCard style={{ gap: space.md }}>
@@ -243,7 +243,7 @@ export function DocumentScreen({ side, id }: { side: DocumentSide; id: string })
   const targets = useQuery({ queryKey: l.key('ledger-doc', 'targets', side, owner), enabled: l.read && owner !== '', retry: false, queryFn: ({ signal }) => loadRows(config.targets(owner), config.targetKey, signal) });
   const title = t(side === 'receipt' ? 'ledger.receipt' : 'ledger.payment');
   if (!l.read) return <Denied title={title} />;
-  const header = { title, fallback: `/(app)/accounts/${side === 'receipt' ? 'receipts' : 'pump-payments'}` as '/(app)/accounts', icon: 'reports' as const };
+  const header = { title, fallback: `/(app)/accounts/${side === 'receipt' ? 'receipts' : 'pump-payments'}` as '/(app)/accounts', icon: side === 'receipt' ? 'collection' as const : 'payment' as const };
   const row = detail.data;
   if (!row) return <AppScreen header={header}>{detail.isError ? <ErrorState onRetry={() => { void detail.refetch(); }} /> : <SkeletonLoader rows={3} />}</AppScreen>;
   const status = textOf(row, 'status');
@@ -314,7 +314,7 @@ export function OpeningBalanceScreen() {
   const direction = textOf(preview.data ?? {}, 'side');
   const failure = readClassified(preview.error);
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'document' }}>
       <InfoNote text={t('ledger.openingNote')} />
       <AppCard style={{ gap: space.md }}>
         <ChoiceChips value={side} onChange={(next) => { setSide(next); setId(''); }} options={[{ id: 'party', label: t('accounts.party') }, { id: 'pump', label: t('accounts.pumpName') }]} />

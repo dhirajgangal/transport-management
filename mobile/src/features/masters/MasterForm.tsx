@@ -98,7 +98,7 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
     );
   }
   if (id !== null && existing.isLoading) {
-    return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
+    return <AppScreen header={header}><SkeletonLoader variant="form" /></AppScreen>;
   }
   if (id !== null && existing.isError) {
     return <AppScreen header={header}><ErrorState onRetry={() => void existing.refetch()} /></AppScreen>;
@@ -156,7 +156,11 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
               error={fieldErrors[field.key]}
               choices={field.optionsFrom ? options.data?.[field.optionsFrom] ?? [] : []}
               clearable={!field.required && !(field.keep && stored[field.key])}
-              onChange={(next) => setDraft({ ...values, [field.key]: next })}
+              onChange={(next) => {
+                setDraft({ ...values, [field.key]: next });
+                // Its refusal was about the old value.
+                setFieldErrors((current) => (field.key in current ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.key)) : current));
+              }}
             />
           ))}
         </AppCard>
@@ -198,13 +202,14 @@ function FieldInput({
     const options = field.options
       ? field.options.map((option) => ({ id: option.value, label: t(option.labelKey) }))
       : choices.map((choice) => ({ id: String(choice.id), label: choice.label }));
-    return <SelectInput label={label} value={value} error={error} clearable={clearable} searchable={Boolean(field.optionsFrom)} options={options} onChange={onChange} />;
+    return <SelectInput required={field.required} label={label} value={value} error={error} clearable={clearable} searchable={Boolean(field.optionsFrom)} options={options} onChange={onChange} />;
   }
   if (isDateField(field.key)) {
-    return <DateField label={label} value={value} error={error} clearable={clearable} onChange={onChange} />;
+    return <DateField required={field.required} label={label} value={value} error={error} clearable={clearable} onChange={onChange} />;
   }
   return (
     <AppInput
+      required={field.required}
       label={label}
       value={value}
       error={error}

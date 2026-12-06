@@ -19,7 +19,7 @@ export const ownerModules: ModuleLink[] = [
   { id: 'diesel', icon: 'diesel', href: '/(app)/diesel' },
   { id: 'expenses', icon: 'expense', href: '/(app)/expenses' },
   { id: 'parties', icon: 'party-ledger', href: '/(app)/parties' },
-  { id: 'fuel', icon: 'fuel-pump', href: '/(app)/fuel' },
+  { id: 'fuel', icon: 'pump-ledger', href: '/(app)/fuel' },
 ];
 
 const driverModuleIds = new Set<ModuleId>(['trips', 'diesel', 'expenses']);
@@ -58,9 +58,9 @@ export function tabIcon(tab: AppTab, role = ''): KitIconName {
     return 'trip';
   }
   if (tab === 'accounts') {
-    return 'reports';
+    return 'wallet';
   }
-  return role === 'driver' ? 'profile' : 'settings';
+  return role === 'driver' ? 'profile' : 'dashboard';
 }
 
 /** A driver's last tab holds only their own profile and settings, so it is named for that. */

@@ -134,7 +134,7 @@ Original requirements come from `02_React_Native_Mobile_Cursor_Prompt.md`, `REQU
 - **Required:** 900 / 1400 configurable rates, inclusive days, accrual, payment, history, driver's own view.
 - **Done:** rates, quote, one trip pay per trip, accrual, payment, salary history, monthly salary accrual and payment, driver's own read-only view.
 - **Batch 3:** separate driver salary ledger with date and type filters, monthly balances with carry-forward and Excel/PDF export. Salary-advance reversal stays blocked.
-- **Backend:** ready; payments replay on retry. **Android:** daily-rate trip pay (3 days × ₹1,400) recorded, accrued, paid, seen by the driver. Salaried: ₹15,000 monthly salary accrued and paid; 3 days × ₹900 trip allowance recorded, accrued and paid. Salary rate and driver setup were made through the API. **Blockers:** B-05.
+- **Backend:** ready; payments replay on retry. **Android:** daily-rate trip pay (3 days × ₹1,400) recorded, accrued, paid, seen by the driver. Salaried: ₹15,000 monthly salary accrued and paid; 3 days × ₹900 trip allowance recorded, accrued and paid. Salary rate and driver setup were made through the API. **Blockers:** none for driver visibility (decided, ADR-071). The design-only earnings figure (`compensation`) is deferred, not a mandatory release requirement; it stays counted as blocked. Accounting dependencies are separate and unresolved.
 
 ### 10. Partner capital and distribution — func. 71%
 - **Required:** capital ledger, contributions, withdrawals, acquisitions, schemes, preview, loss handling.
@@ -292,7 +292,7 @@ Each item is a business capability or a defect that blocks one. Every item needs
 | 10 | Partner distribution and monthly close posting | Accountant-signed rules | B-01, B-03, B-08, B-16 |
 | 11 | Release: physical Android, iOS, accessibility, visual approval, signing | Evidence on devices; baselines you approve | All above |
 
-Decisions that unblock the most work: revenue recognition (DR-A05/06), final profit formula (B-02), driver pay visibility (B-05), and the Android build toolchain.
+Decisions that unblock the most work: revenue recognition (DR-A05/06), final profit formula (B-02), and the Android build toolchain.
 
 ## 7. Screen lists
 

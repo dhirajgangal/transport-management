@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useTranslation } from 'react-i18next';
 
 import { AppButton } from '@/components/AppButton';
@@ -78,6 +79,7 @@ export function TripActionSheet({
   const needsOdometer = action === 'start' || action === 'complete';
   const needsReason = action === 'verify' || action === 'cancel' || (needsOdometer && showReason);
   return (
+    <RequiredCheck notice={error}>
     <BottomSheet
       visible
       title={`${t(actionLabelKey[action])} · ${tripNumber}`}
@@ -94,14 +96,15 @@ export function TripActionSheet({
       {needsOdometer && facts ? <FactRows facts={facts} /> : null}
       {action === 'assign' ? (
         <>
-          <SelectInput searchable label={t('ops.vehicle')} value={vehicleId} onChange={onVehicle} options={vehicles} />
-          <SelectInput searchable label={t('ops.driver')} value={driverId} onChange={onDriver} options={drivers} />
+          <SelectInput required searchable label={t('ops.vehicle')} value={vehicleId} onChange={onVehicle} options={vehicles} />
+          <SelectInput required searchable label={t('ops.driver')} value={driverId} onChange={onDriver} options={drivers} />
         </>
       ) : null}
       {needsOdometer ? (
-        <AppInput label={action === 'start' ? t('ops.odometerStart') : t('ops.odometerEnd')} value={odometer} onChangeText={onOdometer} keyboardType="decimal-pad" />
+        <AppInput required={action !== 'start'} label={action === 'start' ? t('ops.odometerStart') : t('ops.odometerEnd')} value={odometer} onChangeText={onOdometer} keyboardType="decimal-pad" />
       ) : null}
-      {needsReason ? <AppInput label={t('ops.reason')} value={reason} onChangeText={onReason} /> : null}
+      {needsReason ? <AppInput required label={t('ops.reason')} value={reason} onChangeText={onReason} /> : null}
     </BottomSheet>
+    </RequiredCheck>
   );
 }

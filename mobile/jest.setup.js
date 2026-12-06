@@ -2,7 +2,9 @@
 // Animation and haptics have no native side under Jest. The stand-in covers only what the app uses.
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
-  const transition = { duration: () => transition };
+  // Every builder call returns the builder, as the real entering and exiting animations do.
+  const transition = {};
+  for (const step of ['delay', 'duration', 'reduceMotion', 'springify', 'damping', 'stiffness']) transition[step] = () => transition;
   return {
     __esModule: true,
     default: { View, createAnimatedComponent: (component) => component },
@@ -20,6 +22,8 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: () => undefined,
     FadeInDown: transition,
     FadeOut: transition,
+    ZoomIn: transition,
+    ReduceMotion: { System: 'system' },
   };
 });
 jest.mock('expo-haptics', () => ({

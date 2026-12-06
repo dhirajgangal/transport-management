@@ -18,6 +18,7 @@ import { ListGroup, ListItem } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SelectInput } from '@/components/SelectInput';
+import { ErrorState } from '@/components/ErrorState';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { loadObject, loadRows, recordOf } from '@/features/accounting/accountingApi';
@@ -103,24 +104,25 @@ export function SchemesScreen() {
       if (scheme) open(scheme.id);
     },
   });
-  const header = { title: t('pt.schemes'), fallback: '/(app)/accounts' as const, icon: 'capital' as const };
+  const header = { title: t('pt.schemes'), fallback: '/(app)/accounts' as const, icon: 'remuneration' as const };
   if (!d.allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="investments" scroll header={header}>
       <InfoNote text={t('accounts.distributionBlocked')} />
       {schemes.isLoading ? <SkeletonLoader rows={3} /> : null}
+      {schemes.isError ? <ErrorState onRetry={() => { void schemes.refetch(); }} /> : null}
       {schemes.data?.length === 0 ? <AppText muted>{t('ledger.none')}</AppText> : null}
       {schemes.data && schemes.data.length > 0 ? (
         <ListGroup>
-          {schemes.data.map((scheme) => <ListItem key={String(scheme.id)} icon="capital" title={textOf(scheme, 'name')} subtitle={[d.target(scheme), t(`pt.status.${textOf(scheme, 'status')}`)].filter(Boolean).join(' · ')} onPress={() => open(scheme.id)} />)}
+          {schemes.data.map((scheme) => <ListItem key={String(scheme.id)} icon="remuneration" title={textOf(scheme, 'name')} subtitle={[d.target(scheme), t(`pt.status.${textOf(scheme, 'status')}`)].filter(Boolean).join(' · ')} onPress={() => open(scheme.id)} />)}
         </ListGroup>
       ) : null}
       {d.manage ? (
         <AppCard style={{ gap: space.md }}>
           <AppText weight="semibold">{t('pt.newScheme')}</AppText>
-          <AppInput label={t('pt.schemeName')} value={name} onChangeText={setName} />
+          <AppInput required label={t('pt.schemeName')} value={name} onChangeText={setName} />
           <ChoiceChips value={type} onChange={(next) => { setType(next); setTargetId(''); }} options={[{ id: 'vehicle', label: t('accounts.vehicle') }, { id: 'vehicle_group', label: t('rep.col.group') }]} />
-          <SelectInput searchable label={t(type === 'vehicle' ? 'accounts.vehicle' : 'rep.col.group')} value={targetId} options={type === 'vehicle' ? d.names('vehicles') : d.groupChoices} onChange={setTargetId} />
+          <SelectInput required searchable label={t(type === 'vehicle' ? 'accounts.vehicle' : 'rep.col.group')} value={targetId} options={type === 'vehicle' ? d.names('vehicles') : d.groupChoices} onChange={setTargetId} />
           <Problem error={create.error} />
           <AppButton label={t('pt.newScheme')} loading={create.isPending} disabled={!name.trim() || !targetId || create.isPending} onPress={() => create.mutate()} />
         </AppCard>
@@ -172,8 +174,10 @@ export function SchemeScreen({ id }: { id: string }) {
     },
   });
 
-  const header = { title: textOf(scheme.data ?? {}, 'name') || t('pt.schemes'), fallback: '/(app)/accounts/distribution' as '/(app)/accounts', icon: 'capital' as const, subtitle: scheme.data ? d.target(scheme.data) : undefined };
+  const header = { title: textOf(scheme.data ?? {}, 'name') || t('pt.schemes'), fallback: '/(app)/accounts/distribution' as '/(app)/accounts', icon: 'remuneration' as const, subtitle: scheme.data ? d.target(scheme.data) : undefined };
   if (!d.allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
+  // A failed read must leave the placeholder, with a way to try again.
+  if (scheme.isError) return <AppScreen header={header}><ErrorState onRetry={() => { void scheme.refetch(); }} /></AppScreen>;
   if (!latest) return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
   const range = (version: Row) => [textOf(version, 'effective_from'), textOf(version, 'effective_to')].map((date) => (date ? readableDate(date, locale) : '…')).join(' – ');
   const editing = d.manage && isDraft;
@@ -184,13 +188,13 @@ export function SchemeScreen({ id }: { id: string }) {
       {textOf(latest, 'effective_from') ? <AppText muted>{range(latest)}</AppText> : null}
       {editing ? stages.map((stage, at) => (
         <AppCard key={at} style={{ gap: space.md }}>
-          <AppInput label={t('pt.stageName', { number: at + 1 })} value={stage.name} onChangeText={(name) => change(at, { name })} />
+          <AppInput required label={t('pt.stageName', { number: at + 1 })} value={stage.name} onChangeText={(name) => change(at, { name })} />
           <ChoiceChips group={t('rep.col.basis')} value={stage.basis} onChange={(basis) => change(at, { basis })} options={[{ id: 'original_result', label: t('pt.original_result') }, { id: 'remaining_result', label: t('pt.remaining_result') }]} />
           <ChoiceChips group={t('rep.col.method')} value={stage.method} onChange={(method) => change(at, { method })} options={[{ id: 'percentage', label: t('rep.code.percentage') }, { id: 'equal_split', label: t('rep.code.equal_split') }]} />
           {stage.members.map((member, index) => (
             <View key={index} style={{ gap: space.sm }}>
-              <SelectInput searchable label={`${t('accounts.partner')} ${at + 1}.${index + 1}`} value={member.partnerId} options={partners.filter((item) => item.id === member.partnerId || !stage.members.some((other) => other.partnerId === item.id))} onChange={(partnerId) => change(at, { members: stage.members.map((other, i) => (i === index ? { ...other, partnerId } : other)) })} />
-              {stage.method === 'percentage' ? <AppInput label={`${t('rep.col.percentage')} ${at + 1}.${index + 1}`} value={member.percent} keyboardType="decimal-pad" onChangeText={(percent) => change(at, { members: stage.members.map((other, i) => (i === index ? { ...other, percent } : other)) })} /> : null}
+              <SelectInput required searchable label={`${t('accounts.partner')} ${at + 1}.${index + 1}`} value={member.partnerId} options={partners.filter((item) => item.id === member.partnerId || !stage.members.some((other) => other.partnerId === item.id))} onChange={(partnerId) => change(at, { members: stage.members.map((other, i) => (i === index ? { ...other, partnerId } : other)) })} />
+              {stage.method === 'percentage' ? <AppInput required label={`${t('rep.col.percentage')} ${at + 1}.${index + 1}`} value={member.percent} keyboardType="decimal-pad" onChangeText={(percent) => change(at, { members: stage.members.map((other, i) => (i === index ? { ...other, percent } : other)) })} /> : null}
               {stage.members.length > 1 ? <AppButton label={`${t('pt.removePartner')} ${at + 1}.${index + 1}`} variant="ghost" onPress={() => change(at, { members: stage.members.filter((_, i) => i !== index) })} /> : null}
             </View>
           ))}
@@ -210,7 +214,7 @@ export function SchemeScreen({ id }: { id: string }) {
           <AppButton label={t('pt.addStage')} variant="secondary" onPress={() => setDraft([...stages, blankStage()])} />
           <AppButton label={t('pt.saveStages')} loading={write.isPending} disabled={draft === null || !stagesComplete(stages) || write.isPending} onPress={() => write.mutate({ method: 'PUT', path: `/accounting/distribution-scheme-versions/${String(latest.id)}/stages`, body: { stages: stagesPayload(stages) } })} />
           <AppCard style={{ gap: space.md }}>
-            <DateField label={t('rep.col.effective_from')} value={from} onChange={setFrom} />
+            <DateField required label={t('rep.col.effective_from')} value={from} onChange={setFrom} />
             <DateField label={t('rep.col.effective_to')} value={to} onChange={setTo} />
             <AppButton label={t('pt.activate')} variant="secondary" disabled={!from || draft !== null || saved.length === 0 || write.isPending} onPress={() => setConfirming(true)} />
           </AppCard>
@@ -229,7 +233,7 @@ export function SchemeScreen({ id }: { id: string }) {
           <SectionHeader title={t('pt.preview')} />
           <AppCard style={{ gap: space.md }}>
             <AppText variant="caption" muted>{t('pt.previewNote')}</AppText>
-            <AppInput label={t('rep.col.input_amount')} value={amount} onChangeText={setAmount} keyboardType="numbers-and-punctuation" />
+            <AppInput required label={t('rep.col.input_amount')} value={amount} onChangeText={setAmount} keyboardType="numbers-and-punctuation" />
             <AppInput label={t('pt.periodLabel')} value={label} onChangeText={setLabel} />
             <Problem error={preview.error} />
             <AppButton label={t('pt.calculate')} loading={preview.isPending} disabled={!/^-?\d+(\.\d{1,2})?$/.test(amount.trim()) || preview.isPending} onPress={() => preview.mutate()} />

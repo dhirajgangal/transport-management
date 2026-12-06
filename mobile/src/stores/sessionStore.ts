@@ -1,6 +1,8 @@
 import { trackingFlag } from '@/gps/queue';
 import { create } from 'zustand';
 
+import { usePreferenceStore } from '@/stores/preferenceStore';
+
 import { getMe, login as loginRequest, logout as logoutRequest, selectMembership, updatePreferences } from '@/api/auth';
 import type { ClassifiedError } from '@/api/errors';
 import { classifyHttpError, shouldEndSession } from '@/api/errors';
@@ -86,6 +88,8 @@ async function finishWithMemberships(
   memberships: Membership[],
   active: Membership | null,
 ): Promise<void> {
+  const picked = usePreferenceStore.getState().deviceLocale;
+  if (picked) user = { ...user, locale: picked };
   let resolved = active;
   if (!resolved && memberships.length === 1 && isKnownRole(memberships[0].role)) {
     const selected = await selectMembership(api, memberships[0].company.id);
@@ -218,7 +222,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
   },
   applyUser(user) {
-    set({ user });
+    const picked = usePreferenceStore.getState().deviceLocale;
+    set({ user: picked ? { ...user, locale: picked } : user });
   },
   async restore() {
     set({ booting: true });
@@ -250,7 +255,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           try {
             transitionIdentity({ userId: cached.user.id, companyId: cached.active.company.id });
             await reactivatePending(cached.user.id, cached.active.company.id);
-            set({ booting: false, sessionCoherent: true, destination: 'home', offlineSession: true, ...cached });
+            const picked = usePreferenceStore.getState().deviceLocale;
+            set({ booting: false, sessionCoherent: true, destination: 'home', offlineSession: true, ...cached, user: picked ? { ...cached.user, locale: picked } : cached.user });
           } finally {
             releaseProtectedWork();
           }

@@ -2,7 +2,7 @@ import { migrate, type SqlExecutor, type SqlValue } from '@/database/migrate';
 import { flushPoints, pendingPoints, pointPayload, queuePoint, readState, writeState } from '@/gps/queue';
 import { project } from '@/features/tracking/RouteMap';
 
-const { DatabaseSync } = require('node:sqlite') as {
+const { DatabaseSync } = jest.requireActual('node:sqlite') as {
   DatabaseSync: new (path: string) => { exec(sql: string): void; prepare(sql: string): { run(...p: SqlValue[]): void; all(...p: SqlValue[]): unknown[] } };
 };
 

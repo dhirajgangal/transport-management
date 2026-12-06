@@ -52,7 +52,7 @@ export function SubscriptionScreen() {
   const error = current.error as ClassifiedError | null;
 
   return (
-    <AppScreen scroll header={{ title: t('subscription.title'), subtitle: t('subscription.subtitle'), icon: 'subscription' }}>
+    <AppScreen art="subscription" scroll header={{ title: t('subscription.title'), subtitle: t('subscription.subtitle'), icon: 'subscription' }}>
       {!canRead ? <StateCard icon="lock" title={t('subscription.title')} body={t('subscription.driverBlocked')} /> : null}
       {canRead && current.isLoading ? <SkeletonLoader variant="detail" rows={2} /> : null}
       {canRead && error ? (error.kind === 'forbidden' ? <PermissionDeniedState /> : <ErrorState onRetry={() => void current.refetch()} />) : null}
@@ -133,7 +133,7 @@ function StatusCard({ subscription }: { subscription: Subscription }) {
   const end = trial ? subscription.trial_ends_at : subscription.current_period_end;
   const left = daysLeft(end);
   return (
-    <AppCard style={{ gap: space.md }}>
+    <AppCard variant="premium" style={{ gap: space.md }}>
       <AppText variant="heading">{subscription.plan_name ?? t('subscription.title')}</AppText>
       <StatusBadge label={valueLabel(t, subscription.status)} tone={statusTone(subscription.status)} />
       <FactRows

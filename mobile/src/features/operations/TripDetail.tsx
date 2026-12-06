@@ -1,3 +1,4 @@
+import { FieldLabel, RequiredCheck } from '@/components/FieldParts';
 import { valueLabel } from '@/features/shared/labels';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useState } from 'react';
@@ -281,7 +282,7 @@ export function TripDetail({ id }: { id: number }) {
       footer={primary ? <AppButton label={t(actionLabelKey[primary])} trailing="›" onPress={() => open(primary)} /> : undefined}
       refreshControl={<RefreshControl {...refreshColors} refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} />}
     >
-      <AppCard style={{ gap: space.md }}>
+      <AppCard variant="premium" style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <AppText variant="heading" style={{ flex: 1 }}>{route || t('ops.noRoute')}</AppText>
           <StatusBadge label={statusLabelKey ? t(statusLabelKey) : status} tone={tripStatusTone(status)} />
@@ -327,14 +328,14 @@ export function TripDetail({ id }: { id: number }) {
       {editable && (manage || role === 'driver') ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => { setEditingLoad(null); open('load'); }} /> : null}
 
       <StopsSection tripId={id} loads={loads} options={options.data} canWrite={manage && editable} onDirty={setSheetDirty} />
-      {role === 'driver' ? <AppButton label={t('stops.title')} icon="trip" variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/stops`)} /> : null}
+      {role === 'driver' ? <AppButton label={t('stops.title')} icon="route" variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/stops`)} /> : null}
 
       {role === 'driver' ? (
         <TileGrid
           columns={2}
           tiles={[
-            { key: 'diesel', label: t('ops.addDiesel'), image: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) },
-            { key: 'expense', label: t('ops.addExpense'), image: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) },
+            { key: 'diesel', label: t('ops.addDiesel'), art: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) },
+            { key: 'expense', label: t('ops.addExpense'), art: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) },
           ]}
         />
       ) : (
@@ -537,6 +538,7 @@ export function TripDetail({ id }: { id: number }) {
       {guard.dialog}
       <ActionSheet action={payAction} onClose={() => setPayAction(null)} onDone={() => client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'driver-pay') })} />
 
+      <RequiredCheck notice={notice}>
       <BottomSheet
         visible={sheet === 'advance' && manage && commercial}
         title={t('ops.recordAdvance')}
@@ -560,9 +562,9 @@ export function TripDetail({ id }: { id: number }) {
         }
       >
         <FilterBar value={advanceKind} onChange={setAdvanceKind} options={[{ id: 'initial', label: t('ops.initial') }, { id: 'additional', label: t('ops.additional') }]} />
-        <AppInput label={t('ops.advanceAmount')} value={advanceAmount} onChangeText={setAdvanceAmount} keyboardType="decimal-pad" />
-        <DateField label={t('ops.advanceDate')} value={advanceDate} onChange={setAdvanceDate} />
-        <AppText variant="label">{t('ops.paymentMode')}</AppText>
+        <AppInput required label={t('ops.advanceAmount')} value={advanceAmount} onChangeText={setAdvanceAmount} keyboardType="decimal-pad" />
+        <DateField required label={t('ops.advanceDate')} value={advanceDate} onChange={setAdvanceDate} />
+        <FieldLabel required label={t('ops.paymentMode')} />
         <FilterBar value={advanceMode} onChange={setAdvanceMode} options={['cash', 'online', 'other'].map((id) => ({ id, label: valueLabel(t, id) }))} />
         <ConfirmationDialog
           visible={confirmingAdvance}
@@ -590,6 +592,7 @@ export function TripDetail({ id }: { id: number }) {
           }}
         />
       </BottomSheet>
+      </RequiredCheck>
     </AppScreen>
   );
 

@@ -12,14 +12,12 @@ export function KitIcon({
   color: string;
 }) {
   const icon = kitIcons[name];
+  // The driver glyph is narrow and open, so at the same box it reads smaller than its neighbours.
+  const drawn = name === 'driver' ? Math.round(size * 1.25) : size;
   return (
-    <Svg width={size} height={size} viewBox={icon.view}>
-      {/* The kit's 24-unit icons are line drawings; the others are filled shapes. */}
-      {icon.view === '0 0 24 24' ? (
-        <Path d={icon.d} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-      ) : (
-        <Path fill={color} d={icon.d} />
-      )}
+    <Svg width={drawn} height={drawn} viewBox={icon.view} accessible={false}>
+      {/* Every icon is a filled shape. Those drawn for this app cut their openings with the even-odd rule. */}
+      <Path fill={color} fillRule={'rule' in icon ? icon.rule : undefined} d={icon.d} />
     </Svg>
   );
 }

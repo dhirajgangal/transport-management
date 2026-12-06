@@ -1,32 +1,51 @@
-import { useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useCallback, useRef, useState, useEffect } from 'react';
+import { Keyboard, BackHandler, Platform } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
+import { Illustration } from '@/components/Illustration';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
+import { FormError } from '@/components/FormError';
 import { AppScreen } from '@/components/AppScreen';
-import { AppText } from '@/components/AppText';
 import { ListGroup, ListItem } from '@/components/ListItem';
 import { PasswordInput } from '@/components/PasswordInput';
 import type { ClassifiedError } from '@/api/errors';
 import { loginSchema, type LoginFormValues } from '@/features/auth/loginSchema';
 import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
 import { secureStore } from '@/security/secureStore';
+import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSessionStore } from '@/stores/sessionStore';
-import { useTheme } from '@/theme/ThemeProvider';
-import { radius, space } from '@/theme/tokens';
-
-const truck = require('../../../assets/kit/highway-truck.png') as number;
+import { space } from '@/theme/tokens';
 
 export function LoginScreen() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const router = useRouter();
+  const role = usePreferenceStore((state) => state.role);
+  // The drawing steps back while the keyboard is up, so both fields stay in view.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  // Back from sign-in always means "pick another role", whatever opened this screen.
+  const toRole = useCallback(() => router.dismissTo('/role'), [router]);
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        toRole();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [toRole]),
+  );
   const signIn = useSessionStore((state) => state.signIn);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -60,7 +79,7 @@ export function LoginScreen() {
     } catch (error) {
       const classified = error as ClassifiedError;
       if (classified.kind === 'validation') {
-        setFormError(classified.fieldErrors.login?.[0] ?? t('auth.invalid'));
+        setFormError(t('auth.invalid'));
         return;
       }
       if (classified.kind === 'account_inactive') {
@@ -84,13 +103,11 @@ export function LoginScreen() {
   return (
     <AppScreen
       scroll
-      // Sign-in is a root screen: there is no signed-out screen to return to.
-      header={{ title: t('auth.loginTitle'), subtitle: t('auth.loginSubtitle'), back: false }}
+      center
+      header={{ title: role ? t('start.loginTitle', { role: t(`team.role_${role}`) }) : t('auth.loginTitle'), subtitle: t('auth.loginSubtitle'), onBack: toRole }}
       footer={<AppButton label={t('auth.submit')} trailing="›" loading={submitting} onPress={submit} />}
     >
-      <View style={{ borderRadius: radius.hero, overflow: 'hidden', backgroundColor: colors.soft }}>
-        <Image source={truck} contentFit="cover" accessible={false} style={{ width: '100%', height: 132 }} />
-      </View>
+      <Illustration scene={role === 'driver' ? 'loginDriver' : role === 'office_staff' ? 'loginStaff' : 'loginOwner'} size={typing ? 'compact' : 'lead'} />
       <AppCard style={{ gap: space.lg }}>
         <Controller
           control={control}
@@ -125,13 +142,10 @@ export function LoginScreen() {
             />
           )}
         />
-        {formError ? (
-          <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{formError}</AppText>
-        ) : null}
+        <FormError text={formError} />
       </AppCard>
       <ListGroup>
         <ListItem icon="lock" title={t('auth.forgot')} onPress={() => router.push('/forgot-password')} />
-        <ListItem icon="profile" title={t('saas.createAccount')} subtitle={t('saas.createAccountHint')} onPress={() => router.push('/register')} />
       </ListGroup>
     </AppScreen>
   );

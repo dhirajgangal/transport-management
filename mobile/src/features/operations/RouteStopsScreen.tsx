@@ -58,7 +58,7 @@ export function RouteStopsScreen({ tripId }: { tripId: number }) {
     <AppScreen scroll header={header}>
       {stops.isLoading ? <SkeletonLoader rows={3} /> : null}
       {stops.isError ? <ErrorState onRetry={() => { void stops.refetch(); }} /> : null}
-      {stops.isSuccess && rows.length === 0 ? <EmptyState title={t('ops.noStops')} body={t('stops.note')} /> : null}
+      {stops.isSuccess && rows.length === 0 ? <EmptyState scene="trips" title={t('ops.noStops')} body={t('stops.note')} /> : null}
       {rows.map((stop) => <StopCard key={textOf(stop, 'id')} tripId={tripId} stop={stop} canRecord={canRecord} queryKey={key} />)}
       <InfoNote text={t(canRecord ? 'stops.recordNote' : 'stops.note')} />
     </AppScreen>

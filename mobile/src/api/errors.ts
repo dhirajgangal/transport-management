@@ -1,3 +1,4 @@
+import { errorMessage, localizeFieldErrors } from '@/api/errorMessages';
 import i18n from '@/i18n';
 export type ErrorKind =
   | 'unauthenticated'
@@ -99,7 +100,7 @@ export function classifyHttpError(input: {
       kind: 'cancelled',
       status: input.status,
       code: 'cancelled',
-      message: 'Request cancelled.',
+      message: errorMessage('cancelled', 'cancelled', null, 'Request cancelled.'),
       fieldErrors: {},
       requestId,
     };
@@ -109,7 +110,7 @@ export function classifyHttpError(input: {
       kind: 'timeout',
       status: input.status,
       code: 'timeout',
-      message: 'Request timed out.',
+      message: errorMessage('timeout', 'timeout', null, 'Request timed out.'),
       fieldErrors: {},
       requestId,
     };
@@ -119,7 +120,7 @@ export function classifyHttpError(input: {
       kind: input.deviceOnline === false ? 'offline' : 'network',
       status: null,
       code: input.deviceOnline === false ? 'offline' : 'network',
-      message: 'Network request failed.',
+      message: errorMessage(input.deviceOnline === false ? 'offline' : 'network', '', null, 'Network request failed.'),
       fieldErrors: {},
       requestId,
     };
@@ -127,41 +128,43 @@ export function classifyHttpError(input: {
 
   const body = isRecord(input.body) ? (input.body as ErrorBody) : {};
   const code = body.error?.code ?? '';
-  const fieldErrors = {
+  const fieldErrors = localizeFieldErrors({
     ...normalizeDetails(body.error?.details),
     ...normalizeFieldErrors(body.errors),
-  };
-  const message = body.error?.message ?? body.message ?? 'Request failed.';
+  });
+  const status = input.status;
+  const serverMessage = body.error?.message ?? body.message;
+  const say = (kind: ErrorKind) => errorMessage(kind, code, status, serverMessage);
 
   if (input.status === 401 || code === 'unauthenticated') {
-    return { kind: 'unauthenticated', status: input.status, code: code || 'unauthenticated', message, fieldErrors, requestId };
+    return { kind: 'unauthenticated', status: input.status, code: code || 'unauthenticated', message: say('unauthenticated'), fieldErrors, requestId };
   }
   if (code === 'account_inactive') {
-    return { kind: 'account_inactive', status: input.status, code, message, fieldErrors, requestId };
+    return { kind: 'account_inactive', status: input.status, code, message: say('account_inactive'), fieldErrors, requestId };
   }
   if (isSubscriptionCode(code)) {
     // Say it in the reader's language: every form shows this message as it is.
     return { kind: 'subscription', status: input.status, code, message: i18n.t(subscriptionMessage(code)), fieldErrors, requestId };
   }
   if (input.status === 403) {
-    return { kind: 'forbidden', status: input.status, code: code || 'forbidden', message, fieldErrors, requestId };
+    return { kind: 'forbidden', status: input.status, code: code || 'forbidden', message: say('forbidden'), fieldErrors, requestId };
   }
   if (input.status === 404) {
-    return { kind: 'not_found', status: input.status, code: code || 'not_found', message, fieldErrors, requestId };
+    return { kind: 'not_found', status: input.status, code: code || 'not_found', message: say('not_found'), fieldErrors, requestId };
   }
   if (input.status === 409) {
-    return { kind: 'conflict', status: input.status, code: code || 'conflict', message, fieldErrors, requestId };
+    return { kind: 'conflict', status: input.status, code: code || 'conflict', message: say('conflict'), fieldErrors, requestId };
   }
   if (input.status === 422) {
-    return { kind: 'validation', status: input.status, code: code || 'validation', message, fieldErrors, requestId };
+    return { kind: 'validation', status: input.status, code: code || 'validation', message: say('validation'), fieldErrors, requestId };
   }
   if (input.status === 429) {
-    return { kind: 'rate_limited', status: input.status, code: code || 'rate_limited', message, fieldErrors, requestId };
+    return { kind: 'rate_limited', status: input.status, code: code || 'rate_limited', message: say('rate_limited'), fieldErrors, requestId };
   }
   if (input.status >= 500) {
-    return { kind: 'server', status: input.status, code: code || 'server', message, fieldErrors, requestId };
+    return { kind: 'server', status: input.status, code: code || 'server', message: say('server'), fieldErrors, requestId };
   }
-  return { kind: 'server', status: input.status, code: code || 'request_failed', message, fieldErrors, requestId };
+  return { kind: 'server', status: input.status, code: code || 'request_failed', message: say('server'), fieldErrors, requestId };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

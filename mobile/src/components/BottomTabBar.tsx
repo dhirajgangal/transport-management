@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppText } from '@/components/AppText';
+import { CountBadge } from '@/components/CountBadge';
 import { GlassSurface } from '@/components/GlassSurface';
 import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -18,11 +20,12 @@ export function BottomTabBar({
   active,
   onChange,
 }: {
-  tabs: { id: string; label: string; icon: KitIconName }[];
+  tabs: { id: string; label: string; icon: KitIconName; badge?: number }[];
   active: string;
   onChange: (id: string) => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
@@ -61,12 +64,16 @@ export function BottomTabBar({
           <AnimatedPressable
             key={tab.id}
             accessibilityRole="tab"
+            accessibilityLabel={tab.badge ? `${tab.label}, ${t('saas.unreadCount', { count: tab.badge })}` : tab.label}
             accessibilityState={{ selected }}
             feedback={selected ? undefined : 'selection'}
             onPress={() => onChange(tab.id)}
             style={{ flex: 1, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center', paddingVertical: space.xs, gap: 2 }}
           >
-            <KitIcon name={tab.icon} size={22} color={color} />
+            <View>
+              <KitIcon name={tab.icon} size={22} color={color} />
+              <CountBadge count={tab.badge ?? 0} />
+            </View>
             <AppText variant="tab" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color }}>
               {tab.label}
             </AppText>

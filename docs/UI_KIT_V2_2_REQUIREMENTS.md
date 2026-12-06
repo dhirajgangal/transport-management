@@ -81,7 +81,7 @@ Until those assets exist, frontend work uses V2.1 nearest references listed per 
 |----|----------|-----------|
 | B-MILE-01 | Preferred fuel measurement method | Method picker stays without default |
 | B-MILE-02 | Cross-month fuel allocation | Period report keeps "completed-trip period" banner |
-| B-05 / BR-11 | Driver earnings/salary visibility | Driver compensation/advance screens limited |
+| ~~B-05 / BR-11~~ | Resolved (ADR-071): driver visibility unchanged | Design-only earnings figure deferred, not a mandatory release requirement |
 | B-11 | Historical advance settlement evidence | Settlement shows missing-evidence warning |
 | B-19 | Cash Credit shared interest allocation | No allocation UI |
 | B-20 | Online toll banking mechanism | Online toll is "recorded payment" only |

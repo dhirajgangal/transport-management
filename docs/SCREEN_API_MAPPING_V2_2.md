@@ -123,7 +123,7 @@ Role abbreviations: **O** owner, **S** office staff, **D** driver, **PA** platfo
 - **States:** timeline of effective-dated rows; empty → "No structure recorded".
 - **Validation:** effective ranges must not overlap (server); salaried needs monthly salary.
 - **L10n:** `compensation.profile.*`
-- **Blocked:** driver self-view of salary pending BR-11 / B-05.
+- **Visibility (decided, ADR-071):** driver access stays as currently enforced; nothing is widened.
 
 ### M22-DC-03 · Trip compensation (inclusive days) · UPDATED (V2.1 `company/compensation-approval`)
 - **App / roles:** Mobile · O full, S enter · **Nav:** Trip detail › Compensation
@@ -154,7 +154,8 @@ Role abbreviations: **O** owner, **S** office staff, **D** driver, **PA** platfo
 - **Shows:** eligible days (inclusive), applicable rate, calculated amount — per ADR-037. No company profit, freight totals or other drivers.
 - **Offline:** **online-only** (compensation entry is not in the sync allowlist). Show disabled CTA with "Needs internet".
 - **L10n:** `driver.compensation.*`
-- **Blocked:** offline entry; production display of earnings pending B-05.
+- **Blocked:** offline entry.
+- **Deferred (ADR-071):** the design-only earnings figure. It has no approved calculation rule and is not a mandatory release requirement.
 
 ### M22-DC-06 · Monthly salary accrual and payment · UPDATED (V2.1 `company/salary-entry`)
 - **App / roles:** Mobile · O · **Nav:** Accounting › Driver salary › Entry
@@ -190,7 +191,7 @@ Role abbreviations: **O** owner, **S** office staff, **D** driver, **PA** platfo
 - **App / roles:** Mobile · D own · **Nav:** Driver › Active trip › Advance
 - **Endpoints:** ✅ `GET /trips/{trip}/advances`
 - **Offline:** read cache (advance *issue* by staff is queueable via `trip_advance.create`; driver only views).
-- **Blocked:** settlement preview for drivers until driver access to `GET /trips/{trip}/advance-settlement` is verified (B-05/B-11).
+- **Blocked:** settlement preview for drivers until driver access to `GET /trips/{trip}/advance-settlement` is verified; historical settlement evidence (B-11). Driver visibility itself is decided (ADR-071).
 - **L10n:** `driver.advance.*`
 
 ## Mobile — Daily vehicle expenses

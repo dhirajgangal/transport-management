@@ -69,7 +69,7 @@ export function LedgerScreen({ side, initialId = '' }: { side: 'party' | 'pump';
     queryFn: async ({ signal }) => recordOf((await loadObject(`/accounting/parties/${selected}/outstanding`, signal)).outstanding),
     retry: false,
   });
-  const header = { title: side === 'party' ? t('accounts.partyLedger') : t('accounts.pumpLedger'), fallback: '/(app)/accounts' as const, icon: 'reports' as const };
+  const header = { title: side === 'party' ? t('accounts.partyLedger') : t('accounts.pumpLedger'), fallback: '/(app)/accounts' as const, icon: side === 'party' ? 'party-ledger' as const : 'pump-ledger' as const };
   if (!allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -101,7 +101,7 @@ export function LedgerScreen({ side, initialId = '' }: { side: 'party' | 'pump';
             label={t(side === 'party' ? 'accounts.outstanding' : 'accounts.payables')}
             value={formatInr(textOf(statement, side === 'party' ? 'outstanding_receivables' : 'outstanding_payable'))}
           />
-          <AppCard>
+          <AppCard variant="premium">
             <FactRows facts={[
               ...(side === 'party' && from ? [{ label: t('ledger.broughtForward'), value: formatInr(textOf(statement, 'opening_balance')) }] : []),
               { label: t('accounts.closing'), value: formatInr(textOf(statement, side === 'party' ? 'closing_balance' : 'closing_payable_balance')) },
@@ -138,7 +138,7 @@ export function LedgerScreen({ side, initialId = '' }: { side: 'party' | 'pump';
             </>
           ) : null}
           <SectionHeader title={t('accounts.transactions')} />
-          {matching.length === 0 ? <EmptyState title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
+          {matching.length === 0 ? <EmptyState scene={side === 'party' ? 'partyLedger' : 'pumpLedger'} plain title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
           {matching.length > 0 ? (
             <ListGroup>
               {matching.slice(0, shown).map((row, index) => (

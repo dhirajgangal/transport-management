@@ -1,3 +1,4 @@
+import { useUnreadNotices } from '@/features/support/useUnreadNotices';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -15,13 +16,14 @@ export function SettingsScreen() {
   const router = useRouter();
   const locale = usePreferenceStore((state) => state.locale);
   const theme = usePreferenceStore((state) => state.theme);
+  const unread = useUnreadNotices();
   // Notices and tickets are the company's, so the server refuses them to a driver.
   const driver = useSessionStore((state) => state.active?.role === 'driver');
 
-  const rows: { key: string; icon: KitIconName; title: string; subtitle: string; onPress?: () => void }[] = [
+  const rows: { key: string; badge?: number; icon: KitIconName; title: string; subtitle: string; onPress?: () => void }[] = [
     { key: 'language', icon: 'language', title: t('profile.language'), subtitle: t(languageNames[locale]), onPress: () => router.push('/language') },
-    { key: 'appearance', icon: 'dark-mode', title: t('profile.appearance'), subtitle: t(themeNames[theme]), onPress: () => router.push('/theme') },
-    { key: 'notifications', icon: 'notifications', title: t('profile.notifications'), subtitle: driver ? t('devices.officeOnly') : t('saas.inAppOnly'), onPress: driver ? undefined : () => router.push('/(app)/notifications') },
+    { key: 'appearance', icon: 'sun-moon', title: t('profile.appearance'), subtitle: t(themeNames[theme]), onPress: () => router.push('/theme') },
+    { key: 'notifications', badge: unread, icon: 'notifications', title: t('profile.notifications'), subtitle: driver ? t('devices.officeOnly') : t('saas.inAppOnly'), onPress: driver ? undefined : () => router.push('/(app)/notifications') },
     { key: 'help', icon: 'support', title: t('profile.help'), subtitle: driver ? t('devices.officeOnly') : t('saas.supportSubtitle'), onPress: driver ? undefined : () => router.push('/(app)/support') },
   ];
 
@@ -32,6 +34,7 @@ export function SettingsScreen() {
           <ListItem
             key={row.key}
             icon={row.icon}
+            badge={row.badge}
             title={row.title}
             subtitle={row.subtitle}
             onPress={row.onPress}

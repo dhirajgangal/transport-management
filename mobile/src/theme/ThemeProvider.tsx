@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
 
+import { paintNavigationBar } from '@/theme/systemBars';
 import { colorsFor, resolveScheme, type ColorSchemeName, type ThemeColors, type ThemePreference } from '@/theme/tokens';
 
 type ThemeValue = {
@@ -28,6 +29,7 @@ export function ThemeProvider({
     Appearance.setColorScheme?.(preference === 'system' ? 'unspecified' : preference);
   }, [preference]);
   const scheme = resolveScheme(preference, system === 'dark' ? 'dark' : 'light');
+  useEffect(() => paintNavigationBar(scheme), [scheme]);
   const value: ThemeValue = { scheme, colors: colorsFor(scheme), preference };
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

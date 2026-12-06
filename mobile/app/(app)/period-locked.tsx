@@ -12,10 +12,10 @@ export default function PeriodLockedRoute() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(app)/home'));
   return (
     <AppScreen
-      header={{ title: t('periodLocked.title'), fallback: '/(app)/home', icon: 'reports' }}
+      header={{ title: t('periodLocked.title'), fallback: '/(app)/home', icon: 'lock' }}
       footer={<AppButton label={t('periodLocked.back')} trailing="›" onPress={back} />}
     >
-      <StateCard icon="document" title={t('periodLocked.title')} body={t('periodLocked.body')} />
+      <StateCard icon="lock" title={t('periodLocked.title')} body={t('periodLocked.body')} />
     </AppScreen>
   );
 }

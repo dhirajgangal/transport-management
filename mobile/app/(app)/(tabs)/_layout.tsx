@@ -1,3 +1,4 @@
+import { useUnreadNotices } from '@/features/support/useUnreadNotices';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +11,7 @@ export default function RootTabs() {
   const { t } = useTranslation();
   const role = useSessionStore((state) => state.active?.role ?? '');
   const allowed = new Set(tabsForRole(role));
+  const unread = useUnreadNotices();
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
@@ -22,6 +24,8 @@ export default function RootTabs() {
               id: route.key,
               label: t(tabLabelKey(route.name as AppTab, role)),
               icon: tabIcon(route.name as AppTab, role),
+              // Notices are listed under More; a driver has none, so their count stays zero.
+              badge: route.name === 'more' ? unread : 0,
             }))}
           onChange={(id) => navigateToTab(id)}
         />

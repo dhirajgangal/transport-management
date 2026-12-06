@@ -1,11 +1,12 @@
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { fontFor } from '@/components/AppText';
 import { Glyph } from '@/components/Glyph';
 import { KitIcon } from '@/components/KitIcon';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { iconSize, layout, radius, space, touchTarget } from '@/theme/tokens';
+import { iconSize, layout, radius, space, touchTarget, typography } from '@/theme/tokens';
 
 export function SearchField({
   label,
@@ -35,12 +36,12 @@ export function SearchField({
         keyboardAppearance={scheme}
         autoCorrect={false}
         returnKeyType="search"
-        style={{ flex: 1, minHeight: layout.fieldHeight, color: colors.text, fontSize: 16, fontFamily: fontFor(locale, 'regular') }}
+        style={{ flex: 1, minHeight: layout.fieldHeight, color: colors.text, fontSize: typography.input.fontSize, fontFamily: fontFor(locale, 'regular') }}
       />
       {clear ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={clear.label} onPress={clear.onPress} style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
+        <AnimatedPressable accessibilityRole="button" accessibilityLabel={clear.label} onPress={clear.onPress} style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
           <Glyph name="close" size={iconSize.sm} color={colors.primaryText} />
-        </Pressable>
+        </AnimatedPressable>
       ) : null}
     </View>
   );

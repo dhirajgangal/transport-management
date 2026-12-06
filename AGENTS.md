@@ -70,6 +70,25 @@ Preserve design kits. Copy only required runtime assets into apps. Never treat s
 - PHPUnit is configured for `transportpro_testing` (MySQL InnoDB).
 - Force InnoDB (`DB_ENGINE=InnoDB`) — WAMP MySQL may default to MyISAM.
 
+## Local development environment (mandatory)
+
+Owner instruction of 5 December 2026. This is local development, not production. Development and manual testing use one persistent environment:
+
+| Service | Value |
+|---------|-------|
+| Laravel API | port 8000 |
+| Metro | port 8081 |
+| MySQL | port 3306, database `transportpro` |
+| Super Admin | port 5173 |
+
+- Do not create separate temporary APIs, Metro servers, manual-testing databases or Android users.
+- Use the owner's physical Android phone or emulator against this same environment.
+- Preserve existing companies, users and business records. Add clearly named QA records only when needed. Never reset, wipe or reseed `transportpro`.
+- Automated PHPUnit and destructive tests stay isolated in `transportpro_testing`.
+- Do not stop the owner's running development services when finished.
+- `mobile/.env` points at the emulator address; for a USB phone, start Metro with `EXPO_NO_DOTENV=1` and `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1`, and `adb reverse` ports 8000 and 8081. Do not edit `.env`.
+- The incident in `docs/admin-audit/DATABASE_INCIDENT.md` is still open: do not investigate or clean rows without the owner's instruction.
+
 ## Quality gates
 
 From `backend/`:

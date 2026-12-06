@@ -8,8 +8,10 @@ export const TOKEN_KEY = 'tp.bearer';
 export const DEVICE_KEY = 'tp.device';
 export const LOCALE_KEY = 'tp.locale';
 export const THEME_KEY = 'tp.theme';
-/** Set once the first-run introduction has been read or skipped. */
-export const INTRO_KEY = 'tp.intro';
+/** The role picked before sign-in. It only shapes the signed-out screens and is never sent as authority. */
+export const ROLE_KEY = 'tp.role';
+/** The language picked on this phone, kept across accounts. */
+export const DEVICE_LOCALE_KEY = 'tp.locale.device';
 
 export function createMemoryStore(): KeyValueStore {
   const values = new Map<string, string>();

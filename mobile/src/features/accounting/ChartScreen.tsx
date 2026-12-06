@@ -10,6 +10,7 @@ import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
@@ -49,19 +50,19 @@ export function ChartScreen() {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });
     },
   });
-  const header = { title: t('accounts.chart'), fallback: '/(app)/accounts' as const, icon: 'reports' as const };
+  const header = { title: t('accounts.chart'), fallback: '/(app)/accounts' as const, icon: 'chart-accounts' as const };
   if (!allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   const name = (row: Row) => (locale === 'en' ? '' : textOf(row, `name_${locale}`)) || textOf(row, 'name');
   const failure = readClassified(save.error)?.message;
   const kinds = KINDS.map((id) => ({ id, label: t(`cash.kind.${id}`) }));
   return (
-    <AppScreen scroll header={header} footer={manage && !draft ? <AppButton label={t('cash.add')} onPress={() => { save.reset(); setDraft({ code: '', name: '', kind: 'bank' }); }} /> : undefined}>
+    <AppScreen art="accounting" scroll header={header} footer={manage && !draft ? <AppButton label={t('cash.add')} onPress={() => { save.reset(); setDraft({ code: '', name: '', kind: 'bank' }); }} /> : undefined}>
       {failure ? <AppText accessibilityLiveRegion="polite">{failure}</AppText> : null}
       {draft ? (
         <AppCard style={{ gap: space.md }}>
           <ChoiceChips group={t('cash.kindLabel')} value={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} options={kinds} />
-          <AppInput label={t('cash.code')} autoCapitalize="characters" value={draft.code} onChangeText={(code) => setDraft({ ...draft, code })} />
-          <AppInput label={t('cash.name')} value={draft.name} onChangeText={(value) => setDraft({ ...draft, name: value })} />
+          <AppInput required label={t('cash.code')} autoCapitalize="characters" value={draft.code} onChangeText={(code) => setDraft({ ...draft, code })} />
+          <AppInput required label={t('cash.name')} value={draft.name} onChangeText={(value) => setDraft({ ...draft, name: value })} />
           <AppButton
             label={t('ops.save')}
             loading={save.isPending}
@@ -71,8 +72,11 @@ export function ChartScreen() {
           <AppButton label={t('common.cancel')} variant="secondary" onPress={() => setDraft(null)} />
         </AppCard>
       ) : null}
-      {accounts.isLoading ? <SkeletonLoader rows={4} /> : null}
-      {accounts.isError ? <ErrorState onRetry={() => { void accounts.refetch(); }} /> : null}
+      {/* Waiting, refused, failed and empty are different answers; none of them may leave a blank page. */}
+      {accounts.isPending ? <SkeletonLoader rows={4} /> : null}
+      {accounts.isError && readClassified(accounts.error)?.status === 403 ? <PermissionDeniedState onBack={() => router.back()} /> : null}
+      {accounts.isError && readClassified(accounts.error)?.status !== 403 ? <ErrorState onRetry={() => { void accounts.refetch(); }} /> : null}
+      {accounts.isSuccess && accounts.data.length === 0 && !draft ? <EmptyState icon="chart-accounts" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
       {(accounts.data ?? []).map((row) => {
         const kind = textOf(row, 'cash_kind');
         const markable = manage && !kind && row.classification === 'asset' && row.is_system === false && row.is_active === true && row.is_postable === true;

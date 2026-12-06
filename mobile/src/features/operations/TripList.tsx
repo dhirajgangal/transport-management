@@ -10,6 +10,7 @@ import { AppScreen } from '@/components/AppScreen';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { FilterBar } from '@/components/FilterBar';
+import { NoResultsState } from '@/components/NoResultsState';
 import { GroupedRow } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SearchField } from '@/components/SearchField';
@@ -24,12 +25,12 @@ import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 
 /** The trip tab. A driver is given their own trips only, by the API. */
-export function TripList() {
+export function TripList({ initialStatus }: { initialStatus?: string }) {
   const { t } = useTranslation();
   const refreshColors = useRefreshColors();
   const router = useRouter();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState(() => ((TRIP_STATUSES as readonly string[]).includes(initialStatus ?? '') ? initialStatus! : 'all'));
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search).trim();
   const allowed = authenticated && canReadTrips(permissions);
@@ -90,12 +91,11 @@ export function TripList() {
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
             {list.isSuccess && items.length === 0 ? (
-              <EmptyState
-                icon="trip"
-                title={t('ops.emptyTitle')}
-                body={t(term ? 'common.noMatch' : 'ops.tripsEmptyBody')}
-                action={manage && !term ? { label: t('ops.addTrip'), onPress: openNew } : undefined}
-              />
+              term || status !== 'all' ? (
+                <NoResultsState body={term ? t('common.noMatch') : undefined} onClear={() => { setSearch(''); setStatus('all'); }} />
+              ) : (
+                <EmptyState icon="trip" title={t('ops.emptyTitle')} body={t('ops.tripsEmptyBody')} />
+              )
             ) : null}
           </View>
         }

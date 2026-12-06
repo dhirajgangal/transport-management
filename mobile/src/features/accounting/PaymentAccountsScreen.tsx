@@ -63,11 +63,11 @@ export function PaymentAccountsScreen() {
   const status = (row: Row, next: 'active' | 'archived') => save.mutate({ method: 'PATCH', path: `/accounting/payment-accounts/${String(row.id)}`, body: { status: next } });
   const failure = readClassified(save.error)?.message;
   return (
-    <AppScreen scroll header={header} footer={manage && !draft ? <AppButton label={t('rep.addAccount')} onPress={() => { save.reset(); setDraft(EMPTY); }} /> : undefined}>
+    <AppScreen art="payments" scroll header={header} footer={manage && !draft ? <AppButton label={t('rep.addAccount')} onPress={() => { save.reset(); setDraft(EMPTY); }} /> : undefined}>
       {failure ? <AppText accessibilityLiveRegion="polite">{failure}</AppText> : null}
       {draft ? (
         <AppCard style={{ gap: space.md }}>
-          <AppInput label={t('rep.accountName')} value={draft.name} onChangeText={set('name')} />
+          <AppInput required label={t('rep.accountName')} value={draft.name} onChangeText={set('name')} />
           {draft.id === null ? (
             <>
               <ChoiceChips group={t('rep.accountType')} value={draft.account_type} onChange={(account_type) => setDraft({ ...draft, account_type, gl_account_id: '' })} options={[{ id: 'bank', label: t('rep.code.bank') }, { id: 'cash', label: t('rep.code.cash') }]} />

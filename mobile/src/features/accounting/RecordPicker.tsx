@@ -15,6 +15,7 @@ import { useTenantScope } from '@/session/useTenantScope';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatBusinessDate, formatInr } from '@/utils/money';
+import { layout } from '@/theme/tokens';
 
 type Row = Record<string, unknown>;
 
@@ -79,7 +80,9 @@ export function RecordPicker({
   parentId = '',
   vehicles,
   clearable = true,
+  required,
 }: {
+  required?: boolean;
   source: RecordSource;
   label: string;
   value: string;
@@ -123,8 +126,9 @@ export function RecordPicker({
     .filter(config.keep ?? (() => true))
     .map((row) => ({ id: String(row.id), label: config.label(row, format) }));
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: layout.labelGap }}>
       <SelectInput
+        required={required}
         searchable
         clearable={clearable}
         label={label}

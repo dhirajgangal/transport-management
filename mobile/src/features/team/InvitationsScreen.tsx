@@ -51,7 +51,7 @@ export function InvitationsScreen() {
   });
   const failure = readClassified(answer.error)?.message;
   return (
-    <AppScreen scroll header={{ title: t('team.invitations'), subtitle: t('team.invitationsSubtitle'), fallback: '/' as const, icon: 'profile' as const }}>
+    <AppScreen art="team" scroll header={{ title: t('team.invitations'), subtitle: t('team.invitationsSubtitle'), fallback: '/' as const, icon: 'team' as const }}>
       {invitations.isLoading ? <SkeletonLoader rows={2} /> : null}
       {invitations.isError ? <ErrorState onRetry={() => { void invitations.refetch(); }} /> : null}
       {invitations.isSuccess && invitations.data.length === 0 ? <AppText muted>{t('team.noInvitations')}</AppText> : null}

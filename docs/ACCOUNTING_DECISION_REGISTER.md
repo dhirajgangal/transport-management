@@ -47,7 +47,7 @@ Items confirmed by workbook formulas vs items requiring approval. Do not silentl
 | DR-A16 | Incomplete month worksheets | When is a month “final”? | 4F |
 | DR-A17 | Rounding remainder paisa | Which beneficiary gets ±0.01? | 4D |
 | DR-A18 | Group vs vehicle distribution exclusivity | Prevent double distribution how? | 4D |
-| DR-A20 | Driver earnings visibility | BR-11 — salary/advance/compensation display scope on mobile | Mobile |
+| DR-A20 | Driver earnings visibility | **Decided (Q14, ADR-071):** current driver visibility unchanged; no earnings calculation enabled | Done (visibility) |
 | DR-A07-H | Silak historical settlement evidence | Missing settlement evidence for imported advances | 4G |
 | DR-A21 | Compensation max days scope | **Resolved (ADR-037 + ADR-040):** no max; inclusive calendar days (departure+return) in company TZ; same-day = 1. | Done |
 | DR-A22 | Ticket fare terminology | **Resolved (ADR-037):** ટિકિટ ભાડું = home-to-truck travel (`ticket_fare`) | Done |

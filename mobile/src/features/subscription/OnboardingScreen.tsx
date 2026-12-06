@@ -62,6 +62,7 @@ export function OnboardingScreen() {
 
   return (
     <AppScreen
+      art="welcome"
       scroll
       header={{ title: t('saas.onboardingTitle'), subtitle: companyName }}
       footer={step === 1 ? <AppButton label={t('common.continue')} loading={busy} onPress={saveProfile} /> : <AppButton label={t('saas.goDashboard')} variant={current.data?.subscription ? 'primary' : 'secondary'} onPress={dashboard} />}

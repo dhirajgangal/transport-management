@@ -30,7 +30,7 @@ Existing design kits remain read-only. New screens are **future** requirements o
 | Vehicle mileage settings / warnings | Owner | 6.3 | Expected KM/L; low threshold |
 | Vehicle/monthly mileage reports | Owner, Staff | 6.3 | Weighted; actual≠estimated |
 | Loan / EMI log | Owner | 4E | |
-| Driver salary / advances | Owner; Staff limited; Driver own if approved | 4E | BR-11 |
+| Driver salary / advances | Owner; Staff limited; Driver own, as currently enforced | 4E | Visibility decided (ADR-071) |
 | Excel import preview/approve | Owner | 4G | |
 | Identity reconciliation queue | Owner | 4G / 3.1B | Z vs AT etc. |
 

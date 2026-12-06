@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -165,6 +166,7 @@ function StopSheet({ tripId, stop, nextSequence, places, loads, onClose, onSaved
   });
   const failure = notice || readClassified(save.error ?? remove.error)?.message;
   return (
+    <RequiredCheck notice={notice}>
     <BottomSheet
       visible
       title={t(stop ? 'ops.editStop' : 'ops.addStop')}
@@ -188,7 +190,7 @@ function StopSheet({ tripId, stop, nextSequence, places, loads, onClose, onSaved
       }
     >
       <FilterBar value={form.stop_type} onChange={set('stop_type')} options={(['load', 'unload', 'other'] as const).map((id) => ({ id, label: t(stopKey[id]) }))} />
-      <PlaceFields label={t('ops.stopPlace')} nameLabel={t('ops.stopPlaceName')} places={places} id={form.location_id} name={form.location_name_snapshot} onId={set('location_id')} onName={set('location_name_snapshot')} />
+      <PlaceFields required label={t('ops.stopPlace')} nameLabel={t('ops.stopPlaceName')} places={places} id={form.location_id} name={form.location_name_snapshot} onId={set('location_id')} onName={set('location_name_snapshot')} />
       {loads.length > 0 ? <SelectInput label={t('ops.stopForLoad')} value={form.trip_load_id} onChange={set('trip_load_id')} options={loads} /> : null}
       <AppInput label={t('ops.address')} value={form.address} onChangeText={set('address')} />
       <DateField label={t('ops.plannedOn')} value={form.planned_at} onChange={set('planned_at')} />
@@ -210,5 +212,6 @@ function StopSheet({ tripId, stop, nextSequence, places, loads, onClose, onSaved
         }}
       />
     </BottomSheet>
+    </RequiredCheck>
   );
 }

@@ -5,6 +5,8 @@ export const spring = {
   press: { damping: 18, stiffness: 320, mass: 0.6 },
   indicator: { damping: 20, stiffness: 260 },
   sheet: { damping: 24, stiffness: 240 },
+  /** A mark that has just appeared: one small overshoot. */
+  pop: { damping: 12, stiffness: 260 },
 } as const;
 
 export const pressScale = { button: 0.97, card: 0.985 } as const;

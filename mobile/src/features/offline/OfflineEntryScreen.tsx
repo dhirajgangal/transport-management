@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -147,7 +148,9 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
   };
 
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen
+      art="offline"
       scroll
       header={header}
       footer={
@@ -158,35 +161,35 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        {action === 'diesel' || action === 'odometer' || action === 'newTrip' ? <SelectInput label={t('ops.vehicle')} value={values.vehicleId} onChange={set('vehicleId')} options={vehicleOptions} emptyText={t('ops.noVehicle')} /> : null}
+        {action === 'diesel' || action === 'odometer' || action === 'newTrip' ? <SelectInput required={action !== 'newTrip' || Boolean(values.driverId)} label={t('ops.vehicle')} value={values.vehicleId} onChange={set('vehicleId')} options={vehicleOptions} emptyText={t('ops.noVehicle')} /> : null}
         {action === 'newTrip' ? (
           <>
-            <SelectInput label={t('ops.driver')} value={values.driverId} onChange={set('driverId')} options={(bootstrap.masters.drivers ?? []).map((driver) => ({ id: String(driver.id), label: driver.name }))} />
-            <DateField label={t('ops.startDate')} value={values.date} onChange={set('date')} />
+            <SelectInput required={Boolean(values.vehicleId)} label={t('ops.driver')} value={values.driverId} onChange={set('driverId')} options={(bootstrap.masters.drivers ?? []).map((driver) => ({ id: String(driver.id), label: driver.name }))} />
+            <DateField required label={t('ops.startDate')} value={values.date} onChange={set('date')} />
           </>
         ) : null}
-        {action !== 'odometer' && action !== 'newTrip' ? <SelectInput label={action === 'diesel' ? t('sync.tripOptional') : t('accounts.pick.trip')} value={values.tripId} onChange={set('tripId')} options={tripOptions} emptyText={t('sync.noTrips')} /> : null}
+        {action !== 'odometer' && action !== 'newTrip' ? <SelectInput required={action !== 'diesel'} label={action === 'diesel' ? t('sync.tripOptional') : t('accounts.pick.trip')} value={values.tripId} onChange={set('tripId')} options={tripOptions} emptyText={t('sync.noTrips')} /> : null}
         {action === 'trip' && chosenTrip ? <InfoNote text={t(chosenTrip.status === 'assigned' ? 'sync.willStart' : 'sync.willComplete')} /> : null}
         {action === 'diesel' ? (
           <>
-            <SelectInput label={t('ops.pump')} value={values.pumpId} onChange={set('pumpId')} options={bootstrap.masters.fuel_pumps.map((pump) => ({ id: String(pump.id), label: pump.name }))} />
-            <AppInput label={t('ops.dieselLitres')} value={values.litres} onChangeText={set('litres')} keyboardType="decimal-pad" />
+            <SelectInput required label={t('ops.pump')} value={values.pumpId} onChange={set('pumpId')} options={bootstrap.masters.fuel_pumps.map((pump) => ({ id: String(pump.id), label: pump.name }))} />
+            <AppInput required label={t('ops.dieselLitres')} value={values.litres} onChangeText={set('litres')} keyboardType="decimal-pad" />
           </>
         ) : null}
         {action === 'load' ? (
           <>
-            <AppInput label={t('ops.origin')} value={values.origin} onChangeText={set('origin')} />
-            <AppInput label={t('ops.destination')} value={values.destination} onChangeText={set('destination')} />
+            <AppInput required label={t('ops.origin')} value={values.origin} onChangeText={set('origin')} />
+            <AppInput required label={t('ops.destination')} value={values.destination} onChangeText={set('destination')} />
           </>
         ) : null}
-        {action === 'trip' || action === 'diesel' || action === 'odometer' ? <AppInput label={t('ops.odometer')} value={values.odometer} onChangeText={set('odometer')} keyboardType="decimal-pad" /> : null}
+        {action === 'trip' || action === 'diesel' || action === 'odometer' ? <AppInput required={action !== 'trip'} label={t('ops.odometer')} value={values.odometer} onChangeText={set('odometer')} keyboardType="decimal-pad" /> : null}
         {action === 'expense' ? (
           <>
-            <SelectInput label={t('ops.category')} value={values.categoryId} onChange={set('categoryId')} options={bootstrap.masters.expense_categories.map((item) => ({ id: String(item.id), label: item.name }))} />
-            <AppInput label={t('ops.amount')} value={values.amount} onChangeText={set('amount')} keyboardType="decimal-pad" />
+            <SelectInput required label={t('ops.category')} value={values.categoryId} onChange={set('categoryId')} options={bootstrap.masters.expense_categories.map((item) => ({ id: String(item.id), label: item.name }))} />
+            <AppInput required label={t('ops.amount')} value={values.amount} onChangeText={set('amount')} keyboardType="decimal-pad" />
           </>
         ) : null}
-        {action === 'diesel' || action === 'expense' ? <DateField label={t('ops.entryDate')} value={values.date} onChange={set('date')} /> : null}
+        {action === 'diesel' || action === 'expense' ? <DateField required label={t('ops.entryDate')} value={values.date} onChange={set('date')} /> : null}
         {action === 'diesel' ? (
           <>
             <FilterBar value={values.payment} onChange={set('payment')} options={[{ id: 'cash', label: t('ops.cash') }, { id: 'credit', label: t('ops.credit') }]} />
@@ -214,5 +217,6 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
       <InfoNote text={t('sync.checkedOnSend')} />
       {guard.dialog}
     </AppScreen>
+    </RequiredCheck>
   );
 }

@@ -158,7 +158,7 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
         </ListGroup>
       )}
       {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
-      {facts.length > 0 ? <AppCard><FactRows facts={facts} /></AppCard> : null}
+      {facts.length > 0 ? <AppCard variant="premium"><FactRows facts={facts} /></AppCard> : null}
 
       {definition.kind === 'vehicle-groups' && !archived ? (
         <ListGroup>

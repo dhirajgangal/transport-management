@@ -17,6 +17,7 @@ import {
   resendSavedTransfer,
 } from './pendingTransfer';
 import type { SavedTransferView } from './useSavedTransfer';
+import { space } from '@/theme/tokens';
 
 type Dialog = 'send' | 'discard' | 'remove';
 
@@ -56,7 +57,7 @@ export function SavedTransferPanel({
   if (saved.state === 'loading') return <AppText muted>{t('common.loading')}</AppText>;
   if (saved.state === 'unavailable') {
     return (
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: space.md }}>
         <AppText>{t(`${text}StorageUnavailable`)}</AppText>
         <AppButton label={t('common.retry')} onPress={onRetry} />
       </View>
@@ -64,7 +65,7 @@ export function SavedTransferPanel({
   }
   if (saved.state === 'unreadable') {
     return (
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: space.md }}>
         <AppText>{t(`${text}Unreadable`)}</AppText>
         <AppButton label={t('accounts.transferRemoveRecord')} variant="secondary" disabled={guard.submitting} onPress={() => setDialog('remove')} />
         <ConfirmationDialog
@@ -100,9 +101,9 @@ export function SavedTransferPanel({
   };
 
   return (
-    <View style={{ gap: 12 }}>
-      <AppCard style={{ gap: 8 }}>
-        <AppText weight="bold" style={{ fontSize: 20 }}>{t(`${text}PendingTitle`)}</AppText>
+    <View style={{ gap: space.md }}>
+      <AppCard style={{ gap: space.sm }}>
+        <AppText variant="title">{t(`${text}PendingTitle`)}</AppText>
         <AppText muted>{t(`${text}PendingIntro`)}</AppText>
         <AppText weight="semibold">{summary}</AppText>
         <AppText muted>{`${t('accounts.transferLastSent')}: ${new Date(record.lastSentAt).toLocaleString()}`}</AppText>

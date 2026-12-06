@@ -1,3 +1,4 @@
+import type { KitIconName } from '@/components/KitIcon';
 import type { ReactNode } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppButton } from '@/components/AppButton';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
+import type { Scene } from '@/components/Illustration';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InfoNote } from '@/components/InfoNote';
@@ -27,6 +29,14 @@ import { formatInr } from '@/utils/money';
 
 const NAME_KEYS = ['name', 'journal_number', 'code', 'lender_name', 'provider_name', 'original_filename'] as const;
 const DATE_KEYS = ['accounting_date', 'receipt_date', 'payment_date', 'expense_date'] as const;
+
+const SCENES: [string, Scene][] = [
+  ['vehicle-loans', 'loans'], ['cash-credit', 'cashCredit'], ['fixed-expenses', 'expenses'], ['fastag', 'fastag'],
+];
+
+const ICONS: [string, KitIconName][] = [
+  ['/periods', 'trip'], ['vehicle-loans', 'loan'], ['cash-credit', 'cash-credit'], ['fixed-expenses', 'expense'], ['fastag', 'toll'], ['chart', 'chart-accounts'],
+];
 
 export function RecordList({
   title,
@@ -62,7 +72,8 @@ export function RecordList({
     queryFn: ({ signal }) => loadRows(path, collection, signal),
     retry: false,
   });
-  const header = { title, fallback: '/(app)/accounts' as const, icon: 'reports' as const };
+  const icon = ICONS.find(([part]) => path.includes(part))?.[1] ?? 'document';
+  const header = { title, fallback: '/(app)/accounts' as const, icon };
   if (!allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -87,7 +98,7 @@ export function RecordList({
             {subtitle ? <InfoNote text={subtitle} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
             {list.isError ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
-            {list.isSuccess && items.length === 0 ? <EmptyState title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
+            {list.isSuccess && items.length === 0 ? <EmptyState scene={SCENES.find(([part]) => path.includes(part))?.[1] ?? 'accounting'} title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
           </View>
         }
         renderItem={({ item, index }) => {
@@ -102,7 +113,7 @@ export function RecordList({
           return (
             <GroupedRow index={index} count={items.length}>
               <ListItem
-                icon="document"
+                icon={icon}
                 title={name}
                 subtitle={details || undefined}
                 right={money || badge ? (

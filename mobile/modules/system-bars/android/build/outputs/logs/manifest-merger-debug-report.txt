@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml:2:13-83
+INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml:2:13-83
+	package
+		INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml
+	xmlns:android
+		ADDED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml:2:23-81
+uses-sdk
+INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml reason: use-sdk injection requested
+INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml
+INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml
+	android:targetSdkVersion
+		INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml
+	android:minSdkVersion
+		INJECTED from /Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest1710871214799260647.xml

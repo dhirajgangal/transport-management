@@ -65,7 +65,7 @@ Drivers must **not** receive in any API resource:
 - other vehicles’ identifiers beyond explicitly assigned vehicle
 - company-wide analytics
 
-Allowed examples: assigned trip status fields, diesel litres/rate/amount for own entry, own expense categories/amounts, own profile, optional own salary/advance **if** explicitly approved (BR-11).
+Allowed examples: assigned trip status fields, diesel litres/rate/amount for own entry, own expense categories/amounts, own profile, own salary/advance/compensation only as currently enforced (BR-11 resolved, ADR-071; no wider access and no earnings calculation).
 
 ## Permission slugs (Phase 1 registry)
 

@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
 import { useState } from 'react';
@@ -42,6 +43,7 @@ import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { tenantKey } from '@/session/identityBoundary';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useTenantScope } from '@/session/useTenantScope';
+import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useSyncStore } from '@/sync/syncStore';
@@ -94,7 +96,7 @@ export function DieselList() {
             {error && error.kind !== 'forbidden' ? <ErrorState onRetry={() => { void list.refetch(); }} /> : null}
             {list.isLoading ? <SkeletonLoader /> : null}
             {list.isSuccess && items.length === 0 ? (
-              <EmptyState icon="diesel" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} action={canEnter ? { label: t('ops.addDiesel'), onPress: openNew } : undefined} />
+              <EmptyState icon="diesel" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} />
             ) : null}
           </View>
         }
@@ -208,6 +210,10 @@ function OnlineDieselForm({ tripId }: { tripId: string }) {
       guard.leave(() => router.back());
     },
   });
+  const fieldError = useServerErrors(save.error, {
+    vehicle_id: chosenVehicle, fuel_pump_id: pumpId, litres, odometer_reading: odometer, filled_on: filledOn,
+    rate_per_litre: rate, rate_override_reason: rateReason, notes,
+  });
   const header = { title: t('ops.addDiesel'), fallback: '/(app)/diesel' as const, icon: 'diesel' as const };
   if (!authenticated || !canEnterDiesel(permissions)) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
@@ -228,6 +234,7 @@ function OnlineDieselForm({ tripId }: { tripId: string }) {
   };
   const toOptions = (rows: { id: number; label: string }[] | undefined) => (rows ?? []).map((item) => ({ id: String(item.id), label: item.label }));
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen
       scroll
       header={header}
@@ -239,24 +246,25 @@ function OnlineDieselForm({ tripId }: { tripId: string }) {
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        <SelectInput label={t('ops.vehicle')} value={chosenVehicle} onChange={setVehicleId} clearable={!onlyVehicle} options={toOptions(vehicles.data)} emptyText={t('ops.noVehicle')} />
+        <SelectInput required label={t('ops.vehicle')} error={fieldError('vehicle_id')} value={chosenVehicle} onChange={setVehicleId} clearable={!onlyVehicle} options={toOptions(vehicles.data)} emptyText={t('ops.noVehicle')} />
         {vehicles.isSuccess && vehicles.data.length === 0 ? <InfoNote text={t('ops.noVehicle')} /> : null}
-        <SelectInput label={t('ops.pump')} value={pumpId} onChange={setPumpId} options={toOptions(options.data?.fuel_pumps)} />
-        <AppInput label={t('ops.dieselLitres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
-        <AppInput label={t('ops.odometer')} value={odometer} onChangeText={setOdometer} keyboardType="decimal-pad" />
-        <DateField label={t('ops.entryDate')} value={filledOn} onChange={setFilledOn} />
+        <SelectInput required label={t('ops.pump')} error={fieldError('fuel_pump_id')} value={pumpId} onChange={setPumpId} options={toOptions(options.data?.fuel_pumps)} />
+        <AppInput required label={t('ops.dieselLitres')} error={fieldError('litres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
+        <AppInput required label={t('ops.odometer')} error={fieldError('odometer_reading')} value={odometer} onChangeText={setOdometer} keyboardType="decimal-pad" />
+        <DateField label={t('ops.entryDate')} error={fieldError('filled_on')} value={filledOn} onChange={setFilledOn} />
         <FilterBar value={payment} onChange={setPayment} options={[{ id: 'cash', label: t('ops.cash') }, { id: 'credit', label: t('ops.credit') }]} />
         <FilterBar value={fullTank} onChange={setFullTank} options={[{ id: '0', label: t('ops.notFull') }, { id: '1', label: t('ops.full') }]} />
       </AppCard>
       <InfoNote text={t('ops.rateOptional')} />
       <AppCard style={{ gap: layout.stackGap }}>
-        <AppInput label={t('ops.dieselRate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
-        <AppInput label={t('ops.reason')} value={rateReason} onChangeText={setRateReason} />
-        <AppInput label={t('ops.notes')} value={notes} onChangeText={setNotes} />
+        <AppInput label={t('ops.dieselRate')} error={fieldError('rate_per_litre')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" />
+        <AppInput label={t('ops.reason')} error={fieldError('rate_override_reason')} value={rateReason} onChangeText={setRateReason} />
+        <AppInput label={t('ops.notes')} error={fieldError('notes')} value={notes} onChangeText={setNotes} />
         <AttachmentField file={file} onChange={setFile} onBusyChange={setReading} />
       </AppCard>
       {guard.dialog}
     </AppScreen>
+    </RequiredCheck>
   );
 }
 

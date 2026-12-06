@@ -1,4 +1,6 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
+import type { KitIconName } from '@/components/KitIcon';
 import { showSuccess } from '@/components/Toast';
 import { AppScreen } from '@/components/AppScreen';
 import { useOperationRequest } from '@/session/useOperationRequest';
@@ -38,7 +40,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { formatBusinessDate, formatInr } from '@/utils/money';
 import { valueLabel } from '@/features/shared/labels';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { layout } from '@/theme/tokens';
+import { layout, space } from '@/theme/tokens';
 
 export type EntryKind = 'receipt' | 'payment' | 'loan' | 'cash-credit' | 'capital' | 'fixed' | 'fastag' | 'recharge' | 'toll' | 'compensation' | 'transfer' | 'salary-pay' | 'aggregate' | 'refund';
 
@@ -49,6 +51,12 @@ const SAVED: Partial<Record<EntryKind, PendingKind>> = { receipt: 'receipt', pay
 const EMPTY = {
   partyId: '', pumpId: '', vehicleId: '', paymentAccountId: '', toAccountId: '', partnerId: '', name: '', lender: '', provider: '',
   amount: '', date: '', tripId: '', allocationId: '', allocationAmount: '', paymentMethod: '', reference: '', walletScope: '', openingBalance: '', maskedTag: '', emiAmount: '', interestRate: '', installments: '',
+};
+
+const ENTRY_ICONS: Record<EntryKind, KitIconName> = {
+  receipt: 'collection', payment: 'payment', loan: 'loan', 'cash-credit': 'cash-credit', capital: 'capital', fixed: 'expense',
+  fastag: 'toll', recharge: 'toll', toll: 'toll', compensation: 'driver', transfer: 'sync', 'salary-pay': 'payment',
+  aggregate: 'toll', refund: 'toll',
 };
 
 export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKind; accountId?: string; presetParty?: string }) {
@@ -161,7 +169,7 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
   });
   const header = {
     title: t(`accounts.form.${kind}`), subtitle: kind === 'compensation' ? undefined : t('accounts.formSubtitle'),
-    fallback: '/(app)/accounts' as const, icon: 'reports' as const,
+    fallback: '/(app)/accounts' as const, icon: ENTRY_ICONS[kind],
   };
   if (!allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
@@ -274,8 +282,20 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
     }
     if (kind === 'transfer') return transferInputProblem({ fromAccountId: paymentAccountId, toAccountId, amount, date });
     if (kind === 'recharge') return rechargeInputProblem({ walletId: targetId, paymentAccountId, amount, date });
-    const needsTarget = walletKind || kind === 'salary-pay';
-    if (needsTarget && !targetId) {
+    // The same fields the server requires, so an incomplete entry never reaches the confirmation.
+    const dated = [amount, date];
+    const needed: Partial<Record<EntryKind, string[]>> = {
+      loan: [vehicleId, lender, ...dated],
+      'cash-credit': [name, lender, amount],
+      fixed: [vehicleId, name, ...dated],
+      capital: [partnerId, ...dated],
+      fastag: [name],
+      toll: [targetId, ...dated],
+      refund: [targetId, ...dated],
+      aggregate: [targetId, ...dated, ...(granularity === 'daily_aggregate' ? [vehicleId] : [])],
+      'salary-pay': [targetId, paymentAccountId, ...dated],
+    };
+    if (needed[kind]?.some((value) => !value.trim())) {
       return 'validation.required' as const;
     }
     return null;
@@ -308,10 +328,11 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
         : kind === 'aggregate' ? 'accounts.aggregateNote' as const
           : kind === 'refund' ? 'accounts.refundNote' as const
             : kind === 'capital' ? 'accounts.distributionBlocked' as const : null;
-  const select = (label: string, value: string, list: SelectOption[], onChange: (id: string) => void) => (
-    <SelectInput label={label} value={value} options={list} onChange={onChange} />
+  const select = (label: string, value: string, list: SelectOption[], onChange: (id: string) => void, required = true) => (
+    <SelectInput required={required} label={label} value={value} options={list} onChange={onChange} />
   );
   return (
+    <RequiredCheck notice={notice}>
     <AppScreen
       scroll
       header={header}
@@ -339,7 +360,7 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
         {kind === 'capital' ? select(t('accounts.partner'), partnerId, partnerChoices, set('partnerId')) : null}
         {kind === 'capital' ? <ChoiceChips value={capitalType} onChange={setCapitalType} options={[{ id: 'contribution', label: t('accounts.contribution') }, { id: 'withdrawal', label: t('accounts.withdrawal') }]} /> : null}
         {walletKind ? select(t('accounts.wallet'), targetId, walletChoices, setTargetId) : null}
-        {kind === 'loan' || kind === 'fixed' || kind === 'fastag' || kind === 'capital' ? select(t('accounts.vehicle'), vehicleId, vehicleChoices, set('vehicleId')) : null}
+        {kind === 'loan' || kind === 'fixed' || kind === 'fastag' || kind === 'capital' ? select(t('accounts.vehicle'), vehicleId, vehicleChoices, set('vehicleId'), kind === 'loan' || kind === 'fixed') : null}
         {kind === 'salary-pay' || kind === 'compensation' || kind === 'toll' || kind === 'aggregate' ? (
           <RecordPicker source="trip" label={t('accounts.pick.trip')} value={tripId} onChange={named('trip', (id) => {
             set('tripId')(id);
@@ -347,7 +368,7 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
           })} />
         ) : null}
         {kind === 'salary-pay' ? <RecordPicker source="compensation" parentId={tripId} label={t('accounts.pick.compensation')} value={targetId} onChange={named('target', setTargetId)} /> : null}
-        {kind === 'cash-credit' || kind === 'fastag' || kind === 'fixed' ? <AppInput label={t('accounts.name')} value={name} onChangeText={set('name')} /> : null}
+        {kind === 'cash-credit' || kind === 'fastag' || kind === 'fixed' ? <AppInput required label={t('accounts.name')} value={name} onChangeText={set('name')} /> : null}
         {kind === 'fastag' ? <AppInput label={t('accounts.provider')} helper={t('accounts.providerHint')} value={provider} onChangeText={set('provider')} /> : null}
         {kind === 'fastag' ? (
           <>
@@ -356,7 +377,7 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
             <AppInput label={t('fastag.openingBalance')} value={openingBalance} onChangeText={set('openingBalance')} keyboardType="decimal-pad" />
           </>
         ) : null}
-        {kind === 'loan' || kind === 'cash-credit' ? <AppInput label={t('accounts.lender')} value={lender} onChangeText={set('lender')} /> : null}
+        {kind === 'loan' || kind === 'cash-credit' ? <AppInput required label={t('accounts.lender')} value={lender} onChangeText={set('lender')} /> : null}
         {kind === 'loan' ? (
           <>
             <AppInput label={t('loan.reference')} value={reference} onChangeText={set('reference')} />
@@ -371,10 +392,10 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
             {select(t('accounts.transferTo'), toAccountId, paymentChoices, set('toAccountId'))}
           </>
         ) : null}
-        {hasAmount ? <AppInput label={amountLabel} value={amount} onChangeText={set('amount')} keyboardType="decimal-pad" /> : null}
-        {hasAmount && kind !== 'cash-credit' ? <DateField label={dateLabel} value={date} onChange={set('date')} /> : null}
+        {hasAmount ? <AppInput required label={amountLabel} value={amount} onChangeText={set('amount')} keyboardType="decimal-pad" /> : null}
+        {hasAmount && kind !== 'cash-credit' ? <DateField required label={dateLabel} value={date} onChange={set('date')} /> : null}
         {kind === 'receipt' || kind === 'payment' ? (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: layout.labelGap }}>
             <AppText variant="label">{`${t('ops.paymentMode')} (${t('accounts.optional')})`}</AppText>
             <ChoiceChips value={paymentMethod} onChange={(id) => set('paymentMethod')(id === paymentMethod ? '' : id)} options={['cash', 'online', 'other'].map((id) => ({ id, label: valueLabel(t, id) }))} />
           </View>
@@ -395,14 +416,14 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
             value={allocationId}
             onChange={named('allocation', set('allocationId'))}
           />
-          <AppInput label={t('accounts.allocationAmount')} value={allocationAmount} onChangeText={set('allocationAmount')} keyboardType="decimal-pad" />
+          <AppInput required={Boolean(allocationId)} label={t('accounts.allocationAmount')} value={allocationAmount} onChangeText={set('allocationAmount')} keyboardType="decimal-pad" />
         </AppCard>
       ) : null}
       {kind === 'compensation' ? (
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: space.sm }}>
           {message ? <AppText style={{ color: colors.error }}>{message}</AppText> : null}
           {(entries.data ?? []).map((row) => (
-            <AppCard key={String(row.id)} style={{ gap: 4 }}>
+            <AppCard key={String(row.id)} style={{ gap: space.xs }}>
               <AppText>{textOf(row, 'days')} × {formatInr(textOf(row, 'rate_snapshot'))} = {formatInr(textOf(row, 'amount'))}</AppText>
               {permissions.includes('driver_compensation.manage') ? (
                 <AppButton label={t(accrual.submitting ? 'common.loading' : 'accounts.accrue')} variant="secondary" disabled={accrual.submitting} accessibilityState={{ busy: accrual.submitting }} onPress={() => {
@@ -433,6 +454,7 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
       />
       {guard.dialog}
     </AppScreen>
+    </RequiredCheck>
   );
 }
 

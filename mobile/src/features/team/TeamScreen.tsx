@@ -59,7 +59,7 @@ export function TeamScreen() {
       await client.invalidateQueries({ queryKey: membersKey });
     },
   });
-  const header = { title: t('team.title'), subtitle: t('team.subtitle'), fallback: '/(app)/more' as const, icon: 'profile' as const };
+  const header = { title: t('team.title'), subtitle: t('team.subtitle'), fallback: '/(app)/more' as const, icon: 'team' as const };
   if (!authenticated || !permissions.includes('company.team.read')) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }

@@ -11,6 +11,16 @@ Consolidated 4 December 2026 from `BLOCKERS.md`, `CLIENT_ACCOUNTING_DECISIONS_PE
 | A cross-month trip belongs to the trip-start month for business reporting | Reports not changed or checked against this | Which reports change; whether the journal accounting date differs from the business month |
 | Excess salary advances stay recoverable; the office recovers them manually | Advances are held apart from trip advances (ADR-066) | Accountant confirmation of the journals; no automatic recovery is to be built |
 
+## Client-approved, 5 December 2026: Q14, driver visibility and permissions (ADR-071)
+
+- The driver application, dashboard, data visibility and role permissions stay as they are. Trip, expense, diesel, advance and compensation features stay within the access restrictions already enforced.
+- The office keeps entering records on behalf of drivers. No custom driver permissions.
+- Drivers do not see party accounts, freight revenue, company profits or other drivers' data. Financial visibility is not widened and no unapproved earnings calculation is enabled.
+- No development is required unless existing functionality is broken.
+- Accepted: the design-only earnings figure is **deferred**, not a mandatory release requirement, and is not built without an approved calculation rule. The `compensation` screen stays in the blocked count; it is not complete.
+- Resolved here: driver visibility only. Still unresolved: the accounting dependencies in section 3.
+- Office staff custom permissions are a separate decision, still pending (`team-invite`, section 2).
+
 ## 1. Blocked screens (14)
 
 | Screens | Decision or input needed | Ref |
@@ -18,7 +28,7 @@ Consolidated 4 December 2026 from `BLOCKERS.md`, `CLIENT_ACCOUNTING_DECISIONS_PE
 | freight-recognition, optional-freight | Rule confirmed (ADR-070); delivery event, journal date and implementation approval outstanding | DR-A05, DR-A06, B-12, ADR-033 |
 | M22-FT-07 | Whether a toll linked to a trip expense can be reversed, and how | B-FASTAG-04, B-02 |
 | M22-FT-08 | Journal rule for a provider/book balance difference | B-FASTAG-05 |
-| compensation | Whether drivers see an "earnings" figure in production | B-05, BR-11, DR-A20 |
+| compensation | Visibility decided (Q14): no earnings calculation is enabled. **Deferred, not a mandatory release requirement:** the design-only earnings figure needs an approved calculation rule | ADR-071 |
 | acquisition-cost | Which part of an investment is a capitalised asset | DR-A11, B-14 |
 | loss-preview | Partner loss settlement | DR-A01, DR-A02, DR-A04, B-08 |
 | capital-allocation | How one investment is split across vehicles | B-14 |
@@ -32,7 +42,7 @@ Consolidated 4 December 2026 from `BLOCKERS.md`, `CLIENT_ACCOUNTING_DECISIONS_PE
 |---|---|---|
 | owner-dashboard, staff-dashboard, dashboard | Revenue recognition and the monthly profit formula | DR-A05/06, B-02 |
 | forgot-password (and unverified reset-password) | Email/SMS provider, sender and delivery test | C32-B2 |
-| team-invite | Whether custom permissions are wanted | |
+| team-invite | Whether office staff custom permissions are wanted (separate from ADR-071, which covers drivers) | |
 | live-tracking, fleet-live-map, tracking-history, location-sharing | Map provider, consent wording, retention period | B-GPS-01..03 |
 | driver-profile | Which office contact drivers should see, and who maintains it | new |
 

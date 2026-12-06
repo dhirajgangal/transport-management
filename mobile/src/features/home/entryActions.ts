@@ -1,11 +1,12 @@
+import type { Spot } from '@/components/art/spots';
 import type { QuickAction } from '@/navigation/shell';
 
-/** Kit artwork and wording for the entry shortcuts, shared by every home and the driver's trip. */
-export const entryActionArtwork: Record<QuickAction['id'], number> = {
-  trip: require('../../../assets/kit/trip.webp') as number,
-  diesel: require('../../../assets/kit/diesel.webp') as number,
-  expense: require('../../../assets/kit/expense.webp') as number,
-  receipt: require('../../../assets/kit/collection.webp') as number,
+/** Drawings and wording for the entry shortcuts, shared by every home and the driver's trip. */
+export const entryActionArtwork: Record<QuickAction['id'], Spot> = {
+  trip: 'trip',
+  diesel: 'diesel',
+  expense: 'expense',
+  receipt: 'receipt',
 };
 
 export const entryActionLabelKey = {

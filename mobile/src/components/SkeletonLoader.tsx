@@ -8,7 +8,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { layout, radius, space } from '@/theme/tokens';
 
 /** Placeholder shaped like the content that is coming. Static when reduced motion is on. */
-export function SkeletonLoader({ variant = 'list', rows = 4 }: { variant?: 'list' | 'detail'; rows?: number }) {
+export function SkeletonLoader({ variant = 'list', rows = 4 }: { variant?: 'list' | 'detail' | 'form'; rows?: number }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
   const reduced = useReducedMotion();
@@ -26,6 +26,16 @@ export function SkeletonLoader({ variant = 'list', rows = 4 }: { variant?: 'list
   );
   return (
     <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={t('common.loading')} style={[{ gap: layout.stackGap }, pulse]}>
+      {variant === 'form' ? (
+        <AppCard style={{ gap: layout.stackGap }}>
+          {Array.from({ length: rows }, (_, index) => (
+            <View key={index} style={{ gap: layout.labelGap }}>
+              {bar('35%', 10)}
+              <View style={{ height: layout.fieldHeight, borderRadius: radius.input, backgroundColor: colors.soft }} />
+            </View>
+          ))}
+        </AppCard>
+      ) : null}
       {variant === 'detail' ? (
         <AppCard style={{ gap: space.md }}>
           {bar('40%', 18)}
@@ -33,7 +43,7 @@ export function SkeletonLoader({ variant = 'list', rows = 4 }: { variant?: 'list
           {bar('55%')}
         </AppCard>
       ) : null}
-      <AppCard style={{ padding: 0 }}>
+      {variant === 'form' ? null : <AppCard style={{ padding: 0 }}>
         {Array.from({ length: rows }, (_, index) => (
           <View key={index} style={{ flexDirection: 'row', gap: space.md, padding: layout.cardPadding, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line }}>
             <View style={{ width: layout.iconTile, height: layout.iconTile, borderRadius: radius.input, backgroundColor: colors.soft }} />
@@ -43,7 +53,7 @@ export function SkeletonLoader({ variant = 'list', rows = 4 }: { variant?: 'list
             </View>
           </View>
         ))}
-      </AppCard>
+      </AppCard>}
     </Animated.View>
   );
 }

@@ -61,7 +61,7 @@ const overrides = {
   'distribution-preview': blockedDecision([], 'B-03', 'Loss settlement and rounding beneficiary are not approved.'),
   'loss-preview': blockedDecision([], 'B-08', 'Partner loss settlement is not approved.'),
   'capital-allocation': blockedDecision([], 'B-14', 'What portion of investment is capitalized is not approved.'),
-  'optional-freight': blockedDecision([], 'B-05', 'Driver earnings and freight visibility are not approved for production.'),
+  'optional-freight': blockedDecision([], 'B-12', 'Freight recognition is not implemented. Drivers do not see freight revenue (ADR-071).'),
 };
 
 function ready(operationIds, note) {

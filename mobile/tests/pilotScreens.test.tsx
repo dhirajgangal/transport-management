@@ -21,6 +21,7 @@ const mockFetch = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useFocusEffect: () => undefined,
   usePreventRemove: (armed: boolean) => {
     mockGuard.armed = armed;
     return () => undefined;

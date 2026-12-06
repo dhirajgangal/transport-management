@@ -1,19 +1,17 @@
 import { useRef, useState, type ElementRef } from 'react';
 import { View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { Image } from 'expo-image';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { Illustration, type Scene } from '@/components/Illustration';
 import { AppText } from '@/components/AppText';
 import { GlassSurface } from '@/components/GlassSurface';
 import { useTheme } from '@/theme/ThemeProvider';
 import { elevation, heroGradient, radius, space } from '@/theme/tokens';
 
-const truck = require('../../assets/kit/highway-truck.png') as number;
-
 /**
  * The hero: kit gradient carrying a real figure. With artwork (the dashboard) the figure sits in one
- * frosted panel over the highway image; without it, white text sits on the gradient. `value` is shown
+ * frosted panel under a small drawing; without it, white text sits on the gradient. `value` is shown
  * exactly as received; the card never invents or animates an amount.
  */
 export function FinancialSummaryCard({
@@ -21,11 +19,13 @@ export function FinancialSummaryCard({
   value,
   note,
   artwork = true,
+  scene = 'vehicles',
 }: {
   label: string;
   value: string;
   note?: string;
   artwork?: boolean;
+  scene?: Scene;
 }) {
   const { colors, scheme } = useTheme();
   const target = useRef<ElementRef<typeof View>>(null);
@@ -52,11 +52,14 @@ export function FinancialSummaryCard({
           </Svg>
         ) : null}
         {artwork ? (
-          <Image source={truck} contentFit="cover" accessible={false} style={{ position: 'absolute', right: 0, top: 0, width: '68%', height: '62%', opacity: 0.9 }} />
+          // Kept inside the strip above the panel, so it never sits behind the figure.
+          <View style={{ position: 'absolute', right: space.sm, top: 2, width: 96 }}>
+            <Illustration scene={scene} size="mini" />
+          </View>
         ) : null}
       </BlurTargetView>
       {artwork ? (
-        <View style={{ paddingTop: 72, padding: space.md }}>
+        <View style={{ padding: space.md, paddingTop: 56 }}>
           <GlassSurface over="hero" blurTarget={target} style={{ borderRadius: radius.tile, padding: space.md }}>
             <AppText variant="label" style={{ color: colors.muted }}>{label}</AppText>
             <AppText variant="display" tabular adjustsFontSizeToFit numberOfLines={1}>{value}</AppText>

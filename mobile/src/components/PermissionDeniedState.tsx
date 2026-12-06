@@ -9,7 +9,7 @@ export function PermissionDeniedState({ onBack, partner = false }: { onBack?: ()
   const { t } = useTranslation();
   return (
     <View style={{ gap: layout.stackGap }}>
-      <StateCard icon="settings" title={t('denied.title')} body={partner ? t('denied.partner') : t('denied.body')} />
+      <StateCard icon="lock" title={t('denied.title')} body={partner ? t('denied.partner') : t('denied.body')} />
       {onBack ? <AppButton label={t('denied.back')} trailing="›" onPress={onBack} /> : null}
     </View>
   );

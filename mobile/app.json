@@ -9,7 +9,12 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.transportpro.mobile"
+      "bundleIdentifier": "com.transportpro.mobile",
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/ios-icon-dark.png",
+        "tinted": "./assets/ios-icon-tinted.png"
+      }
     },
     "android": {
       "package": "com.transportpro.mobile",
@@ -29,9 +34,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1264E8",
-          "image": "./assets/icon.png",
-          "imageWidth": 120
+          "backgroundColor": "#F1F7FD",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "dark": {
+            "backgroundColor": "#101E34",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ],
       "expo-secure-store",
@@ -54,7 +63,7 @@
           "photosPermission": false
         }
       ],
-      "@react-native-community/datetimepicker",
+      ["@react-native-community/datetimepicker", {"android": {"datePicker": {"colorAccent": {"light": "#1158C4", "dark": "#83C7FF"}, "colorControlActivated": {"light": "#1264E8", "dark": "#83C7FF"}, "windowBackground": {"light": "#FFFFFF", "dark": "#172C46"}, "textColorPrimary": {"light": "#10263E", "dark": "#F0F6FF"}, "textColorSecondary": {"light": "#50677E", "dark": "#A9BED7"}, "textColorPrimaryInverse": {"light": "#FFFFFF", "dark": "#101E34"}}}}],
       [
         "expo-location",
         {

@@ -108,6 +108,8 @@ export const layout = {
   screenPadding: space.lg,
   cardPadding: 14,
   stackGap: space.md,
+  /** Between a field's label, its control and its message. */
+  labelGap: 6,
   headerHeight: 56,
   buttonHeight: 50,
   fieldHeight: 48,
@@ -132,6 +134,8 @@ export const typography = {
   body: { fontSize: 15, lineHeight: 22, weight: 'regular' },
   label: { fontSize: 13, lineHeight: 19, weight: 'semibold' },
   caption: { fontSize: 12, lineHeight: 18, weight: 'regular' },
+  /** Typed text. 16 keeps iOS from zooming into a focused field. */
+  input: { fontSize: 16, lineHeight: 22, weight: 'regular' },
   button: { fontSize: 15, lineHeight: 22, weight: 'semibold' },
   tab: { fontSize: 11, lineHeight: 16, weight: 'semibold' },
 } as const;

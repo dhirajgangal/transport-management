@@ -14,7 +14,7 @@ const entries = [
   { kind: 'vehicle-types', icon: 'vehicles', title: 'masters.typesTitle', subtitle: 'masters.typesSubtitle' },
   { kind: 'locations', icon: 'map', title: 'masters.locationsTitle', subtitle: 'masters.locationsSubtitle' },
   { kind: 'routes', icon: 'route', title: 'masters.routesTitle', subtitle: 'masters.routesSubtitle' },
-  { kind: 'materials', icon: 'expense', title: 'masters.materialsTitle', subtitle: 'masters.materialsSubtitle' },
+  { kind: 'materials', icon: 'trailer', title: 'masters.materialsTitle', subtitle: 'masters.materialsSubtitle' },
 ] as const satisfies readonly { kind: string; icon: KitIconName; title: string; subtitle: string }[];
 
 export function MastersHub() {
@@ -23,7 +23,7 @@ export function MastersHub() {
   const { role, authenticated } = useTenantScope();
   const allowed = entries.filter((entry) => authenticated && roleMayOpenMaster(role, entry.kind));
   return (
-    <AppScreen scroll header={{ title: t('more.masters'), subtitle: t('more.mastersSubtitle'), fallback: '/(app)/more', icon: 'settings' }}>
+    <AppScreen art="vehicles" scroll header={{ title: t('more.masters'), subtitle: t('more.mastersSubtitle'), fallback: '/(app)/more', icon: 'dashboard' }}>
       {allowed.length === 0 ? (
         <PermissionDeniedState />
       ) : (

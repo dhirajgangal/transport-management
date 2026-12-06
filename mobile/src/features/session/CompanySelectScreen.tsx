@@ -46,7 +46,7 @@ export function CompanySelectScreen() {
   return (
     <AppScreen
       scroll
-      header={{ title: t('company.title'), subtitle: t('company.subtitle'), back: canGoBack }}
+      header={{ title: t('company.title'), subtitle: t('company.subtitle'), back: canGoBack && active !== null }}
       footer={<AppButton label={t('common.continue')} trailing="›" loading={pending} disabled={selected === null} onPress={confirm} />}
     >
       {memberships.length === 0 ? <AppText>{t('company.empty')}</AppText> : null}
@@ -77,9 +77,9 @@ function iconFor(role: string): KitIconName {
     return 'driver';
   }
   if (role === 'office_staff') {
-    return 'partner';
+    return 'profile';
   }
-  return 'truck';
+  return 'company';
 }
 
 function labelFor(role: string, t: (key: 'company.owner' | 'company.staff' | 'company.driver' | 'company.unknown') => string): string {

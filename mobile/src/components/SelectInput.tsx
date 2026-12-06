@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { AppInput } from '@/components/AppInput';
 import { AppText } from '@/components/AppText';
+import { FieldLabel, FieldMessage, fieldFrame, useFieldError } from '@/components/FieldParts';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Glyph } from '@/components/Glyph';
 import { ListGroup, ListItem } from '@/components/ListItem';
@@ -23,6 +24,8 @@ export function SelectInput({
   options,
   onChange,
   error,
+  required,
+  disabled,
   clearable = true,
   emptyText,
   searchable = false,
@@ -32,6 +35,8 @@ export function SelectInput({
   options: SelectOption[];
   onChange: (id: string) => void;
   error?: string;
+  required?: boolean;
+  disabled?: boolean;
   clearable?: boolean;
   /** Explains why there is nothing to choose. */
   emptyText?: string;
@@ -40,6 +45,7 @@ export function SelectInput({
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
+  const shownError = useFieldError(error, required, value);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const chosen = options.find((option) => option.id === value);
@@ -56,18 +62,20 @@ export function SelectInput({
     close();
   };
   return (
-    <View style={{ gap: 6 }}>
-      <AppText variant="label">{label}</AppText>
+    <View style={{ gap: layout.labelGap }}>
+      <FieldLabel label={label} required={required} />
       <AnimatedPressable
         scale="card"
+        disabled={disabled}
+        accessibilityRole="button"
         accessibilityLabel={`${label}: ${text}`}
         onPress={() => setOpen(true)}
-        style={{ minHeight: layout.fieldHeight, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.input, borderWidth: 1, borderColor: error ? colors.error : colors.line, backgroundColor: colors.background }}
+        style={{ minHeight: layout.fieldHeight, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.input, ...fieldFrame(colors, { error: shownError, disabled }) }}
       >
         <AppText muted={!chosen && !value} style={{ flex: 1 }}>{text}</AppText>
         <Glyph name="down" size={16} color={colors.muted} />
       </AnimatedPressable>
-      {error ? <AppText variant="caption" style={{ color: colors.error }}>{error}</AppText> : null}
+      <FieldMessage error={shownError} />
       <BottomSheet
         visible={open}
         title={label}

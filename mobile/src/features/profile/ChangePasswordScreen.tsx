@@ -1,3 +1,4 @@
+import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { showSuccess } from '@/components/Toast';
 import { mutationRefusedOffline } from '@/features/operations/contract';
 import { readClassified } from '@/features/operations/operationsApi';
+import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -35,6 +37,7 @@ export function ChangePasswordScreen() {
       router.back();
     },
   });
+  const fieldError = useServerErrors(save.error, { current_password: current, password: next, password_confirmation: again });
   const press = () => {
     setNotice('');
     if (mutationRefusedOffline(online)) return setNotice(t('ops.offline'));
@@ -45,14 +48,16 @@ export function ChangePasswordScreen() {
   const failure = readClassified(save.error);
   const problem = notice || (failure ? Object.values(failure.fieldErrors).flat()[0] ?? failure.message : '');
   return (
-    <AppScreen scroll header={{ title: t('profile.password'), subtitle: t('password.subtitle'), fallback: '/(app)/profile', icon: 'lock' }}>
+    <RequiredCheck notice={notice}>
+    <AppScreen art="reset" scroll header={{ title: t('profile.password'), subtitle: t('password.subtitle'), fallback: '/(app)/profile', icon: 'lock' }}>
       <AppCard style={{ gap: space.md }}>
-        <PasswordInput label={t('password.current')} value={current} onChangeText={setCurrent} />
-        <PasswordInput label={t('password.next')} value={next} onChangeText={setNext} />
-        <PasswordInput label={t('password.confirm')} value={again} onChangeText={setAgain} />
+        <PasswordInput required label={t('password.current')} value={current} onChangeText={setCurrent} error={fieldError('current_password')} />
+        <PasswordInput required label={t('password.next')} value={next} onChangeText={setNext} error={fieldError('password')} />
+        <PasswordInput required label={t('password.confirm')} value={again} onChangeText={setAgain} error={fieldError('password_confirmation')} />
         {problem ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{String(problem)}</AppText> : null}
         <AppButton label={t('password.save')} loading={save.isPending} onPress={press} />
       </AppCard>
     </AppScreen>
+    </RequiredCheck>
   );
 }

@@ -10,7 +10,7 @@ export function InfoNote({ text }: { text: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: space.sm, padding: space.md, borderRadius: radius.input, backgroundColor: colors.soft }}>
-      <KitIcon name="document" size={iconSize.sm} color={colors.primaryText} />
+      <KitIcon name="info" size={iconSize.sm} color={colors.primaryText} />
       <AppText variant="caption" style={{ flex: 1, color: colors.primaryText }}>{text}</AppText>
     </View>
   );

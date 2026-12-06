@@ -85,13 +85,13 @@ export function TicketListScreen({ subject: initial = '' }: { subject?: string }
   };
 
   return (
-    <AppScreen scroll header={{ title: t('saas.support'), subtitle: t('saas.supportSubtitle') }}>
+    <AppScreen art="support" scroll header={{ title: t('saas.support'), subtitle: t('saas.supportSubtitle'), icon: 'support' }}>
       {!allowed ? <PermissionDeniedState /> : null}
       {allowed && !open ? <AppButton label={t('saas.newTicket')} onPress={() => setOpen(true)} /> : null}
       {allowed && open ? (
         <AppCard style={{ gap: space.md }}>
-          <AppInput label={t('saas.subject')} value={subject} onChangeText={setSubject} maxLength={160} error={missing && !subject.trim() ? t('validation.required') : undefined} />
-          <AppInput label={t('saas.message')} value={body} onChangeText={setBody} maxLength={2000} multiline error={missing && !body.trim() ? t('validation.required') : undefined} />
+          <AppInput required label={t('saas.subject')} value={subject} onChangeText={setSubject} maxLength={160} error={missing && !subject.trim() ? t('validation.required') : undefined} />
+          <AppInput required label={t('saas.message')} value={body} onChangeText={setBody} maxLength={2000} multiline error={missing && !body.trim() ? t('validation.required') : undefined} />
           <SelectInput label={t('saas.priority')} value={priority} onChange={setPriority} clearable={false} options={['low', 'normal', 'high'].map((id) => ({ id, label: valueLabel(t, id) }))} />
           {problem ? <AppText style={{ color: colors.error }}>{problem}</AppText> : null}
           <AppButton label={t('saas.send')} loading={busy} onPress={raise} />
@@ -101,13 +101,13 @@ export function TicketListScreen({ subject: initial = '' }: { subject?: string }
       {allowed ? <SectionHeader title={t('saas.history')} /> : null}
       {allowed && tickets.isLoading ? <SkeletonLoader rows={3} /> : null}
       {allowed && tickets.isError ? <ErrorState onRetry={() => void tickets.refetch()} /> : null}
-      {tickets.data?.length === 0 ? <EmptyState icon="document" title={t('saas.noTicketsTitle')} body={t('saas.noTicketsBody')} /> : null}
+      {!tickets.isError && tickets.data?.length === 0 ? <EmptyState icon="support" title={t('saas.noTicketsTitle')} body={t('saas.noTicketsBody')} /> : null}
       {tickets.data?.length ? (
         <ListGroup>
           {tickets.data.map((ticket) => (
             <ListItem
               key={ticket.id}
-              icon="document"
+              icon="support"
               title={ticket.subject}
               subtitle={`${ticket.number} · ${formatBusinessDate(ticket.updated_at, locale)}`}
               right={<StatusBadge label={valueLabel(t, ticket.status)} tone={statusTone(ticket.status)} />}
@@ -127,7 +127,7 @@ export function TicketScreen({ id }: { id: string }) {
   const ticket = useQuery({ queryKey: tenantKey({ userId, companyId }, 'support-ticket', id), enabled: allowed, queryFn: () => saasApi.ticket(api, id) });
 
   return (
-    <AppScreen scroll header={{ title: ticket.data?.number ?? t('saas.support'), subtitle: ticket.data?.subject }}>
+    <AppScreen scroll header={{ title: ticket.data?.number ?? t('saas.support'), subtitle: ticket.data?.subject, icon: 'support' }}>
       {!allowed ? <PermissionDeniedState /> : null}
       {allowed && ticket.isLoading ? <SkeletonLoader variant="detail" rows={2} /> : null}
       {allowed && ticket.isError ? <ErrorState onRetry={() => void ticket.refetch()} /> : null}

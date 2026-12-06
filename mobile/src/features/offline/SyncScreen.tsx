@@ -26,7 +26,7 @@ export function SyncScreen() {
   const { permissions } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const { available, queue, bootstrap, syncing, error, sync } = useSyncStore();
-  const header = { title: t('sync.title'), subtitle: t('sync.subtitle'), icon: 'offline' as const, fallback: '/(app)/home' as const };
+  const header = { title: t('sync.title'), subtitle: t('sync.subtitle'), icon: 'sync' as const, fallback: '/(app)/home' as const };
 
   if (available === false) {
     return (
@@ -52,7 +52,7 @@ export function SyncScreen() {
       />
       {error ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</AppText> : null}
       {queue.length === 0 ? (
-        <EmptyState icon="offline" title={t('sync.emptyTitle')} body={t('sync.emptyBody')} />
+        <EmptyState scene="sync" icon="sync" title={t('sync.emptyTitle')} body={t('sync.emptyBody')} />
       ) : (
         <ListGroup>
           {[...waiting, ...queue.filter((row) => row.state === 'applied').reverse()].map((row) => (

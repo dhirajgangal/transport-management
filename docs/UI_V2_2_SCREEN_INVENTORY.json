@@ -349,9 +349,7 @@
             "offline": "online_only",
             "l10n_prefix": "compensation.profile",
             "blocked": [],
-            "blockers": [
-                "B-05"
-            ],
+            "blockers": [],
             "design_asset": {
                 "status": "missing",
                 "expected_path": "TransportPro_Mobile_UI_V2_2/screens/company/{light,dark}/driver-compensation-profile.png",
@@ -538,9 +536,7 @@
             "blocked": [
                 "Offline compensation entry \u2014 not in sync allowlist"
             ],
-            "blockers": [
-                "B-05"
-            ],
+            "blockers": [],
             "design_asset": {
                 "status": "v21_available",
                 "light": "TransportPro_Mobile_UI_V2_1/screens/driver/light/compensation.png",
@@ -768,7 +764,6 @@
                 "Driver settlement preview \u2014 driver access to GET /trips/{trip}/advance-settlement must be verified before display"
             ],
             "blockers": [
-                "B-05",
                 "B-11"
             ],
             "design_asset": {

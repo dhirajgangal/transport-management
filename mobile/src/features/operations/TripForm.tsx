@@ -34,6 +34,7 @@ import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { OfflineEntryScreen } from '@/features/offline/OfflineEntryScreen';
 import { useSyncStore } from '@/sync/syncStore';
+import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -150,6 +151,9 @@ function OnlineTripForm({ id }: { id: number | null }) {
     },
   });
 
+  const fieldError = useServerErrors(save.error, {
+    planned_start_date: startDate, planned_end_date: endDate, freight_amount: freight, correction_reason: reason,
+  });
   const header = {
     title: mode === 'create' ? t('ops.addTrip') : t('ops.editTrip'),
     subtitle: mode === 'edit' && existing.data ? textOf(existing.data, 'trip_number') || undefined : undefined,
@@ -164,7 +168,7 @@ function OnlineTripForm({ id }: { id: number | null }) {
     );
   }
   if (mode === 'edit' && existing.isLoading) {
-    return <AppScreen header={header}><SkeletonLoader variant="detail" /></AppScreen>;
+    return <AppScreen header={header}><SkeletonLoader variant="form" /></AppScreen>;
   }
   if (mode === 'edit' && existing.isError) {
     return <AppScreen header={header}><ErrorState onRetry={() => { void existing.refetch(); }} /></AppScreen>;
@@ -179,7 +183,6 @@ function OnlineTripForm({ id }: { id: number | null }) {
 
   const classified = readClassified(save.error);
   const subscription = classified?.kind === 'subscription';
-  const fieldError = (key: string) => classified?.fieldErrors?.[key]?.[0];
   const toOptions = (rows: { id: number; label: string }[] | undefined) => (rows ?? []).map((item) => ({ id: String(item.id), label: item.label }));
   const places = toOptions(options.data?.locations);
   const message = localError
@@ -213,6 +216,7 @@ function OnlineTripForm({ id }: { id: number | null }) {
 
   return (
     <AppScreen
+      art="freight"
       scroll
       header={header}
       footer={
@@ -228,8 +232,8 @@ function OnlineTripForm({ id }: { id: number | null }) {
         <>
           <SectionHeader title={t('ops.assignment')} subtitle={t('ops.assignBoth')} />
           <AppCard style={{ gap: space.lg }}>
-            <SelectInput searchable label={t('ops.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(options.data?.vehicles)} />
-            <SelectInput searchable label={t('ops.driver')} value={driverId} onChange={setDriverId} options={toOptions(options.data?.drivers)} />
+            <SelectInput required={Boolean(driverId)} searchable label={t('ops.vehicle')} value={vehicleId} onChange={setVehicleId} options={toOptions(options.data?.vehicles)} />
+            <SelectInput required={Boolean(vehicleId)} searchable label={t('ops.driver')} value={driverId} onChange={setDriverId} options={toOptions(options.data?.drivers)} />
           </AppCard>
         </>
       ) : null}

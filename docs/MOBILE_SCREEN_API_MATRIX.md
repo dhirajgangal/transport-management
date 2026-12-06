@@ -106,7 +106,7 @@ A screen is `API_READY` only when this phase checked the response fields or the 
 | start-trip | v2.1 | PARTIAL | POST /driver/trips/{id}/start | Odometer start. Drivers cannot verify. | TransportPro_Mobile_UI_V2_1/screens/driver/light/start-trip.png |
 | active-trip | v2.1 | PARTIAL | GET /trips/{id}, POST /driver/trips/{id}/complete | End odometer is required by the API. | TransportPro_Mobile_UI_V2_1/screens/driver/light/active-trip.png |
 | add-load | v2.1 | PARTIAL | — | — | TransportPro_Mobile_UI_V2_1/screens/driver/light/add-load.png |
-| optional-freight | v2.1 | BLOCKED_CLIENT_DECISION | — | B-05 | TransportPro_Mobile_UI_V2_1/screens/driver/light/optional-freight.png |
+| optional-freight | v2.1 | BLOCKED_CLIENT_DECISION | — | B-12 | TransportPro_Mobile_UI_V2_1/screens/driver/light/optional-freight.png |
 | route-stops | v2.1 | PARTIAL | — | — | TransportPro_Mobile_UI_V2_1/screens/driver/light/route-stops.png |
 | stop-update | v2.1 | PARTIAL | — | — | TransportPro_Mobile_UI_V2_1/screens/driver/light/stop-update.png |
 | fuel-entry | v2.1 | PARTIAL | GET /driver/diesel-entries or GET /diesel-entries, POST /driver/diesel-entries | Own entries only. | TransportPro_Mobile_UI_V2_1/screens/driver/light/fuel-entry.png |
@@ -153,14 +153,14 @@ A screen is `API_READY` only when this phase checked the response fields or the 
 | M22-CC-03 | v2.2_new | PARTIAL | getAccountingCashCreditFacilitiesByCashCreditFacility | B-19 | missing; nearest company/bank-statement |
 | M22-CC-04 | v2.2_new | PARTIAL | postAccountingCashCreditFacilitiesByCashCreditFacilityDrawdowns, postAccountingCashCreditFacilitiesByCashCreditFacilityPrincipalRepayments, postAccountingCashCreditFacilitiesByCashCreditFacilityInterestCharges, listPaymentAccounts | B-19 | missing; nearest company/emi-payment |
 | M22-DC-01 | v2.2_new | API_READY | getDriverCompensationRates, postDriverCompensationRates | — | missing; nearest company/masters |
-| M22-DC-02 | v2.2_new | PARTIAL | getAccountingDriversByDriverSalaryHistory, postAccountingDriversByDriverSalaryHistory | B-05 | missing; nearest company/driver-detail |
+| M22-DC-02 | v2.2_new | PARTIAL | getAccountingDriversByDriverSalaryHistory, postAccountingDriversByDriverSalaryHistory | — | missing; nearest company/driver-detail |
 | M22-DC-03 | v2.2_updated | PARTIAL | getTripsByTripCompensationEntries, postTripsByTripCompensationEntries, postDriverCompensationQuote, postAccountingDriverCompensationEntriesByCompensationEntryAccrue, postAccountingDriverCompensationEntriesByCompensationEntryPayments | — | TransportPro_Mobile_UI_V2_1/screens/company/light/compensation-approval.png |
 | M22-DC-04 | v2.2_new | PARTIAL | getAccountingDriversByDriverFinancialLedger, getAccountingDriversByDriverSalaryHistory | — | missing; nearest company/salary |
-| M22-DC-05 | v2.2_updated | PARTIAL | postDriverCompensationQuote, getTripsByTripCompensationEntries, postTripsByTripCompensationEntries | B-05 | TransportPro_Mobile_UI_V2_1/screens/driver/light/compensation.png |
+| M22-DC-05 | v2.2_updated | PARTIAL | postDriverCompensationQuote, getTripsByTripCompensationEntries, postTripsByTripCompensationEntries | — | TransportPro_Mobile_UI_V2_1/screens/driver/light/compensation.png |
 | M22-DC-06 | v2.2_updated | PARTIAL | accrueDriverSalary, postAccountingDriverSalaryRecordsByDriverSalaryRecordPayments, getAccountingDriversByDriverSalaryHistory | — | TransportPro_Mobile_UI_V2_1/screens/company/light/salary-entry.png |
 | M22-DA-01 | v2.2_updated | PARTIAL | getTripsByTripAdvanceSettlement, listTripAdvances, postTripsByTripAdvanceReturns, postAccountingTripsByTripAdvanceSettlementsPost | B-11 | TransportPro_Mobile_UI_V2_1/screens/company/light/advance-settle.png |
 | M22-DA-02 | v2.2_new | PARTIAL | postAccountingDriverAdvanceSettlementsByDriverAdvanceSettlementReimbursementPayments, listPaymentAccounts | B-11 | missing; nearest company/pump-payment |
-| M22-DA-03 | v2.2_updated | PARTIAL | listTripAdvances | B-05, B-11 | TransportPro_Mobile_UI_V2_1/screens/driver/light/advance-summary.png |
+| M22-DA-03 | v2.2_updated | PARTIAL | listTripAdvances | B-11 | TransportPro_Mobile_UI_V2_1/screens/driver/light/advance-summary.png |
 | M22-VE-01 | v2.2_updated | PARTIAL | postAccountingVehicleFixedExpensesEnter, createVehicleExpense, listExpenseCategories, uploadAttachment | B-21 | TransportPro_Mobile_UI_V2_1/screens/company/light/expense-entry.png |
 | M22-VE-02 | v2.2_new | API_READY | getAccountingVehicleFixedExpenses, postAccountingVehicleFixedExpensesByVehicleFixedExpensePost | B-21 | missing; nearest company/expenses |
 | M22-FT-01 | v2.2_updated | PARTIAL | listFastagAccounts | B-FASTAG-01 | TransportPro_Mobile_UI_V2_1/screens/company/light/fastag.png |

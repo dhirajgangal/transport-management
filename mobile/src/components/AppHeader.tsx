@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { useTheme } from '@/theme/ThemeProvider';
-import { layout, radius, space, touchTarget } from '@/theme/tokens';
+import { layout, space } from '@/theme/tokens';
 
 export type HeaderAction = { key: string; icon: KitIconName; label: string; onPress: () => void };
 
@@ -17,7 +17,9 @@ export type AppHeaderProps = {
   back?: boolean;
   /** Used when there is no history, for example after a deep link. */
   fallback?: Href;
-  /** Decorative context tile, shown when there are no actions. */
+  /** Replaces the usual pop, where Back has one fixed destination. */
+  onBack?: () => void;
+  /** Decorative context icon, shown when there are no actions. */
   icon?: KitIconName;
   actions?: HeaderAction[];
 };
@@ -26,7 +28,7 @@ export type AppHeaderProps = {
  * The one header. Header back, Android back and the iOS gesture all pop the same stack, so a screen's
  * unsaved-changes guard covers each of them.
  */
-export function AppHeader({ title, subtitle, back = true, fallback = '/', icon = 'truck', actions }: AppHeaderProps) {
+export function AppHeader({ title, subtitle, back = true, fallback = '/', onBack, icon = 'truck', actions }: AppHeaderProps) {
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -47,6 +49,10 @@ export function AppHeader({ title, subtitle, back = true, fallback = '/', icon =
           label={t('common.back')}
           glyph="back"
           onPress={() => {
+            if (onBack) {
+              onBack();
+              return;
+            }
             if (router.canGoBack?.() === false) {
               router.replace(fallback);
               return;
@@ -70,12 +76,9 @@ export function AppHeader({ title, subtitle, back = true, fallback = '/', icon =
           <IconButton key={action.key} label={action.label} icon={action.icon} onPress={action.onPress} />
         ))
       ) : (
-        <View
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={{ width: touchTarget, height: touchTarget, borderRadius: radius.tile, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <KitIcon name={icon} size={20} color={colors.primaryText} />
+        // Context only, so it has no tile: a tile is how this header draws its buttons.
+        <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none">
+          <KitIcon name={icon} size={20} color={colors.muted} />
         </View>
       )}
     </View>

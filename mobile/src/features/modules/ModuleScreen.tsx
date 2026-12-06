@@ -8,6 +8,7 @@ import { KitIcon, type KitIconName } from '@/components/KitIcon';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { space } from '@/theme/tokens';
 
 export function ModuleScreen({
   titleKey,
@@ -29,11 +30,11 @@ export function ModuleScreen({
       {blocked ? (
         <PermissionDeniedState onBack={() => router.back()} />
       ) : (
-        <View style={{ gap: 16 }}>
+        <View style={{ gap: space.lg }}>
           <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
             <KitIcon name={icon} size={26} color={colors.primaryText} />
           </View>
-          <AppText weight="bold" style={{ fontSize: 28 }}>
+          <AppText variant="display">
             {t(titleKey)}
           </AppText>
           <AppText muted>{t('modules.pending')}</AppText>

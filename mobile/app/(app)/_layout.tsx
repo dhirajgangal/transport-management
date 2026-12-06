@@ -1,3 +1,4 @@
+import { useScreenAnimation } from '@/components/Motion';
 import { useEffect } from 'react';
 import { Redirect, router, Stack } from 'expo-router';
 import { View } from 'react-native';
@@ -23,6 +24,7 @@ export default function SignedInStack() {
   const coherent = useSessionStore((state) => state.sessionCoherent);
   useAutoSync();
   useEffect(() => onPeriodLocked(() => router.push('/(app)/period-locked')), []);
+  const animation = useScreenAnimation('push');
   if (!booting && destination === 'expired') {
     return <Redirect href="/expired" />;
   }
@@ -31,7 +33,7 @@ export default function SignedInStack() {
   }
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      <Stack screenOptions={{ headerShown: false, animation, contentStyle: { backgroundColor: colors.background } }} />
       {coherent ? null : (
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, backgroundColor: colors.background }}>
           <LoadingState />

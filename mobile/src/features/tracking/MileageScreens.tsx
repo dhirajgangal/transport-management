@@ -72,7 +72,7 @@ export function MileageScreen() {
   const named = (key: string, field: string) => ((options.data as Record<string, Record<string, unknown>[]> | undefined)?.[key] ?? []).map((row) => ({ id: Number(row.id), label: String(row[field] ?? row.name ?? row.label ?? row.id) }));
   const report = fleet.data?.fleet_mileage_report;
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="mileage" scroll header={header}>
       <FilterBar value={basis} onChange={setBasis} options={[{ id: 'actual', label: t('track.actual') }, { id: 'estimated', label: t('track.estimated') }]} />
       <DateField label={t('track.calculatedFrom')} value={from} onChange={setFrom} />
       <DateField label={t('track.calculatedTo')} value={to} onChange={setTo} />
@@ -109,7 +109,7 @@ function MileageTrend({ months }: { months: TrendMonth[] }) {
   return (
     <>
       <SectionHeader title={t('track.trend')} />
-      {top === 0 ? <EmptyState icon="analytics" title={t('track.noTrend')} body={t('track.trendNote')} /> : (
+      {top === 0 ? <EmptyState scene="reports" plain icon="analytics" title={t('track.noTrend')} body={t('track.trendNote')} /> : (
         <AppCard style={{ gap: space.sm }}>
           {months.map((month, index) => {
             const value = values[index] ?? 0;
@@ -172,7 +172,7 @@ function VehicleMileage({ id }: { id: string }) {
           <TotalsCard totals={data.estimated} />
           {trend ? <MileageTrend months={trend} /> : null}
           <SectionHeader title={t('track.warnings')} />
-          {(data.warnings ?? []).length === 0 ? <EmptyState icon="analytics" title={t('track.noWarnings')} body={t('track.policyPending')} /> : (
+          {(data.warnings ?? []).length === 0 ? <EmptyState scene="reports" plain icon="analytics" title={t('track.noWarnings')} body={t('track.policyPending')} /> : (
             <ListGroup>{data.warnings!.map((w) => <ListItem key={w.id} icon="route" title={t('sync.tripNumber', { id: w.trip_id })} subtitle={`${w.observed_km_per_litre ?? '—'} / ${w.threshold_km_per_litre ?? '—'} km/L`} />)}</ListGroup>
           )}
         </>

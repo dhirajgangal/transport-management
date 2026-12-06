@@ -26,7 +26,7 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
 - iOS development build not built or verified (no Xcode). No release build.
 - Receipts of deleted entries are soft-deleted on the server; the file is kept until a retention rule exists. Orphans from failed online saves are not cleaned up.
-- Five migrations (`2026_12_03_100000`, `2026_12_03_110000`, `2026_12_03_120000`, `2026_12_04_100000` and `2026_12_04_110000`) are pending outside disposable databases.
+- All five migrations `2026_12_03_100000` to `2026_12_04_110000` are applied to local `transportpro` (6 December 2026, see `DATABASE.md`). Other environments still need them.
 
 ## Business / accounting
 
@@ -36,7 +36,7 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 | B-02 | High (4A/4F) | Final monthly P&amp;L formula & expense classification vs workbook contribution | Written rules (BR-02 / FASTag / cash-exp) |
 | B-03 | Medium (4F+/CA) | Partner rounding beneficiary, negative profit settlement, mid-month share changes — 4D calc uses provisional last-member remainder | Policy DR-A01, DR-A04, DR-A17 |
 | B-04 | Medium (4F) | Original Excel/PDF monthly template for export parity | Source template confirmation |
-| B-05 | Medium (mobile) | Driver “earnings” fields allowed in production | Confirm BR-11 / DR-A20 |
+| B-05 | ~~Resolved~~ | Driver visibility decided (Q14, ADR-071): unchanged; no earnings calculation. The design-only earnings figure is deferred, not a mandatory release requirement. Office staff custom permissions are a separate pending decision; accounting dependencies are unaffected | — |
 | B-06 | ~~Resolved~~ | Login identifier | ADR-009 |
 | B-07 | ~~Partial~~ | GPS backend implemented (6.1); mobile go-live still blocked | See B-GPS-* |
 | B-08 | Medium (4D) | Partner **loss** settlement; rented vehicle partnerships (ownership vs profit config resolved — DR-A03) | Remaining: DR-A01, DR-A02, DR-A04 |
@@ -180,7 +180,7 @@ Behaviour chosen in code; owner or accountant to confirm.
 - New guards: one compensation entry per trip and driver; a driver's salary periods cannot overlap.
 - Diesel is not part of driver advance settlement; diesel verification is separate.
 - Revenue recognition remains blocked (ADR-033, B-12).
-- Deploy: apply all five pending migrations (see `DATABASE.md`) and ship API and app together.
+- Deploy: apply the five migrations listed in `DATABASE.md` and ship API and app together.
 
 ## SaaS, registration and support · open 4 December 2026
 
@@ -239,4 +239,4 @@ Behaviour chosen in code; owner or accountant to confirm.
 ## Scheduler and pending migrations
 
 - Each server needs `php artisan schedule:run` every minute. It runs `saas:process-subscription-states` hourly and `gps:purge-locations` daily; the purge does nothing until `GPS_RETENTION_PURGE_ENABLED=true` and an approved `GPS_RETENTION_DAYS` are set.
-- Uncommitted migrations to apply with the matching API and app, in order: `2026_12_03_100000_trip_expense_approval`, `2026_12_03_110000_advance_return_journals`, `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks`, `2026_12_04_100000_driver_salary_advances`, `2026_12_04_110000_account_cash_kind`. They were applied only to isolated databases. The development database was not accessed, so what else is pending there is unknown.
+- All five migrations `2026_12_03_100000` to `2026_12_04_110000` are applied to local `transportpro` (6 December 2026, see `DATABASE.md`). Other environments need these uncommitted migrations, with the matching API and app, in order: `2026_12_03_100000_trip_expense_approval`, `2026_12_03_110000_advance_return_journals`, `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks`, `2026_12_04_100000_driver_salary_advances`, `2026_12_04_110000_account_cash_kind`.

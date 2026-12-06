@@ -114,7 +114,7 @@ function Problem({ text }: { text: string }) {
 
 function Denied({ title }: { title: string }) {
   const router = useRouter();
-  return <AppScreen header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
+  return <AppScreen header={{ title, fallback: '/(app)/accounts', icon: 'toll' }}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
 }
 
 /** What the provider showed, with its evidence. Recording one never changes the books. */
@@ -195,7 +195,7 @@ export function FastagWalletScreen({ id }: { id: string }) {
   const row = balance.data ?? {};
   const value = (key: string) => money(textOf(row, key)) || t('fastag.unknown');
   return (
-    <AppScreen scroll header={{ title, fallback: `/(app)/accounts/statement/fastag/${id}` as '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen scroll header={{ title, fallback: `/(app)/accounts/statement/fastag/${id}` as '/(app)/accounts', icon: 'toll' }}>
       {wallet ? (
         <AppCard style={{ gap: space.sm }}>
           <AppText weight="semibold">{textOf(wallet, 'name')}</AppText>
@@ -284,10 +284,10 @@ export function FastagImportsScreen() {
     });
   };
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen art="fastag" scroll header={{ title, fallback: '/(app)/accounts', icon: 'toll' }}>
       <InfoNote text={t('accounts.importNote')} />
       <AppCard style={{ gap: space.md }}>
-        <SelectInput label={t('accounts.wallet')} value={wallet} onChange={setWallet} options={(wallets.data ?? []).map((row) => ({ id: String(row.id), label: textOf(row, 'name') }))} />
+        <SelectInput required label={t('accounts.wallet')} value={wallet} onChange={setWallet} options={(wallets.data ?? []).map((row) => ({ id: String(row.id), label: textOf(row, 'name') }))} />
         <Problem text={guard.error ?? notice} />
         <AppButton label={t('accounts.uploadStatement')} loading={guard.submitting} onPress={upload} />
       </AppCard>
@@ -318,7 +318,7 @@ export function FastagImportScreen({ id }: { id: string }) {
   const stage = usePost(async () => { setChecked(null); showSuccess(t('common.saved')); await f.refresh(); });
   const title = t('fastag.importTitle');
   if (!f.allowed) return <Denied title={title} />;
-  const header = { title, fallback: '/(app)/accounts/fastag-imports' as '/(app)/accounts', icon: 'reports' as const };
+  const header = { title, fallback: '/(app)/accounts/fastag-imports' as '/(app)/accounts', icon: 'toll' as const };
   const row = detail.data;
   if (!row) {
     return <AppScreen header={header}>{detail.isError ? <ErrorState onRetry={() => { void detail.refetch(); }} /> : <SkeletonLoader rows={4} />}</AppScreen>;
@@ -425,7 +425,7 @@ export function FastagReconciliationScreen({ importId = '' }: { importId?: strin
   const done = (row: Row) => textOf(row, 'reconciliation_status') === 'matched';
   const listed = all.filter((row) => (show === 'all' ? true : !done(row)));
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'toll' }}>
       <InfoNote text={t('fastag.reconRule')} />
       <SelectInput label={t('fastag.show')} value={show} onChange={setShow} options={[{ id: 'open', label: t('fastag.openRows') }, { id: 'all', label: t('fastag.allRows') }]} />
       <Problem text={post.problem} />
@@ -522,7 +522,7 @@ export function FastagTollReportScreen() {
   if (!f.allowed) return <Denied title={title} />;
   const vehicles = rowsOf(report.data?.vehicles);
   return (
-    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'reports' }}>
+    <AppScreen scroll header={{ title, fallback: '/(app)/accounts', icon: 'toll' }}>
       <InfoNote text={t('fastag.reportNote')} />
       <AppCard style={{ gap: space.md }}>
         <DateField label={t('fastag.from')} value={from} onChange={setFrom} />

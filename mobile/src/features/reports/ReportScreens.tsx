@@ -40,7 +40,7 @@ type Row = Record<string, unknown>;
 type Filter = 'vehicle' | 'driver' | 'group';
 
 export const REPORTS: Record<string, { icon: KitIconName; filters: Filter[]; asOf?: boolean; search?: boolean; capital?: boolean }> = {
-  profit_loss: { icon: 'analytics', filters: [], search: true },
+  profit_loss: { icon: 'profit', filters: [], search: true },
   trips: { icon: 'route', filters: ['vehicle', 'driver'], search: true },
   vehicles: { icon: 'vehicles', filters: ['vehicle'], search: true },
   groups: { icon: 'truck', filters: ['group'] },
@@ -52,8 +52,8 @@ export const REPORTS: Record<string, { icon: KitIconName; filters: Filter[]; asO
   trial_balance: { icon: 'reports', filters: [] },
   balance_sheet: { icon: 'capital', filters: [], asOf: true },
   partners: { icon: 'partner', filters: [], asOf: true, search: true, capital: true },
-  investments: { icon: 'vehicles', filters: ['vehicle'], asOf: true, search: true, capital: true },
-  profit_sharing: { icon: 'capital', filters: [], asOf: true, search: true, capital: true },
+  investments: { icon: 'capital', filters: ['vehicle'], asOf: true, search: true, capital: true },
+  profit_sharing: { icon: 'remuneration', filters: [], asOf: true, search: true, capital: true },
 };
 
 const useReportAccess = () => {
@@ -68,7 +68,7 @@ export function ReportsHub() {
   const header = { title: t('rep.title'), fallback: '/(app)/accounts' as const, icon: 'analytics' as const };
   if (!allowed) return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   return (
-    <AppScreen scroll header={header}>
+    <AppScreen art="reports" scroll header={header}>
       <InfoNote text={t('rep.hubNote')} />
       <ListGroup>
         {Object.entries(REPORTS).filter(([, report]) => !report.capital || hasPermission(permissions, 'capital.read', 'capital.manage')).map(([type, report]) => (
@@ -172,7 +172,7 @@ export function ReportScreen({ type }: { type: string }) {
       {first ? (
         <>
           <StatusBadge label={t('rep.draft')} tone="warning" />
-          <AppCard>
+          <AppCard variant="premium">
             <FactRows facts={list(first.summary).map((item) => ({ label: t(`rep.col.${textOf(item, 'key')}`), value: show(textOf(item, 'key'), textOf(item, 'kind'), textOf(item, 'value')) }))} />
           </AppCard>
           {(Array.isArray(first.notes) ? first.notes as string[] : []).map((note) => <AppText key={note} variant="caption" muted>{t(`rep.notes.${note}`)}</AppText>)}
@@ -207,7 +207,7 @@ function PreviewFigures({ preview }: { preview: Row | null }) {
   return (
     <>
       <SectionHeader title={t('rep.preview')} />
-      <AppCard>
+      <AppCard variant="premium">
         <FactRows facts={[
           money(t('rep.vehicleResult'), textOf(vehicles, 'accounting_profit_or_loss')),
           money(t('rep.col.unallocated_income'), textOf(loose, 'recognized_income')),

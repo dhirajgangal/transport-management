@@ -530,3 +530,9 @@
 - **Date:** 5 December 2026
 - **Decision:** (1) Freight is recognised after goods delivery. (2) Party credit days are calculated from the trip start date. (3) A cross-month trip is assigned to the trip-start month for business reporting. (4) Excess salary advances remain recoverable, with manual office-controlled recovery.
 - **Status:** Recorded. Not implemented. No accounting posting is enabled by this record; freight recognition stays blocked (ADR-033) until implementation and accountant confirmation are approved. Open points are in `PENDING_BUSINESS_DECISIONS.md`.
+
+## ADR-071 — Driver visibility and permissions stay as they are (Q14)
+
+- **Date:** 5 December 2026
+- **Decision:** Approved by the client. The driver application, dashboard, data visibility and role permissions are unchanged; trip, expense, diesel, advance and compensation features stay within currently enforced restrictions; office-managed entries on behalf of drivers are preserved; there are no custom driver permissions. Drivers see no party accounts, freight revenue, company profit or other drivers' data. Financial visibility is not widened and no unapproved earnings calculation is enabled.
+- **Status:** Recorded. Accepted. No development required unless existing functionality is broken. The design-only earnings figure is deferred, not a mandatory release requirement; the `compensation` screen is not complete. Office staff custom permissions remain a separate pending decision. Unresolved accounting dependencies stay blocked.

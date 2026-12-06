@@ -53,12 +53,12 @@ export function ProfileScreen({ root = false }: { root?: boolean }) {
         { key: 'licence', icon: 'document', title: t('profile.licence'), subtitle: licence || t('profile.notRecorded'), onPress: () => router.push('/(app)/masters/expirations') },
         { key: 'language', icon: 'language', title: t('profile.language'), subtitle: { en: 'English', hi: 'हिन्दी', gu: 'ગુજરાતી' }[locale], onPress: () => router.push('/(app)/settings') },
         ...(memberships.length > 1
-          ? [{ key: 'company', icon: 'partner' as const, title: t('profile.switchCompany'), subtitle: t('company.note'), onPress: () => router.push('/companies') }]
+          ? [{ key: 'company', icon: 'company' as const, title: t('profile.switchCompany'), subtitle: t('company.note'), onPress: () => router.push('/companies') }]
           : []),
-        { key: 'pay', icon: 'driver', title: t('pay.mine'), subtitle: t('pay.mineSubtitle'), onPress: () => router.push('/(app)/pay') },
+        { key: 'pay', icon: 'wallet', title: t('pay.mine'), subtitle: t('pay.mineSubtitle'), onPress: () => router.push('/(app)/pay') },
         { key: 'settings', icon: 'settings', title: t('settings.title'), subtitle: t('settings.rowSubtitle'), onPress: () => router.push('/(app)/settings') },
         { key: 'expirations', icon: 'document', title: t('masters.expirations'), subtitle: t('masters.expirationsSubtitle'), onPress: () => router.push('/(app)/masters/expirations') },
-        { key: 'offline', icon: 'offline', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
+        { key: 'offline', icon: 'sync', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
       ]
     : [];
 
@@ -84,7 +84,7 @@ export function ProfileScreen({ root = false }: { root?: boolean }) {
       scroll
       edges={root ? ['top'] : ['top', 'bottom']}
       header={{ title: t('profile.title'), subtitle: t('profile.subtitle'), back: !root, fallback: '/(app)/more', icon: 'profile' }}
-      footer={<AppButton label={t('common.logout')} trailing="›" onPress={logout.request} />}
+      footer={<AppButton icon="logout" label={t('common.logout')} trailing="›" onPress={logout.request} />}
     >
       <AccountCard />
       <ListGroup>{rows.map(render)}</ListGroup>

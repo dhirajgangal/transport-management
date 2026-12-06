@@ -213,7 +213,7 @@ export const partyMaster: MasterDefinition = {
 
 export const pumpMaster: MasterDefinition = {
   kind: 'fuel-pumps',
-  icon: 'fuel-pump',
+  icon: 'pump-ledger',
   titleKey: 'masters.pumpsTitle',
   subtitleKey: 'masters.pumpsSubtitle',
   addKey: 'masters.newPump',
@@ -396,7 +396,7 @@ export const supportingMasters: Record<string, MasterDefinition> = {
   },
   materials: {
     kind: 'materials',
-    icon: 'expense',
+    icon: 'trailer',
     titleKey: 'masters.materialsTitle',
     subtitleKey: 'masters.materialsSubtitle',
     addKey: 'masters.add',

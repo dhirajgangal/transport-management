@@ -31,6 +31,7 @@ import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { formatInr } from '@/utils/money';
+import { space } from '@/theme/tokens';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 const settled = (status: string) => status === 'paid';
@@ -59,7 +60,7 @@ export function DriverPayScreen({ driverId }: { driverId?: number }) {
     queryFn: async ({ signal }) => recordOf((await loadObject(`${own ? '/driver/compensation' : `/drivers/${driverId}/compensation`}${ledgerQuery ? `?${ledgerQuery}` : ''}`, signal)).driver_pay),
     retry: false,
   });
-  const header = { title: t(own ? 'pay.mine' : 'pay.title'), fallback: '/(app)/more' as const, icon: 'driver' as const };
+  const header = { title: t(own ? 'pay.mine' : 'pay.title'), fallback: '/(app)/more' as const, icon: 'wallet' as const };
   if (!allowed) {
     return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   }
@@ -79,7 +80,7 @@ export function DriverPayScreen({ driverId }: { driverId?: number }) {
     }
   };
   return (
-    <AppScreen scroll header={{ ...header, subtitle: textOf(data ?? {}, 'driver_name') || undefined }}>
+    <AppScreen art="driverLedger" scroll header={{ ...header, subtitle: textOf(data ?? {}, 'driver_name') || undefined }}>
       {pay.isLoading ? <SkeletonLoader rows={3} /> : null}
       {pay.isError ? <ErrorState onRetry={() => { void pay.refetch(); }} /> : null}
       {data ? (
@@ -110,7 +111,7 @@ export function DriverPayScreen({ driverId }: { driverId?: number }) {
               <SectionHeader title={t('pay.salaries')} />
               {rows('salary_records').length === 0 ? <AppText muted>{t('pay.none')}</AppText> : null}
               {rows('salary_records').map((row) => (
-                <AppCard key={String(row.id)} style={{ gap: 12 }}>
+                <AppCard key={String(row.id)} style={{ gap: space.md }}>
                   <FactRows facts={[
                     { label: t('pay.month'), value: textOf(row, 'period_label') },
                     { label: t('pay.payable'), value: formatInr(textOf(row, 'payable_amount')) },
@@ -158,7 +159,7 @@ export function DriverPayScreen({ driverId }: { driverId?: number }) {
           {rows('compensation_entries').map((row) => {
             const status = textOf(row, 'posting_status');
             return (
-              <AppCard key={String(row.id)} style={{ gap: 12 }}>
+              <AppCard key={String(row.id)} style={{ gap: space.md }}>
                 <FactRows facts={[
                   { label: t('accounts.pick.trip'), value: textOf(row, 'trip_number') },
                   { label: valueLabel(t, textOf(row, 'compensation_type')), value: `${textOf(row, 'days')} × ${formatInr(textOf(row, 'rate_snapshot'))}` },
@@ -166,7 +167,7 @@ export function DriverPayScreen({ driverId }: { driverId?: number }) {
                   { label: t('pay.paid'), value: formatInr(textOf(row, 'paid_amount')) },
                 ]} />
                 {mayTrip && unconfirmed === null && !settled(status) ? (
-                  <View style={{ gap: 8 }}>
+                  <View style={{ gap: space.sm }}>
                     {status !== 'accrued' && status !== 'partially_paid' ? (
                       <AppButton label={t('accounts.accrue')} variant="secondary" onPress={() => setAction({
                         title: t('accounts.accrue'), path: `/accounting/driver-compensation-entries/${String(row.id)}/accrue`, note: formatInr(textOf(row, 'amount')),
@@ -229,7 +230,7 @@ function SalaryAccount({ data, day, driverId, filter, onFilter, mayGive, onGive,
           onPress={() => onAllocate(advance)}
         />
       )) : null}
-      <AppCard style={{ gap: 12 }}>
+      <AppCard style={{ gap: space.md }}>
         <DateField label={t('accounts.fromDate')} value={filter.from} onChange={(from) => onFilter({ ...filter, from })} clearable />
         <DateField label={t('accounts.toDate')} value={filter.to} onChange={(to) => onFilter({ ...filter, to })} clearable />
         <FilterBar value={filter.type} onChange={(type) => onFilter({ ...filter, type })} options={[
@@ -292,7 +293,7 @@ function AccrueSalary({ driverId, onOpen }: { driverId: number; onOpen: (action:
     });
   };
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: space.sm }}>
       {[previous, month].map((label) => <AppButton key={label} variant="secondary" label={`${t('pay.accrueSalary')} ${label}`} onPress={() => open(label)} />)}
     </View>
   );
