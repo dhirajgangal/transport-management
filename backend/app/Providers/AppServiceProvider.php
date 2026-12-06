@@ -33,6 +33,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Defence in depth: debug output (stack traces, file paths) is only allowed locally and in tests,
+        // even if a staging or production .env is misconfigured with APP_DEBUG=true.
+        if (! $this->app->environment(['local', 'testing'])) {
+            config(['app.debug' => false]);
+        }
+
         Model::shouldBeStrict(! $this->app->isProduction());
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);

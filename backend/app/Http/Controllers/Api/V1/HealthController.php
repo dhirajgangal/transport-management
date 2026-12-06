@@ -12,30 +12,24 @@ class HealthController extends Controller
 {
     public function __invoke(): JsonResponse
     {
-        $database = [
-            'connected' => false,
-            'driver' => config('database.default'),
-            'database' => config('database.connections.'.config('database.default').'.database'),
-        ];
+        // Public endpoint: report only up/down. No database name, driver, server version or environment.
+        $connected = false;
 
         try {
             DB::connection()->getPdo();
-            $database['connected'] = true;
-            $database['server_version'] = DB::selectOne('select version() as version')->version ?? null;
+            $connected = true;
         } catch (Throwable $exception) {
-            $database['error'] = 'database_unavailable';
             report($exception);
         }
 
-        $healthy = $database['connected'] === true;
+        $healthy = $connected;
 
         return ApiResponse::success(
             data: [
                 'service' => 'TransportPro API',
                 'version' => 'v1',
-                'environment' => config('app.env'),
                 'status' => $healthy ? 'ok' : 'degraded',
-                'database' => $database,
+                'database' => ['connected' => $connected],
                 'timestamp' => now()->utc()->toIso8601String(),
             ],
             status: $healthy ? 200 : 503,

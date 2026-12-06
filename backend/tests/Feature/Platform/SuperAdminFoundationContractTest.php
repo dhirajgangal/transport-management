@@ -77,7 +77,7 @@ class SuperAdminFoundationContractTest extends TestCase
         $this->getJson('/api/v1/health')
             ->assertOk()
             ->assertJsonStructure([
-                'data' => ['service', 'version', 'environment', 'status', 'database' => ['connected'], 'timestamp'],
+                'data' => ['service', 'version', 'status', 'database' => ['connected'], 'timestamp'],
             ]);
     }
 }

@@ -7460,20 +7460,16 @@ export interface components {
             success: true;
             data: components["schemas"]["HealthData"];
         };
+        /** @description Public liveness data only. It never includes the database name, driver, server version or environment. */
         HealthData: {
             /** @example TransportPro API */
             service: string;
             /** @example v1 */
             version: string;
-            environment: string;
             /** @enum {string} */
             status: "ok" | "degraded";
             database: {
                 connected: boolean;
-                driver: string;
-                database: string;
-                server_version?: string | null;
-                error?: string | null;
             };
             /** Format: date-time */
             timestamp: string;

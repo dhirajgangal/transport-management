@@ -9534,21 +9534,17 @@ components:
           $ref: '#/components/schemas/HealthData'
     HealthData:
       type: object
-      required: [service, version, environment, status, database, timestamp]
+      description: Public liveness data only. It never includes the database name, driver, server version or environment.
+      required: [service, version, status, database, timestamp]
       properties:
         service: { type: string, example: TransportPro API }
         version: { type: string, example: v1 }
-        environment: { type: string }
         status: { type: string, enum: [ok, degraded] }
         database:
           type: object
-          required: [connected, driver, database]
+          required: [connected]
           properties:
             connected: { type: boolean }
-            driver: { type: string }
-            database: { type: string }
-            server_version: { type: [string, "null"] }
-            error: { type: [string, "null"] }
         timestamp: { type: string, format: date-time }
     User:
       type: object
