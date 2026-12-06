@@ -141,3 +141,45 @@ Not started and not approved. Needed first: server, PHP 8.5 with extensions and 
 - Nothing secret is tracked. Database backups, QA credentials, the debug keystore and the Android project are ignored; no keystore for production exists yet.
 - Other agents' work: the five Git worktrees under `.claude/worktrees/` belong to idle sessions and were not touched. The Super Admin tracked files had no uncommitted changes before this phase; my edits there are three test/fixture changes and the one-line Retry change described above.
 - No commit, push, merge or deployment was done.
+
+## Phase 11 update (6 December 2026)
+
+Status: **still NO-GO for client distribution** until the owner completes the items below. Results from commands actually run:
+
+| Gate | Result |
+|---|---|
+| Backend full suite (`php artisan test`) | 404 tests, 4,848 assertions, passed |
+| PHPStan (`composer analyse`) | 0 errors |
+| Pint (`--test`, repo-wide) | pass |
+| OpenAPI lint (`docs/redocly.structural.yaml`) | 0 errors (was 33). Causes: 3.0-style `nullable` in a 3.1 spec (converted to `type: [x, 'null']`), unquoted YAML description, `bearerAuth` instead of `sanctumBearer`, and two duplicate path pairs. The pairs were merged into one route each (`/accounting/party-receipts/{partyReceipt}`, `/accounting/pump-payments/{pumpPayment}`), accepting a numeric id or a client UUID; behaviour is unchanged. |
+| API contract | `packages/api-contract/schema.ts` regenerated |
+| Mobile | jest 536 passed, tsc clean, expo lint clean |
+| Super Admin | vitest passed, production build succeeded |
+| Release signing | Gradle plugin and scripts done; release builds fail safely without a keystore (verified). **Keystore not yet created** (needs the owner), so no signed APK and no certificate verification yet. |
+| Database incident | Read-only review done, no loss found, **not closed**; see `docs/admin-audit/DATABASE_INCIDENT.md` section 3 |
+| VPS | Plan written (`docs/UAT_DEPLOYMENT_PLAN.md`); nothing run on the server |
+
+Not done in Phase 11: offline-sync plan configuration through Super Admin (needs MFA sign-in by the owner), signed APK build (needs keystore and the real HTTPS URL), Super Admin browser verification (MFA), and the manual accounting-flow checks on a signed build.
+
+Git: commit `7d4563c` (made outside this session) already contains `onenivesh-banner/`, `docs/phase9-device-evidence/` and generated `mobile/modules/system-bars/android/build/` files. `.gitignore` now ignores them, but untracking needs `git rm --cached` and an owner decision.
+
+## Pre-merge verification (6 December 2026, after merging `origin/main` and the attachment-authorization fix)
+
+| Gate | Result |
+|---|---|
+| Backend PHPUnit (full) | 408 tests, 4,896 assertions, passed |
+| PHPStan | 0 errors |
+| Pint (repo-wide, `--test`) | pass |
+| OpenAPI lint | 0 errors |
+| API contract | `schema.ts` regenerated after the merge; matches `docs/openapi.yaml` |
+| Mobile | Jest 536 passed (44 suites); `tsc --noEmit` clean; `expo lint` clean |
+| Super Admin | Vitest 52 passed (14 files); `tsc` clean; ESLint clean; production build succeeded |
+
+**Platform MFA policy:** required for every platform account in staging, production and testing; only `local` may opt out with `PLATFORM_MFA_REQUIRED=false` (see `docs/API_PROGRESS.md`).
+
+**Remaining UAT release blockers (unchanged, none resolved by the merge):**
+1. Permanent release keystore not yet created or backed up; no signed APK; certificate not verified.
+2. `sync.offline` not yet configured on the UAT plan through Super Admin (needs MFA sign-in).
+3. Database incident `docs/admin-audit/DATABASE_INCIDENT.md` still open.
+4. VPS: domain, server inspection, HTTPS, clean database and mail are not decided (`docs/UAT_DEPLOYMENT_PLAN.md`).
+5. Super Admin browser verification and the signed-build accounting walkthrough are not done.

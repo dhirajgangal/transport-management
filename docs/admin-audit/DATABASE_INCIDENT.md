@@ -1,6 +1,6 @@
 # Database incident record · 28 November 2026
 
-**Status: open. Business-data integrity remains unverified.** The development database has not been accessed to investigate, repair or clean it. Do not access or clean it without the owner's instruction.
+**Status: open. Phase 11 read-only review found no evidence of business-data loss or corruption, but absence of the original state means it cannot be proven.** Do not repair or clean the database without the owner's instruction. Do not copy this database to the VPS. See section 3.
 
 ## 1 · C3.1: the API connected to the development database
 
@@ -53,3 +53,26 @@ These come from project files and the local process list.
 - `backend/.env.a1` also names port 3306 `transportpro_testing`.
 
 For isolated work use [scripts/c3-1-isolation](../../scripts/c3-1-isolation/README.md).
+
+## 3 · Phase 11 read-only review (6 December 2026)
+
+Authorised by the owner in the Phase 11 request. Only `SELECT`/`SHOW`/information_schema statements ran, against `transportpro`. Nothing was written, repaired or deleted.
+
+| Check | Result |
+|---|---|
+| Migrations | 41 applied, 41 migration files, none pending. Highest migrations id 44 (gaps from earlier squashing are not a loss indicator). |
+| Storage engine | All 144 tables InnoDB. |
+| Foreign keys | 585 foreign keys checked with anti-joins: 0 orphaned rows. |
+| Sessions | 9 rows, oldest 29 Nov 2026. None dated in the incident window (17:00-17:10 UTC, 28 Nov). Session rows from the window may have been garbage-collected, which is the expected effect of the lottery described in section 1. |
+| Business row counts | Plausible and internally consistent: 10 companies, 22 users, 20 trips, 4 diesel entries, 3 trip expenses, 2 payment accounts; no ledger rows posted (`journal_entries` = 0). No table is empty that the history says should have data. |
+| Binary log | `log_bin` is ON, so a point-in-time review is possible. The `mysql`/`mysqlbinlog` CLIs are not installed on this Mac, so the binary log was **not** read. |
+
+**Audit events inside the window.** `audit_events` has seven rows between 17:00 and 17:11 UTC on 28 Nov: platform login (17:00:45), three `saas.plan.updated` (17:03:54, 17:04:06, 17:04:21), `platform.company.created` (17:06:02), `platform.company.activated` (17:06:18) and another platform login (17:10:25). These are authenticated platform actions, so they cannot have come from the two *failed* sign-ins recorded in section 1. They are consistent with ordinary owner work on the port 8000 API, which ran throughout. They are not proof that the port 8410 process wrote nothing else.
+
+**Conclusion.**
+
+- No orphaned rows, no missing migrations, no non-InnoDB tables, no business table in an implausible state.
+- The incident can only be closed by comparing against a backup taken before 28 Nov 22:33 IST or by reading the binary log for 17:03:44-17:04:11 UTC. Neither was available here.
+- Remaining uncertainty: which `sessions` and `cache` rows (if any) were added or removed in that 27-second window. Those tables hold no business data.
+- **Decision for the owner:** either accept the low residual risk and mark the incident closed, or provide a pre-incident backup or install the MySQL client so the binary log can be read.
+- **UAT rule:** the local `transportpro` database is not copied to the VPS. The VPS starts from a clean migrated database (see `docs/UAT_DEPLOYMENT_PLAN.md`).

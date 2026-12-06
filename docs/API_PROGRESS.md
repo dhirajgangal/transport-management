@@ -577,3 +577,27 @@ Not verified
 - Fixed: protected API routes returned 500 to guests without a JSON `Accept` header (now 401, test added); five stale Super Admin tests; company list Retry now reloads the totals; API contract `schema.ts` regenerated.
 - QA plan WF_PLAN got a version with `sync.offline` (QA companies 10 and 11 only); the pending offline trip then synced. No plan in the database includes `sync.offline`.
 - Release APK builds but is debug-signed and needs an HTTPS API. Recommendation: NO-GO until fixed. See `docs/UAT_READINESS.md`.
+
+## Phase 11 — UAT release blocker resolution (6 December 2026)
+
+Completed and verified:
+- OpenAPI structural lint: 33 errors to 0. Duplicate show routes for party receipts and pump payments merged (numeric id or client UUID on one route). `packages/api-contract/schema.ts` regenerated.
+- Android release signing: Expo config plugin `mobile/plugins/withReleaseSigning.js`, keystore script, build script `mobile/scripts/build-uat-apk.sh`; release builds fail safely without credentials; version 0.2.0 / versionCode 2. Procedure: `docs/ANDROID_RELEASE_SIGNING.md`.
+- Database incident: read-only review recorded in `docs/admin-audit/DATABASE_INCIDENT.md` (status still open).
+- VPS requirements: `docs/UAT_DEPLOYMENT_PLAN.md` (plan only, nothing run on a server).
+- Git hygiene: local evidence and build output untracked; secrets, keystores, dumps and QA credentials ignored.
+
+Not completed (do not treat as done): permanent keystore creation and signed-APK certificate verification; `sync.offline` plan configuration through Super Admin; Super Admin browser verification with MFA; signed-build accounting walkthrough; VPS deployment.
+
+## Platform MFA policy
+
+`PlatformMfaRequirement` (`backend/app/Domain/Platform/Services/PlatformMfaRequirement.php`):
+
+| Environment | MFA for platform accounts |
+|---|---|
+| `local` | Required by default. `PLATFORM_MFA_REQUIRED=false` is honoured **only** here, for developer convenience. |
+| staging (`APP_ENV=staging`) | Always required. The opt-out is ignored. |
+| production | Always required. The opt-out is ignored. |
+| testing | Always required. |
+
+Authorised MFA sign-in is needed to verify Super Admin screens; nothing bypasses it. No code change to the policy was made in this phase.
