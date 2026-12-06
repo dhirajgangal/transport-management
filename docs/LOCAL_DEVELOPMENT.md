@@ -12,7 +12,7 @@ One shared environment for manual testing. Do not use port 8001 or `transportpro
 
 `phpunit.xml` forces `DB_DATABASE=transportpro_testing` and `PLATFORM_MFA_REQUIRED=true`. `tests/Feature/TestingDatabaseGuardTest.php` checks that name.
 
-`PLATFORM_MFA_REQUIRED=false` in `backend/.env` lets a local Super Admin open the dashboard after email and password. The same flag does not turn MFA off when `APP_ENV` is `production`. Existing authenticator secrets are left as they are.
+`PLATFORM_MFA_REQUIRED=false` in `backend/.env` lets a local Super Admin open the dashboard after email and password. The flag is also honoured when `APP_ENV` is `staging`. It never turns MFA off in `production` (or any environment other than local and staging). Existing authenticator secrets are left as they are.
 
 ## Start
 

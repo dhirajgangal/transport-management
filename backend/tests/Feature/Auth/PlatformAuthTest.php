@@ -33,6 +33,23 @@ class PlatformAuthTest extends TestCase
             ->assertJsonPath('data.user.email', 'admin@transportpro.test');
     }
 
+    public function test_staging_opt_out_skips_mfa_for_a_platform_admin(): void
+    {
+        $admin = User::factory()->platformAdmin()->create([
+            'email' => 'staging-mfa@transportpro.test',
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->app['env'] = 'staging';
+        config(['transport.platform_mfa_required' => false]);
+
+        $this->postJson('/api/v1/auth/platform/login', ['login' => $admin->email, 'password' => 'password'])
+            ->assertOk()
+            ->assertJsonPath('data.mfa_required', false);
+
+        $this->getJson('/api/v1/platform/companies')->assertOk();
+    }
+
     public function test_local_opt_out_skips_mfa_and_production_still_enforces_it(): void
     {
         $admin = User::factory()->platformAdmin()->create([

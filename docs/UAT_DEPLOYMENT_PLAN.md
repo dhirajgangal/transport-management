@@ -54,7 +54,7 @@ Create `shared/.env` on the server (never in Git, mode 640, owner deploy user). 
 | `SESSION_DRIVER` / `SESSION_SECURE_COOKIE` | `database` (or `redis`) / `true` |
 | `QUEUE_CONNECTION` / `CACHE_STORE` | `database` for UAT is acceptable; `redis` if installed |
 | `FILESYSTEM_DISK` | `local` (private; nothing under `storage/app/public` for business documents) |
-| `PLATFORM_MFA_REQUIRED` | `true` |
+| `PLATFORM_MFA_REQUIRED` | `true` in production (always enforced there). Staging may set `false`. |
 | `MAIL_*` | a real transactional mail provider; `MAIL_FROM_ADDRESS` on your domain with SPF/DKIM |
 | `DEMO_SEED_PASSWORD` | leave unset; do not run demo seeders |
 
@@ -126,7 +126,7 @@ Read-only checks plus one registered QA company (`QA_Staging_Phase11 575666`, co
 | **APP_DEBUG** | **Enabled on the server.** A 404 returns the exception class, file paths (`/var/www/transport-management/backend/...`) and a stack trace. Set `APP_DEBUG=false` and `php artisan config:cache`. The code now also forces debug off outside `local`/`testing`. |
 | **CORS** | Server returns `Access-Control-Allow-Origin: *`. Fixed in code (`config/cors.php`, origin from `CORS_ALLOWED_ORIGINS` or `SUPER_ADMIN_URL`); takes effect after deploy. |
 | **Health body** | Exposes database name, MySQL version and `production` environment. Fixed in code; takes effect after deploy. |
-| `APP_ENV` | Reports `production`. Set `APP_ENV=staging` (MFA stays required; only `local` can opt out). |
+| `APP_ENV` | Reports `production`. Set `APP_ENV=staging` (`PLATFORM_MFA_REQUIRED=false` is honoured in local and staging; production always enforces MFA). |
 | Backend version / migrations | Not verifiable from outside. The server was running code without the health change. Needs `php artisan migrate:status` on the server (read-only) once approved. |
 | Uploads/downloads | Not tested: blocked by the missing subscription. |
 

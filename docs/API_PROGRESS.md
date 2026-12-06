@@ -591,13 +591,13 @@ Not completed (do not treat as done): permanent keystore creation and signed-APK
 
 ## Platform MFA policy
 
-`PlatformMfaRequirement` (`backend/app/Domain/Platform/Services/PlatformMfaRequirement.php`):
+Owner decision of 7 December 2026, implemented in `PlatformMfaRequirement` and covered by `PlatformMfaPolicyTest`:
 
 | Environment | MFA for platform accounts |
 |---|---|
-| `local` | Required by default. `PLATFORM_MFA_REQUIRED=false` is honoured **only** here, for developer convenience. |
-| staging (`APP_ENV=staging`) | Always required. The opt-out is ignored. |
-| production | Always required. The opt-out is ignored. |
-| testing | Always required. |
+| `local` | Default required; `PLATFORM_MFA_REQUIRED=false` disables it. |
+| `staging` | Default required; `PLATFORM_MFA_REQUIRED=false` disables it. |
+| `production` | Always required. The flag is ignored. |
+| `testing` and any other environment name | Always required (fail closed). |
 
-Authorised MFA sign-in is needed to verify Super Admin screens; nothing bypasses it. No code change to the policy was made in this phase.
+Existing authenticator secrets, recovery codes, setup and verify routes, rate limits, permissions and audit logging are unchanged.

@@ -175,7 +175,7 @@ Git: commit `7d4563c` (made outside this session) already contains `onenivesh-ba
 | Mobile | Jest 536 passed (44 suites); `tsc --noEmit` clean; `expo lint` clean |
 | Super Admin | Vitest 52 passed (14 files); `tsc` clean; ESLint clean; production build succeeded |
 
-**Platform MFA policy:** required for every platform account in staging, production and testing; only `local` may opt out with `PLATFORM_MFA_REQUIRED=false` (see `docs/API_PROGRESS.md`).
+**Platform MFA policy:** local and staging may opt out with `PLATFORM_MFA_REQUIRED=false`; production always requires it (see `docs/API_PROGRESS.md`).
 
 **Remaining UAT release blockers (unchanged, none resolved by the merge):**
 1. Permanent release keystore not yet created or backed up; no signed APK; certificate not verified.
