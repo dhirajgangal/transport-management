@@ -6,7 +6,7 @@ The release APK is signed with a permanent upload/app key kept **outside the rep
 
 | Item | Location | In Git? |
 |---|---|---|
-| Keystore (PKCS12) | `~/.transportpro/signing/transportpro-release.keystore` | Never |
+| Keystore (PKCS12) | `~/.transportpro/signing/transportpro-release.jks` | Never |
 | Passwords and alias | `~/.transportpro/signing/keystore.properties` (mode 600) | Never |
 | Gradle wiring | `mobile/plugins/withReleaseSigning.js` (applied by `expo prebuild`; `mobile/android/` is generated and Git-ignored) | Yes |
 
@@ -24,7 +24,7 @@ It prompts for the certificate name fields and for a password (typed hidden; at 
 
 ## Back it up (do this before distributing any APK)
 
-1. Copy `transportpro-release.keystore` and `keystore.properties` to an encrypted location (password manager attachment, or an encrypted disk image).
+1. Copy `transportpro-release.jks` and `keystore.properties` to an encrypted location (password manager attachment, or an encrypted disk image).
 2. Keep a second copy in a different physical or cloud location.
 3. Record the SHA-256 fingerprint in your notes; the fingerprint is not secret.
 

@@ -18,12 +18,15 @@ command -v keytool >/dev/null || { echo "keytool (JDK 17) not found." >&2; exit 
 
 mkdir -p "$DIR"; chmod 700 "$DIR"
 
-read -r -p "Your name or company (certificate CN, e.g. TransportPro): " CN
-read -r -p "Organisation unit (e.g. Mobile): " OU
-read -r -p "Organisation (e.g. your company legal name): " O
-read -r -p "City: " L
-read -r -p "State: " ST
-read -r -p "Country code (2 letters, e.g. IN): " C
+# Certificate details (public, not secret). Override with environment variables if needed.
+CN="${TP_CERT_CN:-Dhiraj Gangal}"
+OU="${TP_CERT_OU:-Software Development}"
+O="${TP_CERT_O:-TransportPro}"
+L="${TP_CERT_L:-Ahmedabad}"
+ST="${TP_CERT_ST:-Gujarat}"
+C="${TP_CERT_C:-IN}"
+echo "Certificate: CN=$CN, OU=$OU, O=$O, L=$L, ST=$ST, C=$C"
+echo "Only the password is asked. It is typed hidden and is never shown or logged."
 
 while true; do
   read -r -s -p "Choose a keystore password (min 12 characters): " P1; echo

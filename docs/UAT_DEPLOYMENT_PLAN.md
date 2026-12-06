@@ -131,3 +131,7 @@ Read-only checks plus one registered QA company (`QA_Staging_Phase11 575666`, co
 | Uploads/downloads | Not tested: blocked by the missing subscription. |
 
 Deploy steps after approval: pull `main`, `composer install --no-dev`, set `.env` (`APP_ENV=staging`, `APP_DEBUG=false`, `CORS_ALLOWED_ORIGINS=<super admin origin>`), `php artisan config:cache`, `migrate --force`, `queue:restart`.
+
+## 13. Separate server security task: CORS wildcard
+
+Staging (after the 7 Dec deploy) still answers `Access-Control-Allow-Origin: *`, even to unknown origins, with `Max-Age: 0` and HTTP/1.0 preflight replies. Laravel's own CORS config would not do this, so the header is added by the Apache vhost or an `.htaccess` outside the repository. Native Android is not affected (no CORS), so this does not block the APK. Remove the `Header ... Access-Control-Allow-Origin "*"` directive (find it with `grep -rniE "Access-Control-Allow-Origin" /etc/apache2/ <app dir>`), then `apachectl configtest` and reload Apache. Status: open.
