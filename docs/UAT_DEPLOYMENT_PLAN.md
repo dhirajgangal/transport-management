@@ -111,3 +111,23 @@ Verify: `curl -fsS https://api.<domain>/api/v1/health`, and sign in to Super Adm
 2. Approval to install or change server software and open ports.
 3. Approval to run migrations on the clean server database.
 4. Mail provider choice and backup destination.
+
+## 12. Staging findings and required server changes (7 December 2026 check of `https://transport-api.dealmint.co.in`)
+
+Read-only checks plus one registered QA company (`QA_Staging_Phase11 575666`, code `QAS575666`, owner `qa.staging.575666@example.test`, company id 1). Credentials are in the git-ignored `backend/storage/app/qa/staging-qa.json`.
+
+| Check | Result |
+|---|---|
+| TLS | Valid Let's Encrypt certificate, expires 6 Mar 2027, HTTP redirects to HTTPS |
+| Health | OK, database connected |
+| Registration, mobile login, `/me`, dashboard, vehicles, parties, trips | Working for the QA owner |
+| Writes (for example `POST /vehicles`) | Refused with `subscription_missing`. A self-registered company has no trial until a platform admin starts one in Super Admin, which needs a platform admin account with MFA. |
+| Sync bootstrap | Requires a registered sync device (expected) |
+| **APP_DEBUG** | **Enabled on the server.** A 404 returns the exception class, file paths (`/var/www/transport-management/backend/...`) and a stack trace. Set `APP_DEBUG=false` and `php artisan config:cache`. The code now also forces debug off outside `local`/`testing`. |
+| **CORS** | Server returns `Access-Control-Allow-Origin: *`. Fixed in code (`config/cors.php`, origin from `CORS_ALLOWED_ORIGINS` or `SUPER_ADMIN_URL`); takes effect after deploy. |
+| **Health body** | Exposes database name, MySQL version and `production` environment. Fixed in code; takes effect after deploy. |
+| `APP_ENV` | Reports `production`. Set `APP_ENV=staging` (MFA stays required; only `local` can opt out). |
+| Backend version / migrations | Not verifiable from outside. The server was running code without the health change. Needs `php artisan migrate:status` on the server (read-only) once approved. |
+| Uploads/downloads | Not tested: blocked by the missing subscription. |
+
+Deploy steps after approval: pull `main`, `composer install --no-dev`, set `.env` (`APP_ENV=staging`, `APP_DEBUG=false`, `CORS_ALLOWED_ORIGINS=<super admin origin>`), `php artisan config:cache`, `migrate --force`, `queue:restart`.
