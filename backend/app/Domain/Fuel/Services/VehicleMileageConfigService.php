@@ -9,6 +9,7 @@ use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -33,7 +34,7 @@ final class VehicleMileageConfigService
         }
 
         return DB::transaction(function () use ($companyId, $vehicleId, $data, $actor, $method) {
-            $effectiveFrom = $data['effective_from'] ?? now()->toDateString();
+            $effectiveFrom = $data['effective_from'] ?? BusinessDate::today();
 
             // Close prior open-ended setting when starting a new effective date.
             VehicleMileageSetting::query()
@@ -81,7 +82,7 @@ final class VehicleMileageConfigService
 
     public function current(int $companyId, int $vehicleId): ?VehicleMileageSetting
     {
-        $today = now()->toDateString();
+        $today = BusinessDate::today();
 
         return VehicleMileageSetting::query()
             ->where('company_id', $companyId)

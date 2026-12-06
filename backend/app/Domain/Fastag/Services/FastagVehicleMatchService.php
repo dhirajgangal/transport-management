@@ -5,6 +5,7 @@ namespace App\Domain\Fastag\Services;
 use App\Domain\Fastag\Models\FastagVehicleMapping;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Trips\Models\Trip;
+use App\Support\BusinessDate;
 use Carbon\CarbonImmutable;
 
 /**
@@ -56,7 +57,7 @@ final class FastagVehicleMatchService
                 ->where('fastag_account_id', $fastagAccountId)
                 ->where('vehicle_id', $vehicleId)
                 ->where(function ($q) {
-                    $q->whereNull('effective_to')->orWhere('effective_to', '>=', now()->toDateString());
+                    $q->whereNull('effective_to')->orWhere('effective_to', '>=', BusinessDate::today());
                 })
                 ->exists();
             // Shared wallet: registration match alone is not enough without mapping evidence.

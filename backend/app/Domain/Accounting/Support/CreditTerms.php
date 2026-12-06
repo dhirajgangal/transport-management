@@ -2,6 +2,7 @@
 
 namespace App\Domain\Accounting\Support;
 
+use App\Support\BusinessDate;
 use Carbon\CarbonImmutable;
 
 final class CreditTerms
@@ -15,7 +16,7 @@ final class CreditTerms
     /** Business dates are read in India time. */
     public static function today(): string
     {
-        return CarbonImmutable::now('Asia/Kolkata')->toDateString();
+        return BusinessDate::today();
     }
 
     /** Whole days past the due date; zero on the due date, before it, or when none is recorded. */

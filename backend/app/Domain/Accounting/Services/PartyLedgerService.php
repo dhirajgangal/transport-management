@@ -9,6 +9,7 @@ use App\Domain\Accounting\Models\Receivable;
 use App\Domain\Accounting\Support\CreditTerms;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
+use App\Support\BusinessDate;
 
 final class PartyLedgerService
 {
@@ -131,7 +132,7 @@ final class PartyLedgerService
      */
     public function outstanding(int $companyId, int $partyId): array
     {
-        $today = CreditTerms::today();
+        $today = BusinessDate::today($companyId);
         $rows = Receivable::query()
             ->where('company_id', $companyId)
             ->where('party_id', $partyId)

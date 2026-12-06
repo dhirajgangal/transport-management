@@ -3,7 +3,7 @@
     "name": "TransportPro",
     "slug": "transportpro-mobile",
     "scheme": "transportpro",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -24,7 +24,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -63,7 +64,39 @@
           "photosPermission": false
         }
       ],
-      ["@react-native-community/datetimepicker", {"android": {"datePicker": {"colorAccent": {"light": "#1158C4", "dark": "#83C7FF"}, "colorControlActivated": {"light": "#1264E8", "dark": "#83C7FF"}, "windowBackground": {"light": "#FFFFFF", "dark": "#172C46"}, "textColorPrimary": {"light": "#10263E", "dark": "#F0F6FF"}, "textColorSecondary": {"light": "#50677E", "dark": "#A9BED7"}, "textColorPrimaryInverse": {"light": "#FFFFFF", "dark": "#101E34"}}}}],
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": {
+                "light": "#1158C4",
+                "dark": "#83C7FF"
+              },
+              "colorControlActivated": {
+                "light": "#1264E8",
+                "dark": "#83C7FF"
+              },
+              "windowBackground": {
+                "light": "#FFFFFF",
+                "dark": "#172C46"
+              },
+              "textColorPrimary": {
+                "light": "#10263E",
+                "dark": "#F0F6FF"
+              },
+              "textColorSecondary": {
+                "light": "#50677E",
+                "dark": "#A9BED7"
+              },
+              "textColorPrimaryInverse": {
+                "light": "#FFFFFF",
+                "dark": "#101E34"
+              }
+            }
+          }
+        }
+      ],
       [
         "expo-location",
         {
@@ -73,7 +106,8 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "experiments": {
       "typedRoutes": false

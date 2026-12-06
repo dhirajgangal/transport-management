@@ -11,6 +11,7 @@ import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { showSuccess } from '@/components/Toast';
 import { ErrorState } from '@/components/ErrorState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SelectInput } from '@/components/SelectInput';
@@ -46,6 +47,7 @@ export function PaymentAccountsScreen() {
   const save = useMutation({
     mutationFn: (request: { method: 'POST' | 'PATCH'; path: string; body: Row }) => api.request(request),
     onSuccess: async () => {
+      showSuccess(t('common.saved'));
       setDraft(null);
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'payment-accounts') });
     },

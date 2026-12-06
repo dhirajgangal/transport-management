@@ -459,7 +459,9 @@ final class PlatformAnalyticsService
     }
 
     /**
-     * @param  Builder<Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<int>  $companyIds
      * @return Collection<int|string, mixed>
      */
@@ -562,7 +564,7 @@ final class PlatformAnalyticsService
             $amount = $interval === 'yearly'
                 ? Money::divide((string) $row->price_snapshot, '12')
                 : Money::normalize((string) $row->price_snapshot);
-            $name = (string) ($row->plan?->name ?? '');
+            $name = (string) ($row->plan->name ?? '');
             $plans[$name][$row->currency] = Money::add($plans[$name][$row->currency] ?? '0.00', $amount);
         }
         $rows = [];

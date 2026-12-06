@@ -14,6 +14,7 @@ use App\Domain\Accounting\Models\VehicleLoan;
 use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Models\DriverAdvanceSettlement;
+use App\Support\BusinessDate;
 use Carbon\CarbonImmutable;
 
 final class FinancialStatementService
@@ -78,7 +79,7 @@ final class FinancialStatementService
      */
     public function balanceSheet(int $companyId, ?string $asOf = null): array
     {
-        $asOf ??= CarbonImmutable::now('Asia/Kolkata')->toDateString();
+        $asOf ??= BusinessDate::today($companyId);
         $tb = $this->ledger->trialBalance($companyId, $asOf);
 
         $assets = [];

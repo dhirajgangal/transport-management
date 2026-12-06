@@ -127,6 +127,6 @@ it('shows a driver their own pay with no money actions', async () => {
 });
 
 it('heads a trip by its load places when it has no route of its own', () => {
-  expect(tripRoute({ load_places: [{ origin_name_snapshot: 'Amreli', destination_name_snapshot: 'Deesa' }, { origin_name_snapshot: 'Deesa', destination_name_snapshot: 'Surat' }] })).toBe('Amreli → Surat');
+  expect(tripRoute({ load_places: [{ origin_name_snapshot: 'Amreli', destination_name_snapshot: 'Deesa' }, { origin_name_snapshot: 'Deesa', destination_name_snapshot: 'Surat' }] })).toBe('Amreli → Deesa → Surat');
   expect(tripRoute({ origin_name_snapshot: 'A', destination_name_snapshot: 'B', loads: [{ origin_name_snapshot: 'C' }] })).toBe('A → B');
 });

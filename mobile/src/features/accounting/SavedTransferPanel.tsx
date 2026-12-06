@@ -6,6 +6,7 @@ import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { showSuccess } from '@/components/Toast';
 import type { useMutationGuard } from '@/session/useMutationGuard';
 import { formatInr } from '@/utils/money';
 import {
@@ -132,7 +133,7 @@ export function SavedTransferPanel({
         onConfirm={() => {
           setDialog(undefined);
           void guard.submit(() => resendSavedTransfer(record), (result) => {
-            if (result === 'posted') onSent();
+            if (result === 'posted') { showSuccess(t('common.saved')); onSent(); }
             else resolved(result);
           });
         }}

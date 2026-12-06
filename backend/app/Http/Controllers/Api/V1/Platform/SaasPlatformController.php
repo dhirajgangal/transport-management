@@ -423,6 +423,7 @@ class SaasPlatformController extends Controller
 
     /**
      * @template T
+     *
      * @param  callable(): T  $callback
      * @return T
      */

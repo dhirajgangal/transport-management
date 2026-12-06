@@ -105,8 +105,11 @@ class PlatformBillingController extends Controller
     }
 
     /**
-     * @param  Builder<SaasInvoice>|Builder<SaasPaymentAttempt>  $rows
+     * @template TRow of SaasInvoice|SaasPaymentAttempt
+     *
+     * @param  Builder<TRow>  $rows
      * @param  array<string, mixed>  $query
+     * @return LengthAwarePaginator<int, TRow>
      */
     private function directory(Builder $rows, array $query, string $referenceColumn): LengthAwarePaginator
     {
@@ -151,7 +154,7 @@ class PlatformBillingController extends Controller
             ->get()
             ->map(fn (object $row): array => [
                 'currency' => (string) $row->currency,
-                'amount' => Money::normalize(bcadd((string) $row->amount, '0', 2)),
+                'amount' => Money::normalize(bcadd((string) $row->getAttribute('amount'), '0', 2)),
             ])->all();
     }
 
@@ -163,12 +166,13 @@ class PlatformBillingController extends Controller
             $rows .= '<tr><td>'.$line($item->description).'</td><td>'.$line((string) $item->quantity).'</td><td>'.$line((string) $item->unit_amount).'</td><td>'.$line((string) $item->line_total).'</td></tr>';
         }
         $snapshot = is_array($invoice->price_snapshot) ? $invoice->price_snapshot : [];
-        $version = isset($snapshot['plan_version_id'])
-            ? SaasPlanVersion::query()->with('plan:id,name')->find($snapshot['plan_version_id'])
-            : null;
-        $plan = $version?->plan?->name;
-        if ($version !== null) {
-            $plan .= ' v'.$version->version_number;
+        $versionId = $snapshot['plan_version_id'] ?? null;
+        $plan = null;
+        if (is_numeric($versionId)) {
+            $version = SaasPlanVersion::query()->with('plan:id,name')->whereKey((int) $versionId)->first();
+            if ($version !== null) {
+                $plan = ($version->plan->name ?? '').' v'.$version->version_number;
+            }
         }
 
         return '<h1>TransportPro invoice</h1>'

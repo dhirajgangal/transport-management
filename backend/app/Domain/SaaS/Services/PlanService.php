@@ -90,7 +90,7 @@ final class PlanService
             $storage = $this->limitValue($data, 'limit_storage_bytes', $current?->limit_storage_bytes);
             $trialEnabled = array_key_exists('trial_enabled', $data)
                 ? (bool) $data['trial_enabled']
-                : (bool) ($current?->trial_enabled ?? false);
+                : (bool) ($current->trial_enabled ?? false);
             $trialDays = array_key_exists('trial_days', $data)
                 ? $this->nullableInt($data['trial_days'])
                 : $current?->trial_days;
@@ -104,7 +104,7 @@ final class PlanService
             }
             $featureSource = array_key_exists('feature_codes', $data)
                 ? ($data['feature_codes'] ?? [])
-                : ($current?->feature_codes ?? []);
+                : ($current->feature_codes ?? []);
             $featureCodes = $this->features->assertEntitlementSafe(array_values($featureSource));
 
             $next = ((int) SaasPlanVersion::query()->where('saas_plan_id', $plan->id)->max('version_number')) + 1;

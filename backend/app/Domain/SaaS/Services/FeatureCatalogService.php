@@ -75,8 +75,8 @@ final class FeatureCatalogService
             'description' => array_key_exists('description', $data) ? $data['description'] : $existing?->description,
             'module_group' => array_key_exists('module_group', $data) ? $data['module_group'] : $existing?->module_group,
             'availability' => $availability,
-            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : ($existing?->is_active ?? true),
-            'sort_order' => (int) ($data['sort_order'] ?? $existing?->sort_order ?? $defined['sort_order']),
+            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : ($existing->is_active ?? true),
+            'sort_order' => (int) ($data['sort_order'] ?? $existing->sort_order ?? $defined['sort_order']),
         ];
         $feature = $existing ?? new SaasFeature(['code' => $code]);
         $feature->fill($attributes);

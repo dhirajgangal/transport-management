@@ -16,6 +16,7 @@ use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Trips\Enums\AllocationScope;
 use App\Domain\Trips\Models\Trip;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -704,7 +705,7 @@ final class TripFuelMileageService
 
     private function activeSettings(int $companyId, int $vehicleId): ?VehicleMileageSetting
     {
-        $today = now()->toDateString();
+        $today = BusinessDate::today();
 
         return VehicleMileageSetting::query()
             ->where('company_id', $companyId)

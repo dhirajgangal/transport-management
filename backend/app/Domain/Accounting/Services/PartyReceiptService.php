@@ -16,6 +16,7 @@ use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 
 final class PartyReceiptService
@@ -194,7 +195,7 @@ final class PartyReceiptService
             // Reclass journal: Dr Customer Advance / Cr AR
             $journal = $this->poster->post([
                 'company_id' => (int) $locked->company_id,
-                'accounting_date' => DateValue::toDateString($locked->receipt_date) ?? now()->toDateString(),
+                'accounting_date' => DateValue::toDateString($locked->receipt_date) ?? BusinessDate::today(),
                 'source_type' => 'party_receipt_allocation',
                 'source_id' => $clientUuid,
                 'payload_hash' => $intent,

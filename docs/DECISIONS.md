@@ -536,3 +536,17 @@
 - **Date:** 5 December 2026
 - **Decision:** Approved by the client. The driver application, dashboard, data visibility and role permissions are unchanged; trip, expense, diesel, advance and compensation features stay within currently enforced restrictions; office-managed entries on behalf of drivers are preserved; there are no custom driver permissions. Drivers see no party accounts, freight revenue, company profit or other drivers' data. Financial visibility is not widened and no unapproved earnings calculation is enabled.
 - **Status:** Recorded. Accepted. No development required unless existing functionality is broken. The design-only earnings figure is deferred, not a mandatory release requirement; the `compensation` screen is not complete. Office staff custom permissions remain a separate pending decision. Unresolved accounting dependencies stay blocked.
+
+
+## ADR-072 — Shared feedback components, no native alerts (Phase 8.1)
+
+- **Date:** 6 December 2026
+- **Decision:** The app has no native `Alert.alert`. Feedback goes through `Toast` (success, error, warning, info, queued, synced), `ConfirmationDialog` (primary, danger, warning, info tones with icons), `NoticeDialog` (one button) and `ProcessingDialog` (no button, Back does nothing). A success toast is shown only after the server confirms; an entry kept on the phone uses the queued toast. Repeated identical messages show once. Destructive confirmations keep their dialogs; dismissing a dialog never confirms.
+- **Status:** Implemented in `mobile/`. Android's date picker follows the phone's system language; a per-app language needs native locale configuration and is not changed here.
+
+
+## ADR-073 — Route-first trips and saved-place selection (Phase 8.2)
+
+- **Date:** 6 December 2026
+- **Decision:** Trip cards, lists, the driver home, details and trip pickers lead with the route; the trip code is small and muted. The route is built from the parent trip's loads in recorded order (`tripPlaces`), shown in full up to six places and as first → … → last beyond that, with a "Round trip" mark when it ends where it began. Trip details show the ordered timeline. Places come from the existing Location Master (no new table): `LocationSelect` lists recently used places first, searches name, city and state, and lets a user with `masters.manage` add a missing place without leaving the form. Duplicates are refused by name, city and state ignoring case and spacing. Hindi and Gujarati names are searchable only as typed; there are no translated name columns.
+- **Status:** Implemented. Release-quality issues recorded, not suppressed: 26 PHPStan errors in platform and SaaS files, and `composer lint` failing repository-wide on files outside this work.

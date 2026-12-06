@@ -55,8 +55,9 @@ it('keeps unresolved entitlements unknown through catalog loading, failure and p
     if (url.endsWith('/features')) return retry
       ? Response.json({ data: { features: [{ code: 'known', name: 'Known', operational: true, availability: 'implemented' }] } })
       : new Promise<Response>((resolve) => { release = resolve })
-    if (url.endsWith('/subscription')) return Response.json({ data: { company: { id: 7 }, subscription: null, entitlements: { feature_codes: ['known', 'missing'] } } })
+    if (url.endsWith('/subscription')) return Response.json({ data: { company: { id: 7 }, subscription: null, entitlements: { feature_codes: ['known', 'missing'], limits: {} } } })
     if (url.endsWith('/usage')) return Response.json({ data: { usage: {}, limits: {} } })
+    if (url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
     if (url.endsWith('/billing')) return Response.json({ data: { payments: [], invoices: [] } })
     return Response.json({ data: { events: [] } })
   }))
@@ -74,7 +75,7 @@ it('keeps unresolved entitlements unknown through catalog loading, failure and p
 it('distinguishes a failed company count from a confirmed empty directory', async () => {
   let recovered = false
   vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('status-counts')
-    ? Response.json({ data: { companies: {} } }) : recovered ? emptyCompanies() : failure()))
+    ? Response.json({ data: { companies: recovered ? { total: 0 } : {} } }) : recovered ? emptyCompanies() : failure()))
   mount(<CompanyListPage />)
   await screen.findByRole('alert')
   const card = within(screen.getByText('All companies').closest('article')!)

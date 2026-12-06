@@ -31,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sanctum SPA cookie auth + CSRF on configured first-party domains.
         $middleware->statefulApi();
 
+        // This is an API: a guest is answered with 401 JSON, never a redirect to a login page that does not exist.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
+
         $middleware->alias([
             'tenant' => EnsureTenantContext::class,
             'platform' => EnsurePlatformAdmin::class,

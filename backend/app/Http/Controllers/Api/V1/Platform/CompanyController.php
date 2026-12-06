@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class CompanyController extends Controller
@@ -86,83 +87,83 @@ class CompanyController extends Controller
             'contact_mobile' => ['nullable', 'string', 'max:20'],
         ]);
         if (($data['start_mode'] ?? null) !== null && empty($data['plan_id'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['plan_id' => ['Choose a plan.']]);
+            throw ValidationException::withMessages(['plan_id' => ['Choose a plan.']]);
         }
         if (($data['start_mode'] ?? null) === 'paid' && empty($data['billing_interval'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['billing_interval' => ['Choose a billing cycle.']]);
+            throw ValidationException::withMessages(['billing_interval' => ['Choose a billing cycle.']]);
         }
         if (! empty($data['plan_id']) && empty($data['start_mode'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['start_mode' => ['Choose trial or paid.']]);
+            throw ValidationException::withMessages(['start_mode' => ['Choose trial or paid.']]);
         }
 
         try {
             $company = DB::transaction(function () use ($data, $request) {
-            $owner = User::query()->create([
-                'name' => $data['owner_name'],
-                'email' => $data['owner_email'],
-                'mobile' => $data['owner_mobile'],
-                'password' => $data['password'],
-                'locale' => $data['locale'] ?? 'en',
-                'status' => 'active',
-                'is_platform_admin' => false,
-            ]);
+                $owner = User::query()->create([
+                    'name' => $data['owner_name'],
+                    'email' => $data['owner_email'],
+                    'mobile' => $data['owner_mobile'],
+                    'password' => $data['password'],
+                    'locale' => $data['locale'] ?? 'en',
+                    'status' => 'active',
+                    'is_platform_admin' => false,
+                ]);
 
-            $company = Company::query()->create([
-                'name' => $data['company_name'],
-                'legal_name' => $data['legal_name'] ?? null,
-                'code' => strtoupper($data['company_code']),
-                'status' => CompanyStatus::from($data['status'] ?? CompanyStatus::Trial->value),
-                'timezone' => $data['timezone'] ?? config('transport.company_default_timezone'),
-                'locale' => $data['locale'] ?? 'en',
-                'currency' => config('transport.company_default_currency'),
-                'contact_name' => $data['contact_name'] ?? $owner->name,
-                'contact_email' => $data['contact_email'] ?? $owner->email,
-                'contact_mobile' => $data['contact_mobile'] ?? $owner->mobile,
-            ]);
+                $company = Company::query()->create([
+                    'name' => $data['company_name'],
+                    'legal_name' => $data['legal_name'] ?? null,
+                    'code' => strtoupper($data['company_code']),
+                    'status' => CompanyStatus::from($data['status'] ?? CompanyStatus::Trial->value),
+                    'timezone' => $data['timezone'] ?? config('transport.company_default_timezone'),
+                    'locale' => $data['locale'] ?? 'en',
+                    'currency' => config('transport.company_default_currency'),
+                    'contact_name' => $data['contact_name'] ?? $owner->name,
+                    'contact_email' => $data['contact_email'] ?? $owner->email,
+                    'contact_mobile' => $data['contact_mobile'] ?? $owner->mobile,
+                ]);
 
-            CompanySetting::withoutGlobalScopes()->create([
-                'company_id' => $company->id,
-                'key' => 'onboarding',
-                'value' => [
-                    'source' => 'platform_admin',
-                    'completed' => true,
-                    'owner_user_id' => $owner->id,
-                ],
-            ]);
+                CompanySetting::withoutGlobalScopes()->create([
+                    'company_id' => $company->id,
+                    'key' => 'onboarding',
+                    'value' => [
+                        'source' => 'platform_admin',
+                        'completed' => true,
+                        'owner_user_id' => $owner->id,
+                    ],
+                ]);
 
-            CompanyMembership::query()->create([
-                'company_id' => $company->id,
-                'user_id' => $owner->id,
-                'role' => TenantRole::Owner,
-                'status' => MembershipStatus::Active,
-                'invited_by' => $request->user()->id,
-                'invited_at' => now(),
-                'accepted_at' => now(),
-            ]);
+                CompanyMembership::query()->create([
+                    'company_id' => $company->id,
+                    'user_id' => $owner->id,
+                    'role' => TenantRole::Owner,
+                    'status' => MembershipStatus::Active,
+                    'invited_by' => $request->user()->id,
+                    'invited_at' => now(),
+                    'accepted_at' => now(),
+                ]);
 
-            $this->auditLogger->log('platform.company.created', $request->user(), $company->id, $company);
+                $this->auditLogger->log('platform.company.created', $request->user(), $company->id, $company);
 
-            if (! empty($data['plan_id'])) {
-                $context = app(TenantContext::class);
-                $context->set($company->id, null, TenantRole::Owner->value);
-                try {
-                    if ($data['start_mode'] === 'trial') {
-                        $this->subscriptions->startTrial($company->id, (int) $data['plan_id'], $request->user());
-                    } else {
-                        $this->subscriptions->beginCheckout(
-                            $company->id,
-                            (int) $data['plan_id'],
-                            BillingInterval::from($data['billing_interval']),
-                            $request->user(),
-                        );
+                if (! empty($data['plan_id'])) {
+                    $context = app(TenantContext::class);
+                    $context->set($company->id, null, TenantRole::Owner->value);
+                    try {
+                        if ($data['start_mode'] === 'trial') {
+                            $this->subscriptions->startTrial($company->id, (int) $data['plan_id'], $request->user());
+                        } else {
+                            $this->subscriptions->beginCheckout(
+                                $company->id,
+                                (int) $data['plan_id'],
+                                BillingInterval::from($data['billing_interval']),
+                                $request->user(),
+                            );
+                        }
+                    } finally {
+                        $context->clear();
                     }
-                } finally {
-                    $context->clear();
                 }
-            }
 
-            return $company;
-        });
+                return $company;
+            });
         } catch (SaaSException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->details);
         }

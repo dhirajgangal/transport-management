@@ -10,6 +10,7 @@ import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { showSuccess } from '@/components/Toast';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
@@ -45,6 +46,7 @@ export function ChartScreen() {
   const save = useMutation({
     mutationFn: (request: { path: string; body: Row }) => api.request({ method: 'POST', ...request }),
     onSuccess: async () => {
+      showSuccess(t('common.saved'));
       setDraft(null);
       setChoosing(null);
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'accounting-list') });

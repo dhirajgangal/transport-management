@@ -18,6 +18,7 @@ use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
 use App\Http\Controllers\Controller;
+use App\Support\BusinessDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -250,8 +251,8 @@ class DocumentController extends Controller
         }
 
         $days = (int) $request->integer('days', (int) config('transport.document_expiry_warning_days', 30));
-        $until = now()->addDays($days)->toDateString();
-        $today = now()->toDateString();
+        $until = BusinessDate::now()->addDays($days)->toDateString();
+        $today = BusinessDate::today();
 
         $vehicleQuery = VehicleDocument::query()
             ->with('vehicle:id,registration_number')

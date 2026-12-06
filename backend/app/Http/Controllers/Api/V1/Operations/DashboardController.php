@@ -10,6 +10,7 @@ use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripExpense;
 use App\Http\Controllers\Controller;
+use App\Support\BusinessDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -46,10 +47,10 @@ class DashboardController extends Controller
                 TripStatus::InProgress->value,
             ])->count(),
             'diesel_entries_today' => (clone $dieselQuery)
-                ->whereDate('filled_on', now()->toDateString())
+                ->whereDate('filled_on', BusinessDate::today())
                 ->count(),
             'trip_expenses_today' => (clone $expenseQuery)
-                ->whereDate('expense_date', now()->toDateString())
+                ->whereDate('expense_date', BusinessDate::today())
                 ->count(),
         ];
 
@@ -65,8 +66,7 @@ class DashboardController extends Controller
 
         if ($this->access->canReadProfit($request->user())) {
             $payload['diesel_amount_mtd'] = Money::toApiString(
-                (clone $dieselQuery)->whereMonth('filled_on', now()->month)
-                    ->whereYear('filled_on', now()->year)
+                (clone $dieselQuery)->whereBetween('filled_on', [BusinessDate::monthStart(), BusinessDate::monthEnd()])
                     ->sum('amount'),
             );
         }

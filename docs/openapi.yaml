@@ -1053,14 +1053,14 @@ paths:
               type: object
               properties:
                 name: { type: string }
-                legal_name: { type: string, nullable: true, maxLength: 160 }
+                legal_name: { type: [string, 'null'], maxLength: 160 }
                 locale: { type: string, enum: [en, hi, gu] }
                 timezone: { type: string }
-                city: { type: string, nullable: true }
-                address: { type: string, nullable: true }
-                contact_name: { type: string, nullable: true }
-                contact_email: { type: string, nullable: true }
-                contact_mobile: { type: string, nullable: true }
+                city: { type: [string, 'null'] }
+                address: { type: [string, 'null'] }
+                contact_name: { type: [string, 'null'] }
+                contact_email: { type: [string, 'null'] }
+                contact_mobile: { type: [string, 'null'] }
       responses:
         '200':
           description: Company updated
@@ -1572,19 +1572,20 @@ paths:
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
   /locations:
     get:
-      description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
+      description: "status=archived lists only archived records and needs masters.manage (403 otherwise). sort=usage orders places this company already uses on trips, loads and stops first and adds usage_count and last_used_at; search matches name, city and state."
       tags: [Masters]
       operationId: listLocations
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [usage] } }
       responses:
         '200': { description: Locations }
     post:
       tags: [Operations]
       operationId: postLocations
       summary: "Locations store"
-      description: "Authenticated. Locations store."
+      description: "Needs masters.manage. Name, city and state are trimmed and their spaces collapsed. The same name in the same city and state, ignoring case, is refused with 422 duplicate_location (details.existing_id); the same name in another city or state is a separate place."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -2450,13 +2451,13 @@ paths:
               properties:
                 code: { type: string }
                 name: { type: string }
-                name_hi: { type: string, nullable: true }
-                name_gu: { type: string, nullable: true }
+                name_hi: { type: [string, 'null'] }
+                name_gu: { type: [string, 'null'] }
                 classification: { type: string }
                 normal_balance: { type: string }
-                cash_kind: { type: string, nullable: true, enum: [cash, petty_cash, bank], description: Allowed only for asset accounts. }
-                description: { type: string, nullable: true }
-                parent_account_id: { type: integer, nullable: true }
+                cash_kind: { type: [string, 'null'], enum: [cash, petty_cash, bank], description: Allowed only for asset accounts. }
+                description: { type: [string, 'null'] }
+                parent_account_id: { type: [integer, 'null'] }
       responses:
         '201': { description: "Account created; the account carries cash_kind (null when it cannot back a payment account)" }
   /accounting/accounts/{account}/cash-kind:
@@ -2549,11 +2550,11 @@ paths:
                 name: { type: string }
                 account_type: { type: string, description: "cash needs a ledger with cash_kind cash or petty_cash; bank needs cash_kind bank" }
                 gl_account_id: { type: integer, description: Active postable asset account of the company }
-                bank_name: { type: string, nullable: true }
-                masked_account_number: { type: string, nullable: true }
-                ifsc_masked: { type: string, nullable: true }
+                bank_name: { type: [string, 'null'] }
+                masked_account_number: { type: [string, 'null'] }
+                ifsc_masked: { type: [string, 'null'] }
                 is_default: { type: boolean }
-                notes: { type: string, nullable: true }
+                notes: { type: [string, 'null'] }
       responses:
         '201': { description: Payment account created }
         '422': { description: "Validation, or ineligible_ledger_account", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
@@ -2745,18 +2746,6 @@ paths:
                 client_uuid: { type: string, format: uuid }
       responses:
         '201': { description: Receipt posted }
-  /accounting/party-receipts/{clientUuid}:
-    get:
-      tags: [Accounting]
-      operationId: getPartyReceiptByClientUuid
-      security: [{ sanctumBearer: [] }]
-      parameters:
-        - { $ref: '#/components/parameters/XCompanyId' }
-        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Posted record }
-        '404': { description: posting_not_found }
-        '409': { description: posting_cancelled }
   /accounting/party-receipts/{clientUuid}/cancel:
     post:
       tags: [Accounting]
@@ -3114,7 +3103,7 @@ paths:
               properties:
                 name: { type: string }
                 provider_name: { type: string }
-                masked_tag_id: { type: string, nullable: true }
+                masked_tag_id: { type: [string, 'null'] }
                 status: { type: string, enum: [active, closed] }
       responses:
         '200': { description: Updated wallet }
@@ -4127,7 +4116,7 @@ paths:
           in: query
           schema: { type: string, format: date-time }
       responses:
-        '200': { description: Paginated points, plus observed_distance_m over the whole range (null when no usable segment), distance notes and distance_excluded counts (accuracy, speed, timestamp, jump, gap). GPS distance is separate from odometer distance. }
+        '200': { description: "Paginated points, plus observed_distance_m over the whole range (null when no usable segment), distance notes and distance_excluded counts (accuracy, speed, timestamp, jump, gap). GPS distance is separate from odometer distance." }
   /gps/trips/{trip}/route:
     get:
       operationId: getGpsTripsByTripRoute
@@ -5462,7 +5451,7 @@ paths:
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
-        - { name: partyReceipt, in: path, required: true, schema: { type: integer } }
+        - { name: partyReceipt, in: path, required: true, description: "Numeric id, or the client_uuid of a posted document (a uuid returns posting_not_found 404 or posting_cancelled 409 for unknown or cancelled intents).", schema: { oneOf: [ { type: integer }, { type: string, format: uuid } ] } }
       responses:
         '200':
           description: "Success envelope { success, data }"
@@ -5525,18 +5514,6 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
-  /accounting/pump-payments/{clientUuid}:
-    get:
-      tags: [Accounting]
-      operationId: getPumpPaymentByClientUuid
-      security: [{ sanctumBearer: [] }]
-      parameters:
-        - { $ref: '#/components/parameters/XCompanyId' }
-        - { name: clientUuid, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: Posted record }
-        '404': { description: posting_not_found }
-        '409': { description: posting_cancelled }
   /accounting/pump-payments/{clientUuid}/cancel:
     post:
       tags: [Accounting]
@@ -5556,7 +5533,7 @@ paths:
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
-        - { name: pumpPayment, in: path, required: true, schema: { type: integer } }
+        - { name: pumpPayment, in: path, required: true, description: "Numeric id, or the client_uuid of a posted document (a uuid returns posting_not_found 404 or posting_cancelled 409 for unknown or cancelled intents).", schema: { oneOf: [ { type: integer }, { type: string, format: uuid } ] } }
       responses:
         '200':
           description: "Success envelope { success, data }"
@@ -7214,7 +7191,7 @@ paths:
       operationId: getSupportTickets
       summary: Company support tickets
       description: "Tenant session. Owner and office staff see only their company. Drivers are refused."
-      security: [{ bearerAuth: [] }]
+      security: [{ sanctumBearer: [] }]
       parameters:
         - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
         - { name: q, in: query, schema: { type: string } }
@@ -7229,7 +7206,7 @@ paths:
       operationId: postSupportTickets
       summary: Open a company support ticket
       description: "Tenant session. Creates an in-app platform notification. No email, SMS, or push."
-      security: [{ bearerAuth: [] }]
+      security: [{ sanctumBearer: [] }]
       parameters:
         - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
       requestBody:
@@ -7246,7 +7223,7 @@ paths:
       tags: [Support]
       operationId: getSupportTicketsByTicket
       summary: Company support ticket
-      security: [{ bearerAuth: [] }]
+      security: [{ sanctumBearer: [] }]
       parameters:
         - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
         - { name: ticket, in: path, required: true, schema: { type: integer } }
@@ -7258,7 +7235,7 @@ paths:
       tags: [Support]
       operationId: postSupportTicketsByTicketReplies
       summary: Reply to a company support ticket
-      security: [{ bearerAuth: [] }]
+      security: [{ sanctumBearer: [] }]
       parameters:
         - { name: X-Company-Id, in: header, required: true, schema: { type: integer } }
         - { name: ticket, in: path, required: true, schema: { type: integer } }
@@ -9979,18 +9956,18 @@ components:
         company_code: { type: string, maxLength: 64 }
         status: { type: string, enum: [trial, active, suspended, expired] }
         timezone: { type: string }
-        legal_name: { type: string, maxLength: 160, nullable: true }
+        legal_name: { type: [string, 'null'], maxLength: 160 }
         locale: { type: string, enum: [en, hi, gu] }
-        plan_id: { type: integer, nullable: true }
+        plan_id: { type: [integer, 'null'] }
         billing_interval: { type: string, enum: [monthly, yearly] }
         start_mode: { type: string, enum: [trial, paid] }
         owner_name: { type: string, maxLength: 120 }
         owner_email: { type: string, format: email }
         owner_mobile: { type: string, maxLength: 20 }
         password: { type: string }
-        contact_name: { type: string, maxLength: 120, nullable: true }
-        contact_email: { type: string, format: email, nullable: true }
-        contact_mobile: { type: string, maxLength: 20, nullable: true }
+        contact_name: { type: [string, 'null'], maxLength: 120 }
+        contact_email: { type: [string, 'null'], format: email }
+        contact_mobile: { type: [string, 'null'], maxLength: 20 }
     LaravelValidationError:
       type: object
       required: [message, errors]

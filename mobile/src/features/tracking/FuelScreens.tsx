@@ -1,3 +1,4 @@
+import { tripRoute } from '@/features/operations/tripPresentation';
 import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
@@ -269,8 +270,8 @@ export function FuelMovementsScreen() {
     <AppScreen scroll header={header}>
       <AppCard style={{ gap: space.md }}>
         <ChoiceChips value={type} onChange={setType} options={MOVEMENTS.map((id) => ({ id, label: t(movementLabel[id]) }))} />
-        <SelectInput required label={t('ops.vehicle')} value={vehicle} onChange={(id) => { setVehicle(id); setTrip(''); }} options={vehicles} />
-        <SelectInput label={t('fuel.tripOptional')} value={trip} onChange={setTrip} options={collectionOf(trips.data ?? {}, 'trips').map((row) => ({ id: textOf(row, 'id'), label: textOf(row, 'trip_number') || textOf(row, 'id') }))} />
+        <SelectInput searchable required label={t('ops.vehicle')} value={vehicle} onChange={(id) => { setVehicle(id); setTrip(''); }} options={vehicles} />
+        <SelectInput label={t('fuel.tripOptional')} value={trip} onChange={setTrip} options={collectionOf(trips.data ?? {}, 'trips').map((row) => ({ id: textOf(row, 'id'), label: [tripRoute(row), textOf(row, 'trip_number') || textOf(row, 'id')].filter(Boolean).join(' · ') }))} />
         <AppInput required label={t('fuel.litres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
         <AppInput label={t('fuel.notes')} value={notes} onChangeText={setNotes} maxLength={500} />
         <Problem text={notice || readClassified(save.error)?.message || ''} />

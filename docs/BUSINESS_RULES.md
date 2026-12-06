@@ -132,3 +132,8 @@ September-2025 sheet:
 ### Driver operational record access
 
 Driver operational records require an active profile linked to the authenticated user in the active company. An expense is visible to a driver when that driver created it and remains assigned to its parent trip. Diesel reads require attribution to the driver and a vehicle assignment covering the fill timestamp. A trip-linked fill also requires a matching trip driver and vehicle. Historical diesel is read-only. Driver expense writes require a current trip and vehicle assignment. Driver diesel writes require an open assignment covering the fill and the time of the write. Edits also require that assignment to cover the original fill. A later assignment cannot reopen access to edit a fill from a prior assignment.
+
+
+### Business date
+
+"Today", month start/end and default as-of dates are read in the active company's timezone (`companies.timezone`, default `Asia/Kolkata`) through `App\Support\BusinessDate`. Timestamps are stored in UTC. A date the user supplies is never shifted. Approved accounting-period rules and posted records are unchanged. Trip numbers keep their UTC month prefix.

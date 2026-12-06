@@ -11,6 +11,7 @@ import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { showSuccess } from '@/components/Toast';
 import { DateField } from '@/components/DateField';
 import { FactRows } from '@/components/FactRows';
 import { InfoNote } from '@/components/InfoNote';
@@ -98,6 +99,7 @@ export function SchemesScreen() {
   const create = useMutation({
     mutationFn: async () => recordOf((await api.request<Row>({ method: 'POST', path: '/accounting/distribution-schemes', body: { name: name.trim(), target_type: type, [type === 'vehicle' ? 'vehicle_id' : 'vehicle_group_id']: Number(targetId) } })).data.distribution_scheme),
     onSuccess: (scheme) => {
+      showSuccess(t('common.saved'));
       setName('');
       setTargetId('');
       void schemes.refetch();
@@ -160,7 +162,7 @@ export function SchemeScreen({ id }: { id: string }) {
   const partners = d.names('partners');
   const partnerName = (partnerId: unknown) => partners.find((item) => item.id === String(partnerId))?.label ?? `#${String(partnerId)}`;
   const change = (at: number, next: Partial<Stage>) => setDraft(stages.map((stage, index) => (index === at ? { ...stage, ...next } : stage)));
-  const reload = async () => { setDraft(null); await scheme.refetch(); };
+  const reload = async () => { showSuccess(t('common.saved')); setDraft(null); await scheme.refetch(); };
   const write = useMutation({
     mutationFn: async (request: { method: 'POST' | 'PUT'; path: string; body: Row }) => api.request<Row>(request),
     onSuccess: reload,

@@ -21,6 +21,9 @@ import { changedFields, placeFields, toOptions } from '@/features/operations/pla
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { useTenantScope } from '@/session/useTenantScope';
+import { canManageMasters } from '@/features/masters/contract';
+import { LocationSelect } from '@/features/operations/LocationSelect';
 import { useTheme } from '@/theme/ThemeProvider';
 import { formatInr } from '@/utils/money';
 
@@ -250,10 +253,15 @@ export function PlaceFields({ required, label, nameLabel, places, id, name, onId
   onId: (value: string) => void;
   onName: (value: string) => void;
 }) {
+  const { role, permissions } = useTenantScope();
+  const online = useConnectivityStore((state) => state.online);
+  const canAdd = canManageMasters(role, permissions);
+  // A driver has no place list; anyone who can add places gets the selector even when none are saved yet.
+  const selector = places.length > 0 || canAdd;
   return (
     <>
-      {places.length > 0 ? <SelectInput required={required && !name} searchable label={label} value={id} onChange={onId} options={places} /> : null}
-      {id && places.length > 0 ? null : <AppInput required={required} label={nameLabel} value={name} onChangeText={onName} />}
+      {selector ? <LocationSelect required={required && !name} label={label} value={id} onChange={onId} fallback={places} canAdd={canAdd} /> : null}
+      {id && selector ? null : canAdd && online ? null : <AppInput required={required} label={nameLabel} value={name} onChangeText={onName} />}
     </>
   );
 }

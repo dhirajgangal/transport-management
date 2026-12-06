@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\Operations\TripController;
 use App\Http\Controllers\Api\V1\Operations\TripLoadController;
 use App\Models\User;
 use App\Policies\DriverEntryPolicy;
+use App\Support\BusinessDate;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Validator;
@@ -434,7 +435,7 @@ final class SyncOperationExecutor
             'advance_kind' => $payload['advance_kind'] ?? AdvanceKind::Initial->value,
             'amount' => Money::normalize((string) $payload['amount']),
             'payment_mode' => $payload['payment_mode'] ?? AdvancePaymentMode::Cash->value,
-            'advance_date' => $payload['advance_date'] ?? now()->toDateString(),
+            'advance_date' => $payload['advance_date'] ?? BusinessDate::today(),
             'notes' => $payload['notes'] ?? null,
             'created_by' => $actor->id,
             'updated_by' => $actor->id,

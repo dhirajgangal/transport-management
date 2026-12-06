@@ -259,11 +259,11 @@ class PlatformRecoveryAndRolesTest extends TestCase
     {
         Route::get('/api/v1/schema-probe', fn () => DB::select('select no_such_column from users'));
 
-        Log::spy();
+        $log = Log::spy();
 
         $response = $this->getJson('/api/v1/schema-probe')->assertStatus(503)->assertJsonPath('error.code', 'database_not_migrated');
         $this->assertStringNotContainsString('no_such_column', (string) $response->getContent());
-        Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context): bool => $message === 'Database query failed'
+        $log->shouldHaveReceived('error')->withArgs(fn (string $message, array $context): bool => $message === 'Database query failed'
             && str_ends_with($context['database'], '/'.DB::connection()->getDatabaseName())
             && ! str_contains((string) json_encode($context), 'select'))->once();
     }

@@ -11,6 +11,7 @@ use App\Domain\Fleet\Support\InclusiveTripDayCounter;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Models\Trip;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -239,7 +240,7 @@ final class DriverCompensationService
             throw new InvalidArgumentException('Cannot record daily wages for a salaried driver.');
         }
 
-        $entryDate = (string) ($data['entry_date'] ?? now()->toDateString());
+        $entryDate = (string) ($data['entry_date'] ?? BusinessDate::today());
         $timezone = (string) ($data['timezone'] ?? 'Asia/Kolkata');
         $days = $this->resolveEligibleDays([
             'days' => $data['days'] ?? null,

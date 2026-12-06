@@ -22,7 +22,8 @@ import { TileGrid } from '@/features/home/QuickActions';
 import { canReadTrips, textOf } from '@/features/operations/contract';
 import { loadRecentTrips, loadTrips } from '@/features/operations/operationsApi';
 import { TripRow } from '@/features/operations/TripRow';
-import { tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
+import { RouteTimeline } from '@/features/operations/RouteTimeline';
+import { isRoundTrip, tripPlaces, tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
 import { modulesForRole, quickActionsFor } from '@/navigation/shell';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -111,11 +112,15 @@ export function DriverHome() {
             <AppText variant="label" muted style={{ flex: 1 }}>{t(status === 'in_progress' ? 'driver.currentTrip' : 'driver.nextTrip')}</AppText>
             <StatusBadge label={statusKey ? t(statusKey) : status} tone={tripStatusTone(status)} />
           </View>
-          <AppText variant="display">{textOf(current, 'trip_number') || `#${String(current.id)}`}</AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
             <KitIcon name="route" size={iconSize.md} color={colors.primaryText} />
-            <AppText variant="heading" style={{ flex: 1 }}>{tripRoute(current) || t('ops.noRoute')}</AppText>
+            <AppText variant="display" style={{ flex: 1 }}>{tripRoute(current) || t('ops.noRoute')}</AppText>
           </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+            {isRoundTrip(tripPlaces(current)) ? <StatusBadge label={t('ops.roundTrip')} tone="neutral" /> : null}
+            <AppText variant="caption" muted style={{ flexShrink: 1 }}>{textOf(current, 'trip_number') || `#${String(current.id)}`}</AppText>
+          </View>
+          {tripPlaces(current).length >= 3 ? <RouteTimeline places={tripPlaces(current)} /> : null}
           {vehicle ? (
             <View accessible accessibilityLabel={`${t('dash.vehicle')} ${vehicle}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
               <KitIcon name="truck" size={iconSize.md} color={colors.primaryText} />

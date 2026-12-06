@@ -463,10 +463,9 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/parties/{party}/opening-balance/post', [PartyAccountingController::class, 'postOpening'])->whereNumber('party');
 
         Route::get('/accounting/party-receipts', [PartyAccountingController::class, 'indexReceipts']);
-        Route::get('/accounting/party-receipts/{clientUuid}', [PartyAccountingController::class, 'showByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/party-receipts/{clientUuid}/cancel', [PartyAccountingController::class, 'cancelByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/party-receipts', [PartyAccountingController::class, 'storeReceipt']);
-        Route::get('/accounting/party-receipts/{partyReceipt}', [PartyAccountingController::class, 'showReceipt'])->whereNumber('partyReceipt');
+        Route::get('/accounting/party-receipts/{partyReceipt}', [PartyAccountingController::class, 'showReceipt'])->where('partyReceipt', '[0-9]+|[0-9a-fA-F-]{36}');
         Route::post('/accounting/party-receipts/{partyReceipt}/allocate', [PartyAccountingController::class, 'allocateReceipt'])->whereNumber('partyReceipt');
         Route::post('/accounting/party-receipts/{partyReceipt}/reverse', [PartyAccountingController::class, 'reverseReceipt'])->whereNumber('partyReceipt');
 
@@ -477,10 +476,9 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/accounting/fuel-pumps/{fuelPump}/opening-balance/post', [PumpAccountingController::class, 'postOpening'])->whereNumber('fuelPump');
 
         Route::get('/accounting/pump-payments', [PumpAccountingController::class, 'indexPayments']);
-        Route::get('/accounting/pump-payments/{clientUuid}', [PumpAccountingController::class, 'showByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/pump-payments/{clientUuid}/cancel', [PumpAccountingController::class, 'cancelByClientUuid'])->whereUuid('clientUuid');
         Route::post('/accounting/pump-payments', [PumpAccountingController::class, 'storePayment']);
-        Route::get('/accounting/pump-payments/{pumpPayment}', [PumpAccountingController::class, 'showPayment'])->whereNumber('pumpPayment');
+        Route::get('/accounting/pump-payments/{pumpPayment}', [PumpAccountingController::class, 'showPayment'])->where('pumpPayment', '[0-9]+|[0-9a-fA-F-]{36}');
         Route::post('/accounting/pump-payments/{pumpPayment}/allocate', [PumpAccountingController::class, 'allocatePayment'])->whereNumber('pumpPayment');
         Route::post('/accounting/pump-payments/{pumpPayment}/reverse', [PumpAccountingController::class, 'reversePayment'])->whereNumber('pumpPayment');
         Route::post('/accounting/diesel-entries/{dieselEntry}/post', [PumpAccountingController::class, 'postDiesel'])->whereNumber('dieselEntry');

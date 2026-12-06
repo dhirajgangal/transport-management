@@ -120,6 +120,8 @@ it('filters billing records and distinguishes an empty history from no matches',
   fireEvent.change(screen.getByLabelText('Search invoice number'), { target: { value: '0002' } })
   expect(screen.getByTestId('invoices-empty')).toHaveTextContent('No records match these filters.')
 
+  // The search box also narrows payments (by reference or invoice number), so clear it first.
+  fireEvent.change(screen.getByLabelText('Search invoice number'), { target: { value: '' } })
   fireEvent.change(screen.getByLabelText('Payment status'), { target: { value: 'verified' } })
   expect(screen.getByTestId('payment-amount-9')).toBeVisible()
 
@@ -133,10 +135,11 @@ it('filters billing records and distinguishes an empty history from no matches',
 it('sends only whole trial extensions from 1 to 365 days and disables enforcement once it is on', async () => {
   const calls = stub((call) => {
     if (call.url.endsWith('/features')) return Response.json({ data: { features: [] } })
+    if (call.url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
     if (call.url.endsWith('/subscription')) return Response.json({ data: {
       company: { id: 7, subscription_enforcement: true, subscription_onboarded_at: null },
       subscription: { id: 31, status: 'trial_active', plan: null, plan_version: null },
-      entitlements: { feature_codes: [] },
+      entitlements: { feature_codes: [], limits: {} },
     } })
     if (call.url.endsWith('/usage')) return Response.json({ data: { usage: {}, limits: {} } })
     if (call.url.endsWith('/billing')) return Response.json({ data: { invoices: [], payments: [] } })
@@ -166,10 +169,11 @@ it('keeps a rejected subscription action visible when confirmation is pressed tw
   let release!: (response: Response) => void
   const calls = stub((call) => {
     if (call.url.endsWith('/features')) return Response.json({ data: { features: [] } })
+    if (call.url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
     if (call.url.endsWith('/subscription')) return Response.json({ data: {
       company: { id: 7, subscription_enforcement: false, subscription_onboarded_at: null },
       subscription: { id: 31, status: 'active', plan: null, plan_version: null },
-      entitlements: { feature_codes: [] },
+      entitlements: { feature_codes: [], limits: {} },
     } })
     if (call.url.endsWith('/usage')) return Response.json({ data: { usage: {}, limits: {} } })
     if (call.url.endsWith('/billing')) return Response.json({ data: { invoices: [], payments: [] } })

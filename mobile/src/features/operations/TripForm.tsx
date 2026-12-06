@@ -37,6 +37,8 @@ import { useSyncStore } from '@/sync/syncStore';
 import { useServerErrors } from '@/features/shared/useServerErrors';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
+import { LocationSelect } from '@/features/operations/LocationSelect';
+import { canManageMasters } from '@/features/masters/contract';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
 import { space } from '@/theme/tokens';
@@ -57,6 +59,7 @@ function OnlineTripForm({ id }: { id: number | null }) {
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const manage = authenticated && canManageTrips(permissions);
+  const canAddPlace = canManageMasters(role, permissions);
   const existing = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'trip', id, role),
     enabled: authenticated && mode === 'edit' && id !== null,
@@ -240,8 +243,8 @@ function OnlineTripForm({ id }: { id: number | null }) {
       <SectionHeader title={t('ops.routeSection')} />
       <AppCard style={{ gap: space.lg }}>
         <SelectInput searchable label={t('ops.party')} value={partyId} onChange={setPartyId} options={toOptions(options.data?.parties)} />
-        <SelectInput searchable label={t('ops.origin')} value={originId} onChange={setOriginId} options={places} />
-        <SelectInput searchable label={t('ops.destination')} value={destinationId} onChange={setDestinationId} options={places} />
+        <LocationSelect label={t('ops.origin')} value={originId} onChange={setOriginId} fallback={places} canAdd={canAddPlace} />
+        <LocationSelect label={t('ops.destination')} value={destinationId} onChange={setDestinationId} fallback={places} canAdd={canAddPlace} />
         <DateField label={t('ops.startDate')} value={startDate} onChange={setStartDate} error={fieldError('planned_start_date')} />
         <DateField label={t('ops.endDate')} value={endDate} onChange={setEndDate} error={fieldError('planned_end_date')} />
         {role !== 'driver' ? (

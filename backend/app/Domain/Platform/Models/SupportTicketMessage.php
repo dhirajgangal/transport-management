@@ -10,6 +10,7 @@ class SupportTicketMessage extends Model
 {
     protected $fillable = ['support_ticket_id', 'user_id', 'body'];
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');

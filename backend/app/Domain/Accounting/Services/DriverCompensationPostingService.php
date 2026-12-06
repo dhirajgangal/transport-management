@@ -12,6 +12,7 @@ use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Trips\Models\Trip;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -47,7 +48,7 @@ final class DriverCompensationPostingService
 
             $journal = $this->postTagged([
                 'company_id' => $companyId,
-                'accounting_date' => DateValue::toDateString($entry->entry_date) ?? now()->toDateString(),
+                'accounting_date' => DateValue::toDateString($entry->entry_date) ?? BusinessDate::today(),
                 'source_type' => 'driver_compensation_entry',
                 'source_id' => (string) $entry->id,
                 'purpose' => 'accrual',

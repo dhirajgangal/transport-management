@@ -15,6 +15,7 @@ use App\Domain\Fastag\Reconciliation\FastagReconciliationContract;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -454,7 +455,7 @@ final class FastagReconciliationService
 
             $date = $this->asDateString($staged->accounting_date)
                 ?? $this->asDateString($staged->transaction_at)
-                ?? now()->toDateString();
+                ?? BusinessDate::today();
             $this->periods->assertWritableForDate($companyId, $date);
 
             $txn = $this->fastagAccounts->postToll($companyId, $accountId, [

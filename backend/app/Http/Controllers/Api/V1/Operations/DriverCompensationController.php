@@ -18,6 +18,7 @@ use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\Trip;
 use App\Http\Controllers\Controller;
+use App\Support\BusinessDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -73,7 +74,7 @@ class DriverCompensationController extends Controller
                 $driver,
                 $type,
                 $days,
-                (string) ($data['entry_date'] ?? now()->toDateString()),
+                (string) ($data['entry_date'] ?? BusinessDate::today()),
             );
         } catch (InvalidArgumentException $e) {
             return ApiResponse::error('validation_error', $e->getMessage(), 422);

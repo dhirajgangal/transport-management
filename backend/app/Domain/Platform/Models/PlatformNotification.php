@@ -11,6 +11,7 @@ class PlatformNotification extends Model
 {
     protected $fillable = ['type', 'title', 'body', 'company_id', 'dedupe_key'];
 
+    /** @return BelongsTo<Company, $this> */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

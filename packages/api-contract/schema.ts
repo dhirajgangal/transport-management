@@ -1274,12 +1274,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). */
+        /** @description status=archived lists only archived records and needs masters.manage (403 otherwise). sort=usage orders places this company already uses on trips, loads and stops first and adds usage_count and last_used_at; search matches name, city and state. */
         get: operations["listLocations"];
         put?: never;
         /**
          * Locations store
-         * @description Authenticated. Locations store.
+         * @description Needs masters.manage. Name, city and state are trimmed and their spaces collapsed. The same name in the same city and state, ignoring case, is refused with 422 duplicate_location (details.existing_id); the same name in another city or state is a separate place.
          */
         post: operations["postLocations"];
         delete?: never;
@@ -2243,22 +2243,6 @@ export interface paths {
         get: operations["listPartyReceipts"];
         put?: never;
         post: operations["createPartyReceipt"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/accounting/party-receipts/{clientUuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPartyReceiptByClientUuid"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5212,22 +5196,6 @@ export interface paths {
          * @description Authenticated. Lock. Controller permission strings: period.lock.
          */
         post: operations["postAccountingPeriodsByPeriodLock"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/accounting/pump-payments/{clientUuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPumpPaymentByClientUuid"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11600,7 +11568,9 @@ export interface operations {
     };
     listLocations: {
         parameters: {
-            query?: never;
+            query?: {
+                sort?: "usage";
+            };
             header?: {
                 /**
                  * @description Optional company id override. Always verified against an active membership.
@@ -14154,46 +14124,6 @@ export interface operations {
         responses: {
             /** @description Receipt posted */
             201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getPartyReceiptByClientUuid: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description Optional company id override. Always verified against an active membership.
-                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
-                 */
-                "X-Company-Id"?: components["parameters"]["XCompanyId"];
-            };
-            path: {
-                clientUuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Posted record */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description posting_not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description posting_cancelled */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17425,7 +17355,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Paginated points */
+            /** @description Paginated points, plus observed_distance_m over the whole range (null when no usable segment), distance notes and distance_excluded counts (accuracy, speed, timestamp, jump, gap). GPS distance is separate from odometer distance. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20352,7 +20282,8 @@ export interface operations {
                 "X-Company-Id"?: components["parameters"]["XCompanyId"];
             };
             path: {
-                partyReceipt: number;
+                /** @description Numeric id, or the client_uuid of a posted document (a uuid returns posting_not_found 404 or posting_cancelled 409 for unknown or cancelled intents). */
+                partyReceipt: number | string;
             };
             cookie?: never;
         };
@@ -20516,46 +20447,6 @@ export interface operations {
             };
         };
     };
-    getPumpPaymentByClientUuid: {
-        parameters: {
-            query?: never;
-            header?: {
-                /**
-                 * @description Optional company id override. Always verified against an active membership.
-                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
-                 */
-                "X-Company-Id"?: components["parameters"]["XCompanyId"];
-            };
-            path: {
-                clientUuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Posted record */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description posting_not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description posting_cancelled */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     cancelPumpPaymentByClientUuid: {
         parameters: {
             query?: never;
@@ -20593,7 +20484,8 @@ export interface operations {
                 "X-Company-Id"?: components["parameters"]["XCompanyId"];
             };
             path: {
-                pumpPayment: number;
+                /** @description Numeric id, or the client_uuid of a posted document (a uuid returns posting_not_found 404 or posting_cancelled 409 for unknown or cancelled intents). */
+                pumpPayment: number | string;
             };
             cookie?: never;
         };

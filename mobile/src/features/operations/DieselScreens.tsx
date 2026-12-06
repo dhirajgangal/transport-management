@@ -246,9 +246,9 @@ function OnlineDieselForm({ tripId }: { tripId: string }) {
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        <SelectInput required label={t('ops.vehicle')} error={fieldError('vehicle_id')} value={chosenVehicle} onChange={setVehicleId} clearable={!onlyVehicle} options={toOptions(vehicles.data)} emptyText={t('ops.noVehicle')} />
+        <SelectInput searchable required label={t('ops.vehicle')} error={fieldError('vehicle_id')} value={chosenVehicle} onChange={setVehicleId} clearable={!onlyVehicle} options={toOptions(vehicles.data)} emptyText={t('ops.noVehicle')} />
         {vehicles.isSuccess && vehicles.data.length === 0 ? <InfoNote text={t('ops.noVehicle')} /> : null}
-        <SelectInput required label={t('ops.pump')} error={fieldError('fuel_pump_id')} value={pumpId} onChange={setPumpId} options={toOptions(options.data?.fuel_pumps)} />
+        <SelectInput searchable required label={t('ops.pump')} error={fieldError('fuel_pump_id')} value={pumpId} onChange={setPumpId} options={toOptions(options.data?.fuel_pumps)} />
         <AppInput required label={t('ops.dieselLitres')} error={fieldError('litres')} value={litres} onChangeText={setLitres} keyboardType="decimal-pad" />
         <AppInput required label={t('ops.odometer')} error={fieldError('odometer_reading')} value={odometer} onChangeText={setOdometer} keyboardType="decimal-pad" />
         <DateField label={t('ops.entryDate')} error={fieldError('filled_on')} value={filledOn} onChange={setFilledOn} />

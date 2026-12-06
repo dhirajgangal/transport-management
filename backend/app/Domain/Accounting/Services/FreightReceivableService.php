@@ -13,6 +13,7 @@ use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripLoad;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -79,7 +80,7 @@ final class FreightReceivableService
                 'trip_load_freight:'.$locked->id,
             ]);
 
-            $date = $accountingDate ?? ($trip->accounting_date?->toDateString() ?? now()->toDateString());
+            $date = $accountingDate ?? ($trip->accounting_date?->toDateString() ?? BusinessDate::today());
 
             $journal = $this->poster->post([
                 'company_id' => (int) $locked->company_id,

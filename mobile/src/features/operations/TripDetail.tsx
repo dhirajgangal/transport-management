@@ -35,7 +35,8 @@ import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
 import { LoadSheet } from '@/features/operations/LoadSheet';
 import { StopsSection } from '@/features/operations/StopsSection';
 import { actionLabelKey, TripActionSheet, type TripAction } from '@/features/operations/TripActionSheet';
-import { tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
+import { RouteTimeline } from '@/features/operations/RouteTimeline';
+import { isRoundTrip, tripPlaces, tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
 import {
   canManageTrips,
   canReadCommercial,
@@ -210,8 +211,9 @@ export function TripDetail({ id }: { id: number }) {
   });
 
   const header = {
-    title: record ? textOf(record, 'trip_number') || `#${id}` : `#${id}`,
-    subtitle: record ? textOf(record, 'vehicle_registration_snapshot') || undefined : undefined,
+    // A long route is the heading of the card below, not of the header bar.
+    title: record && tripPlaces(record).length > 0 && tripPlaces(record).length <= 2 ? tripRoute(record) : t('ops.tripDetails'),
+    subtitle: record ? [textOf(record, 'trip_number') || `#${id}`, textOf(record, 'vehicle_registration_snapshot')].filter(Boolean).join(' · ') : undefined,
     fallback: '/(app)/trips' as const,
     icon: 'trip' as const,
   };
@@ -242,6 +244,7 @@ export function TripDetail({ id }: { id: number }) {
   const editable = tripEditable(status);
   const statusLabelKey = tripStatusLabelKey(status);
   const route = tripRoute(record);
+  const places = tripPlaces(record);
 
   const close = () => {
     setSheet(null);
@@ -283,10 +286,13 @@ export function TripDetail({ id }: { id: number }) {
       refreshControl={<RefreshControl {...refreshColors} refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} />}
     >
       <AppCard variant="premium" style={{ gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <AppText variant="heading" style={{ flex: 1 }}>{route || t('ops.noRoute')}</AppText>
+        <AppText variant="heading" weight="semibold">{route || t('ops.noRoute')}</AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
           <StatusBadge label={statusLabelKey ? t(statusLabelKey) : status} tone={tripStatusTone(status)} />
+          {isRoundTrip(places) ? <StatusBadge label={t('ops.roundTrip')} tone="neutral" /> : null}
+          <AppText variant="caption" muted style={{ flexShrink: 1 }}>{textOf(record, 'trip_number') || `#${id}`}</AppText>
         </View>
+        {places.length >= 3 ? <RouteTimeline places={places} /> : null}
         <FactRows
           facts={[
             { label: t('ops.vehicle'), value: textOf(record, 'vehicle_registration_snapshot') },

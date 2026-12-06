@@ -28,20 +28,20 @@ final class PlatformNotificationService
     public function subscriptionChanged(SaasSubscription $subscription, string $event, ?string $status): void
     {
         $company = Company::query()->find($subscription->company_id);
-        $name = $company?->name ?? 'Company '.$subscription->company_id;
+        $name = $company->name ?? 'Company '.$subscription->company_id;
         $this->record(
             'subscription_lifecycle',
             'Subscription '.$status,
             $name.' · '.$event,
             $subscription->company_id,
-            'lifecycle:'.$subscription->id.':'.$event.':'.($subscription->current_period_end?->timestamp ?? $subscription->updated_at?->timestamp),
+            'lifecycle:'.$subscription->id.':'.$event.':'.($subscription->current_period_end->timestamp ?? $subscription->updated_at?->timestamp),
         );
     }
 
     public function paymentPending(SaasInvoice $invoice): void
     {
         $company = Company::query()->find($invoice->company_id);
-        $name = $company?->name ?? 'Company '.$invoice->company_id;
+        $name = $company->name ?? 'Company '.$invoice->company_id;
         $this->record(
             'payment_pending',
             'Payment pending',
@@ -73,7 +73,7 @@ final class PlatformNotificationService
                     continue;
                 }
                 $company = Company::query()->find($subscription->company_id);
-                $name = $company?->name ?? 'Company '.$subscription->company_id;
+                $name = $company->name ?? 'Company '.$subscription->company_id;
                 $this->record(
                     'expiry_reminder',
                     'Renewal due in '.$days.' days',

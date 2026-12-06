@@ -8,6 +8,7 @@ import { AppCard } from '@/components/AppCard';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
+import { showError, showSuccess } from '@/components/Toast';
 import { ErrorState } from '@/components/ErrorState';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -30,6 +31,8 @@ export function DevicesScreen() {
   const devices = useQuery({ queryKey: key, enabled: authenticated, retry: false, refetchOnMount: 'always', queryFn: () => api.request<{ devices: Device[] }>({ method: 'GET', path: '/auth/mobile/devices' }).then((result) => result.data.devices) });
   const revoke = useMutation({
     mutationFn: (id: number) => api.request({ method: 'DELETE', path: `/auth/mobile/devices/${id}` }),
+    onSuccess: () => showSuccess(t('devices.signedOut', { defaultValue: t('common.saved') })),
+    onError: () => showError(t('devices.failed')),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
   const label = (device: Device) => [device.device_name, device.platform].filter(Boolean).join(' · ') || t('profile.devices');

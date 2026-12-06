@@ -25,6 +25,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Accounting\JournalEntryResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PumpAccountingController extends Controller
 {
@@ -150,13 +151,19 @@ class PumpAccountingController extends Controller
         return ApiResponse::success(['pump_payment' => $payment], status: 201);
     }
 
-    public function showPayment(Request $request, int $pumpPayment): JsonResponse
+    public function showPayment(Request $request, string $pumpPayment): JsonResponse
     {
+        if (Str::isUuid($pumpPayment)) {
+            return $this->showByClientUuid($request, $pumpPayment);
+        }
+        if (! ctype_digit($pumpPayment)) {
+            abort(404);
+        }
         if ($deny = $this->denyLedger($request)) {
             return $deny;
         }
 
-        return ApiResponse::success(['pump_payment' => PumpPayment::query()->findOrFail($pumpPayment)]);
+        return ApiResponse::success(['pump_payment' => PumpPayment::query()->findOrFail((int) $pumpPayment)]);
     }
 
     public function showByClientUuid(Request $request, string $clientUuid): JsonResponse

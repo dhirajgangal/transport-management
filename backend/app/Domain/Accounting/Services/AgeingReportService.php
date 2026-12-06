@@ -13,6 +13,7 @@ use App\Domain\Fuel\Models\FuelPump;
 use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
+use App\Support\BusinessDate;
 use Carbon\CarbonImmutable;
 
 final class AgeingReportService
@@ -22,7 +23,7 @@ final class AgeingReportService
      */
     public function receivables(int $companyId, ?string $asOf = null): array
     {
-        $asOfDate = CarbonImmutable::parse($asOf ?? CreditTerms::today())->toDateString();
+        $asOfDate = CarbonImmutable::parse($asOf ?? BusinessDate::today($companyId))->toDateString();
         $rows = Receivable::query()
             ->where('company_id', $companyId)
             ->where('recognition_status', RecognitionStatus::Recognized)
@@ -73,7 +74,7 @@ final class AgeingReportService
      */
     public function payables(int $companyId, ?string $asOf = null): array
     {
-        $asOfDate = $asOf ?? now()->toDateString();
+        $asOfDate = $asOf ?? BusinessDate::today($companyId);
         $rows = Payable::query()
             ->where('company_id', $companyId)
             ->where('affects_payable', true)

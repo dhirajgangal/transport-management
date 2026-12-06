@@ -538,3 +538,42 @@ Details: `docs/MOBILE_PROGRESS.md`.
 
 - `GET /trips?search=`; driver profile rows; first-run introduction; Save busy while photos are read; `routes/console.php` formatting (schedule unchanged).
 - Isolated MySQL: Operations 53 passed (includes new TripSearchTest), Contract 2 passed. Mobile Jest 501 passed, TypeScript and lint clean. PHPStan at its 26 baseline; Pint passed on the changed PHP files. Contract schema regenerated. Full suite not run.
+
+## Phase 9: release-quality pass (6 December 2026, uncommitted)
+
+Backend (confirmed)
+- `php artisan test`: **403 tests, 4,846 assertions passed**. PHPStan **0 errors** (no ignores, baseline or strictness change). `pint --test` passes repo-wide. No PHP changed after these runs.
+
+Mobile and build (confirmed)
+- `tsc --noEmit` and `expo lint` clean; Jest **44 suites, 536 tests passed** (re-run after the changes below).
+- Native `./gradlew app:assembleDebug` succeeded (7m 5s). The debug APK was installed over the existing app with `adb install -r` (no uninstall, data kept). Native splash (blue "T" on dark) and normal launch were seen on the phone; the signed-in session and data survived. The launcher icon is the same asset as the splash but the home-screen icon itself was not looked at in the app drawer. The animated in-app splash was not separately captured.
+
+Corrections made
+- Hindi and Gujarati "Choose your language" subtitle was left in English; now translated (`i18n/resources.ts`). Checked on the phone in Hindi.
+- The offline queue row showed the planned date as `2026-12-06`; it now uses the same localized date as every other screen (`features/offline/entryPresentation.ts`).
+- Raw server text was reviewed: `errorMessage()` already shows English server wording only for non-technical 4xx errors; Hindi/Gujarati, 5xx and technical text use translations. No change needed.
+
+Checked on the vivo (720x1608, dev client on Metro 8081, API 8000, `transportpro`, QA Dashboard Transport)
+- Roles: Owner (home, vehicles, trips, accounts, more, settings), Office Staff (home, trips), Driver (home with an in-progress trip, profile).
+- Languages: English (all owner screens), Hindi (owner, staff, driver, dialogs, offline sync), Gujarati (trips, new-trip place selector, logout dialog).
+- Themes: Light, Dark, and System following the OS (OS night mode toggled yes/no; app switched each time).
+- Trips: route-first cards, a 4-leg round trip with "via 3 places", Gandhidham/Rajkot/Ahmedabad/Deesa/Amreli names wrapping, at normal size and at font scale 1.5 (tab labels, cards and the New trip button hold; the search placeholder truncates with an ellipsis).
+- Dialogs/toasts: themed confirmation (Hindi and Gujarati), Hindi queued toast (warning tone) on a saved offline entry, Hindi refusal text when the QA plan lacks the feature.
+- Driver dashboard shows route, trip number, vehicle and quick actions only: no freight, profit or balances.
+- Phone settings changed for the test and restored: font scale 1.0 and OS night mode "yes" are as originally recorded; the app is back to English, Light, owner, QA Dashboard Transport. `adb reverse 8000/8081` are active.
+- Screenshots: `docs/phase9-device-evidence/` (evidence only, not design baselines).
+
+Not verified
+- "Synced" toast on the phone: the QA plan refused the queued trip, so the entry stayed pending (covered only by `tests/feedback.test.tsx`). One pending offline trip (note `QA_Phase9_offline_test`) remains in the owner's queue on the phone.
+- Processing and Information dialogs and the Warning dialog other than logout were not triggered on the phone (unit-tested only).
+- Gujarati: Trips list, place selector and logout dialog only; owner screens beyond these, and Hindi driver screens other than home and profile, were not opened.
+- Font scale 2.0, very narrow devices, and the Expo dev-menu button that overlaps header icons in the dev client (not part of the release app) were not assessed.
+- Place names stay as entered (Latin); no translated name columns exist and none were invented.
+- Super Admin was not touched. Phase 10, Git integration and VPS deployment were not started.
+
+## Phase 10: release verification (6 December 2026, uncommitted)
+
+- Backend 404 tests / 4,848 assertions passed, PHPStan 0 errors, Pint passed, 0 pending migrations. Mobile 536 tests, tsc and lint clean. Super Admin 52 tests, tsc, lint and build clean.
+- Fixed: protected API routes returned 500 to guests without a JSON `Accept` header (now 401, test added); five stale Super Admin tests; company list Retry now reloads the totals; API contract `schema.ts` regenerated.
+- QA plan WF_PLAN got a version with `sync.offline` (QA companies 10 and 11 only); the pending offline trip then synced. No plan in the database includes `sync.offline`.
+- Release APK builds but is debug-signed and needs an HTTPS API. Recommendation: NO-GO until fixed. See `docs/UAT_READINESS.md`.

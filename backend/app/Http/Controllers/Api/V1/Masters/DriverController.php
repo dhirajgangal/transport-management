@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DriverController extends Controller
 {
@@ -74,6 +75,8 @@ class DriverController extends Controller
         ], $this->paginationMeta($paginator));
     }
 
+    private const LOGIN_ONLY_FIELDS = ['create_login', 'password', 'user_id', 'email'];
+
     public function store(Request $request): JsonResponse
     {
         if (! $this->masterAccess->canManage($request->user())) {
@@ -92,17 +95,24 @@ class DriverController extends Controller
                 $userId = $login['user']->id;
                 $membershipId = $login['membership']->id;
             } elseif (! empty($data['user_id'])) {
-                $userId = $data['user_id'];
                 $membership = CompanyMembership::query()
                     ->where('company_id', $companyId)
-                    ->where('user_id', $userId)
+                    ->where('user_id', $data['user_id'])
                     ->where('role', TenantRole::Driver)
                     ->first();
-                $membershipId = $membership?->id;
+
+                if ($membership === null) {
+                    throw ValidationException::withMessages([
+                        'user_id' => ['This user is not a driver in this company.'],
+                    ]);
+                }
+
+                $userId = $membership->user_id;
+                $membershipId = $membership->id;
             }
 
             $driver = Driver::query()->create([
-                ...collect($data)->except(['create_login', 'password', 'user_id'])->all(),
+                ...collect($data)->except(self::LOGIN_ONLY_FIELDS)->all(),
                 'company_id' => $companyId,
                 'user_id' => $userId,
                 'membership_id' => $membershipId,
@@ -147,7 +157,7 @@ class DriverController extends Controller
         $data = $this->validateDriver($request, $this->tenantContext->companyId(), $model->id, partial: true);
 
         $model->fill([
-            ...collect($data)->except(['create_login', 'password', 'user_id'])->all(),
+            ...collect($data)->except(self::LOGIN_ONLY_FIELDS)->all(),
             'updated_by' => $request->user()->id,
         ])->save();
 
@@ -260,6 +270,12 @@ class DriverController extends Controller
                     ->where('user_id', $existing->id)
                     ->firstOrFail();
 
+                if ($membership->role !== TenantRole::Driver) {
+                    throw ValidationException::withMessages([
+                        'mobile' => ['This mobile number already belongs to a non-driver user in this company.'],
+                    ]);
+                }
+
                 return ['user' => $existing, 'membership' => $membership];
             }
 
@@ -303,6 +319,9 @@ class DriverController extends Controller
     private function validateDriver(Request $request, ?int $companyId, ?int $ignoreId = null, bool $partial = false): array
     {
         $required = $partial ? 'sometimes' : 'required';
+        $newLoginUser = $request->boolean('create_login')
+            && ! User::query()->where('mobile', $request->input('mobile'))->exists();
+        $emailUniqueness = $newLoginUser ? [Rule::unique('users', 'email')] : [];
 
         return $request->validate([
             'name' => [$required, 'string', 'max:160'],
@@ -330,7 +349,7 @@ class DriverController extends Controller
             'create_login' => ['sometimes', 'boolean'],
             'password' => ['required_if:create_login,true', 'nullable', 'string', 'min:8'],
             'user_id' => ['sometimes', 'nullable', 'integer'],
-            'email' => ['nullable', 'email'],
+            'email' => ['nullable', 'email', 'max:190', ...$emailUniqueness],
         ]);
     }
 }

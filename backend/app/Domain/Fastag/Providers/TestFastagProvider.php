@@ -5,6 +5,7 @@ namespace App\Domain\Fastag\Providers;
 use App\Domain\Fastag\Contracts\FastagProviderAdapter;
 use App\Domain\Fastag\Dto\NormalizedFastagTransaction;
 use App\Domain\Fastag\Models\FastagConnection;
+use App\Support\BusinessDate;
 
 /**
  * Synthetic adapter for tests. Never creates journals. Not a live bank integration.
@@ -83,7 +84,7 @@ final class TestFastagProvider implements FastagProviderAdapter
                 'provider_account_ref' => 'TEST-WALLET-002',
                 'external_tag_id' => 'TAG-SYN-5678',
                 'vehicle_registration' => null,
-                'effective_from' => now()->toDateString(),
+                'effective_from' => BusinessDate::today(),
             ],
         ];
     }

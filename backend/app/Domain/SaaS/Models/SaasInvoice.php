@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
  * @property string $total
  * @property string $status
  * @property Carbon|null $issued_at
+ * @property Carbon|null $due_at
  * @property Carbon|null $paid_at
  */
 class SaasInvoice extends CompanyScopedModel

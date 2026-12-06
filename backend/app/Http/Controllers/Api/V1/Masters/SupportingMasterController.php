@@ -25,6 +25,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SupportingMasterController extends Controller
@@ -216,11 +217,71 @@ class SupportingMasterController extends Controller
 
     public function locationsIndex(Request $request): JsonResponse
     {
-        return $this->indexMaster($request, Location::class, 'locations', ['name', 'city', 'state']);
+        if ($request->input('sort') !== 'usage') {
+            return $this->indexMaster($request, Location::class, 'locations', ['name', 'city', 'state']);
+        }
+
+        if ($this->denyDriversAndUnauthorized($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed.', 403);
+        }
+
+        // Places this company already uses on trips, loads and stops, most used first.
+        $usage = fn (string $table, array $columns) => DB::table($table)
+            ->whereColumn($table.'.company_id', 'locations.company_id')
+            ->where(function ($q) use ($table, $columns): void {
+                foreach ($columns as $column) {
+                    $q->orWhereColumn($table.'.'.$column, 'locations.id');
+                }
+            });
+        $uses = [
+            ['trips', ['origin_location_id', 'destination_location_id']],
+            ['trip_loads', ['origin_location_id', 'destination_location_id']],
+            ['trip_stops', ['location_id']],
+        ];
+        $query = Location::query();
+        $count = '0';
+        $last = [];
+        foreach ($uses as [$table, $columns]) {
+            $count .= ' + ('.$usage($table, $columns)->selectRaw('count(*)')->toSql().')';
+            $last[] = '(select coalesce(max('.$table.'.created_at), \'1970-01-01\') from '.$table.' where '.$table.'.company_id = locations.company_id and ('.implode(' or ', array_map(fn ($c) => $table.'.'.$c.' = locations.id', $columns)).'))';
+        }
+        $bindings = [];
+        foreach ($uses as [$table, $columns]) {
+            $bindings = [...$bindings, ...$usage($table, $columns)->getBindings()];
+        }
+        $query->select('locations.*')
+            ->selectRaw('('.$count.') as usage_count', $bindings)
+            ->selectRaw('greatest('.implode(', ', $last).') as last_used_at');
+
+        if ($search = trim($request->string('search')->toString())) {
+            $needle = '%'.$search.'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $needle)->orWhere('city', 'like', $needle)->orWhere('state', 'like', $needle));
+        }
+        if ($refused = $this->applyStatusFilter($request, $query)) {
+            return $refused;
+        }
+
+        $paginator = $query->orderByDesc('usage_count')->orderByDesc('last_used_at')->orderBy('name')
+            ->paginate(min(100, max(1, $request->integer('per_page', 20))));
+
+        return ApiResponse::success([
+            'locations' => $paginator->getCollection()->map(fn (Location $l) => [
+                ...$l->toArray(),
+                'usage_count' => (int) $l->getAttribute('usage_count'),
+                'last_used_at' => $l->getAttribute('usage_count') > 0 ? $l->getAttribute('last_used_at') : null,
+            ])->all(),
+        ], $this->paginationMeta($paginator));
     }
 
     public function locationsStore(Request $request): JsonResponse
     {
+        if ($this->masterAccess->canManage($request->user())) {
+            $this->normaliseLocationInput($request);
+            if ($existing = $this->duplicateLocation($request)) {
+                return ApiResponse::error('duplicate_location', 'This place is already saved.', 422, ['existing_id' => $existing->id, 'existing_status' => $existing->status->value]);
+            }
+        }
+
         return $this->storeMaster($request, Location::class, 'location', [
             'name' => ['required', 'string', 'max:160'],
             'city' => ['nullable', 'string', 'max:120'],
@@ -235,6 +296,14 @@ class SupportingMasterController extends Controller
 
     public function locationsUpdate(Request $request, int $location): JsonResponse
     {
+        if ($this->masterAccess->canManage($request->user())) {
+            $this->normaliseLocationInput($request);
+            $current = Location::query()->findOrFail($location);
+            if (($request->has('name') || $request->has('city') || $request->has('state')) && ($existing = $this->duplicateLocation($request, $current))) {
+                return ApiResponse::error('duplicate_location', 'This place is already saved.', 422, ['existing_id' => $existing->id, 'existing_status' => $existing->status->value]);
+            }
+        }
+
         return $this->updateMaster($request, Location::class, $location, 'location', [
             'name' => ['sometimes', 'string', 'max:160'],
             'city' => ['nullable', 'string', 'max:120'],
@@ -255,6 +324,37 @@ class SupportingMasterController extends Controller
     public function locationsArchive(Request $request, int $location): JsonResponse
     {
         return $this->archiveMaster($request, Location::class, $location, 'location.archived');
+    }
+
+    /** Trim and collapse spaces so " Amreli  " and "Amreli" are one place. */
+    private function normaliseLocationInput(Request $request): void
+    {
+        $clean = [];
+        foreach (['name', 'city', 'state'] as $field) {
+            if ($request->has($field) && is_string($request->input($field))) {
+                $value = trim((string) preg_replace('/\s+/u', ' ', $request->input($field)));
+                $clean[$field] = $value === '' ? null : $value;
+            }
+        }
+        $request->merge($clean);
+    }
+
+    /** The same name in the same city and state, ignoring case. Other states or cities stay separate. */
+    private function duplicateLocation(Request $request, ?Location $current = null): ?Location
+    {
+        $name = $request->has('name') ? $request->input('name') : $current?->name;
+        if (! is_string($name) || $name === '') {
+            return null;
+        }
+        $query = Location::query()
+            ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->whereRaw("lower(coalesce(city, '')) = ?", [mb_strtolower((string) ($request->has('city') ? $request->input('city') : $current?->city))])
+            ->whereRaw("lower(coalesce(state, '')) = ?", [mb_strtolower((string) ($request->has('state') ? $request->input('state') : $current?->state))]);
+        if ($current !== null) {
+            $query->whereKeyNot($current->id);
+        }
+
+        return $query->first();
     }
 
     // —— Routes ——

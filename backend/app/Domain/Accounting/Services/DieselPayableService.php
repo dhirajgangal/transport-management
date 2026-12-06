@@ -13,6 +13,7 @@ use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 
 final class DieselPayableService
@@ -45,7 +46,7 @@ final class DieselPayableService
             }
 
             $amount = Money::toApiString($locked->amount);
-            $date = DateValue::toDateString($locked->filled_on) ?? now()->toDateString();
+            $date = DateValue::toDateString($locked->filled_on) ?? BusinessDate::today();
             $mode = $locked->payment_mode instanceof DieselPaymentMode
                 ? $locked->payment_mode
                 : DieselPaymentMode::from((string) $locked->payment_mode);

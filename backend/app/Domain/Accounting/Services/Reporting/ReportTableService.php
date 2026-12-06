@@ -12,6 +12,7 @@ use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripExpense;
 use App\Domain\Trips\Services\TripContributionService;
+use App\Support\BusinessDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -49,7 +50,7 @@ final class ReportTableService
      */
     public function build(int $companyId, string $type, array $filters): array
     {
-        $today = CarbonImmutable::now('Asia/Kolkata');
+        $today = BusinessDate::now($companyId);
         $to = (string) ($filters['to_date'] ?? $today->toDateString());
         // The year view defaults to the Indian April–March year; other reports to this month.
         $defaultFrom = $type === 'annual'

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name
  * @property FeatureAvailability $availability
  * @property bool $is_active
+ * @property array<string, mixed>|null $meta
  */
 class SaasFeature extends Model
 {

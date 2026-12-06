@@ -1,5 +1,13 @@
 # API Changelog
 
+## Unreleased — 6 December 2026 (pre-UAT corrections)
+- `GET /locations?sort=usage` adds `usage_count` and `last_used_at` and orders by use. `POST/PATCH /locations` normalise spacing and refuse a duplicate name, city and state with 422 `duplicate_location` (`details.existing_id`). No migration.
+
+
+- `POST /drivers` with `create_login` and `email` no longer fails with a server error. The email is validated (unique among users when a new login is created) and is stored on the login, not on the driver record.
+- `POST /drivers` refuses (422) a `user_id` that is not a driver member of the active company, and a `mobile` that already belongs to a non-driver member of the company. Nothing is created when it refuses.
+- Business dates now follow the company timezone (default `Asia/Kolkata`): `GET /dashboard/operations` (`diesel_entries_today`, `trip_expenses_today`, `diesel_amount_mtd`), the default `as_of` of the payables and receivables reports, balance sheet and report-table defaults, and default entry dates for diesel, advances, compensation, receipts and opening balances. Explicit dates are used as sent. Stored timestamps stay UTC.
+
 ## 0.23.31 — 4 December 2026
 
 - `GET /trips` accepts `search` (trip number, vehicle registration, trip and load places). Drivers search their own trips only. No new migration.

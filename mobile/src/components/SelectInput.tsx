@@ -50,7 +50,7 @@ export function SelectInput({
   const [search, setSearch] = useState('');
   const chosen = options.find((option) => option.id === value);
   const text = chosen?.label ?? (value ? value : t('common.choose'));
-  const needle = search.trim().toLocaleLowerCase();
+  const needle = search.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
   const shown = needle ? options.filter((option) => option.label.toLocaleLowerCase().includes(needle)) : options;
   const close = () => {
     setOpen(false);

@@ -3,7 +3,8 @@ import type { TFunction } from 'i18next';
 import type { Tone } from '@/components/StatusBadge';
 import type { KitIconName } from '@/components/KitIcon';
 import type { QueueRow } from '@/sync/outbox';
-import { formatInr } from '@/utils/money';
+import { usePreferenceStore } from '@/stores/preferenceStore';
+import { formatBusinessDate, formatInr } from '@/utils/money';
 
 const icons: Record<string, KitIconName> = {
   'trip.create': 'route',
@@ -42,7 +43,7 @@ export function entrySummary(t: TFunction, row: QueueRow): string {
     text('reading') ? `${t('ops.odometer')}: ${text('reading')}` : '',
     text('trip_id') ? t('sync.tripNumber', { id: text('trip_id') }) : '',
     [text('origin_name_snapshot'), text('destination_name_snapshot')].filter(Boolean).join(' → '),
-    text('planned_start_date'),
+    text('planned_start_date') ? formatBusinessDate(text('planned_start_date'), usePreferenceStore.getState().locale) : '',
     row.attachments > 0 ? t('sync.withReceipt') : '',
   ].filter(Boolean).join(' · ');
 }

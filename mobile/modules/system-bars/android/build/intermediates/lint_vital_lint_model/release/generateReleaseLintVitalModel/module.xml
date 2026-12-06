@@ -1,0 +1,19 @@
+<lint-module
+    format="1"
+    dir="/Users/dhirajgangal/Projects/transport-management/mobile/modules/system-bars/android"
+    name=":system-bars"
+    type="LIBRARY"
+    maven="expo.modules.systembars:system-bars:1.0.0"
+    agpVersion="9.2.1"
+    buildFolder="build"
+    bootClassPath="/Users/dhirajgangal/Library/Android/sdk/platforms/android-37.0/android.jar:/Users/dhirajgangal/Library/Android/sdk/build-tools/36.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-37.0"
+    neverShrinking="true"
+    highlightGradualR8Api="false">
+  <lintOptions
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="release"/>
+</lint-module>

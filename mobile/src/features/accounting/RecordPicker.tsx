@@ -1,3 +1,4 @@
+import { tripRoute } from '@/features/operations/tripPresentation';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +40,7 @@ const SOURCES: Record<RecordSource, {
 }> = {
   trip: {
     path: () => '/trips?per_page=100', key: 'trips',
-    label: (row, f) => join(textOf(row, 'trip_number'), f.date(textOf(row, 'planned_start_date')), valueLabel(f.t, textOf(row, 'status'))),
+    label: (row, f) => join(tripRoute(row), textOf(row, 'trip_number'), f.date(textOf(row, 'planned_start_date')), valueLabel(f.t, textOf(row, 'status'))),
   },
   load: {
     path: (id) => `/trips/${id}`, key: 'loads',

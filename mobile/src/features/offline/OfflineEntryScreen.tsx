@@ -15,7 +15,7 @@ import { FilterBar } from '@/components/FilterBar';
 import { InfoNote } from '@/components/InfoNote';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { SelectInput } from '@/components/SelectInput';
-import { showSuccess } from '@/components/Toast';
+import { showQueued } from '@/components/Toast';
 import { appDatabaseExecutor } from '@/database/client';
 import { AttachmentField } from '@/features/documents/AttachmentField';
 import type { PickedDocument } from '@/features/documents/privateFile';
@@ -136,7 +136,7 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
         await load();
         if (built.type === 'trip.complete') await reconcileTracking().catch(() => undefined);
         void sync();
-        showSuccess(t('sync.saved'));
+        showQueued(t('common.queuedOffline'));
         guard.leave(() => router.back());
       })()
         .catch(() => setNotice(t('sync.saveFailed')))
@@ -161,10 +161,10 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        {action === 'diesel' || action === 'odometer' || action === 'newTrip' ? <SelectInput required={action !== 'newTrip' || Boolean(values.driverId)} label={t('ops.vehicle')} value={values.vehicleId} onChange={set('vehicleId')} options={vehicleOptions} emptyText={t('ops.noVehicle')} /> : null}
+        {action === 'diesel' || action === 'odometer' || action === 'newTrip' ? <SelectInput searchable required={action !== 'newTrip' || Boolean(values.driverId)} label={t('ops.vehicle')} value={values.vehicleId} onChange={set('vehicleId')} options={vehicleOptions} emptyText={t('ops.noVehicle')} /> : null}
         {action === 'newTrip' ? (
           <>
-            <SelectInput required={Boolean(values.vehicleId)} label={t('ops.driver')} value={values.driverId} onChange={set('driverId')} options={(bootstrap.masters.drivers ?? []).map((driver) => ({ id: String(driver.id), label: driver.name }))} />
+            <SelectInput searchable required={Boolean(values.vehicleId)} label={t('ops.driver')} value={values.driverId} onChange={set('driverId')} options={(bootstrap.masters.drivers ?? []).map((driver) => ({ id: String(driver.id), label: driver.name }))} />
             <DateField required label={t('ops.startDate')} value={values.date} onChange={set('date')} />
           </>
         ) : null}
@@ -172,7 +172,7 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
         {action === 'trip' && chosenTrip ? <InfoNote text={t(chosenTrip.status === 'assigned' ? 'sync.willStart' : 'sync.willComplete')} /> : null}
         {action === 'diesel' ? (
           <>
-            <SelectInput required label={t('ops.pump')} value={values.pumpId} onChange={set('pumpId')} options={bootstrap.masters.fuel_pumps.map((pump) => ({ id: String(pump.id), label: pump.name }))} />
+            <SelectInput searchable required label={t('ops.pump')} value={values.pumpId} onChange={set('pumpId')} options={bootstrap.masters.fuel_pumps.map((pump) => ({ id: String(pump.id), label: pump.name }))} />
             <AppInput required label={t('ops.dieselLitres')} value={values.litres} onChangeText={set('litres')} keyboardType="decimal-pad" />
           </>
         ) : null}

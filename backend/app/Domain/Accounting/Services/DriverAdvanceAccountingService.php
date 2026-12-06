@@ -17,6 +17,7 @@ use App\Domain\Trips\Models\TripAdvance;
 use App\Domain\Trips\Models\TripExpense;
 use App\Domain\Trips\Services\DriverAdvanceSettlementService;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -58,7 +59,7 @@ final class DriverAdvanceAccountingService
             $amount = Money::toApiString($advance->amount);
             $journal = $this->postTagged([
                 'company_id' => $companyId,
-                'accounting_date' => DateValue::toDateString($advance->advance_date) ?? now()->toDateString(),
+                'accounting_date' => DateValue::toDateString($advance->advance_date) ?? BusinessDate::today(),
                 'source_type' => 'trip_advance',
                 'source_id' => (string) $advance->id,
                 'purpose' => 'issue',
@@ -113,7 +114,7 @@ final class DriverAdvanceAccountingService
             if (! empty($data['record_return']) && ! empty($data['return_amount'])) {
                 $this->settlements->recordReturn($trip, [
                     'amount' => Money::normalize((string) $data['return_amount']),
-                    'event_date' => $data['settlement_date'] ?? now()->toDateString(),
+                    'event_date' => $data['settlement_date'] ?? BusinessDate::today(),
                 ], $actor);
             }
 
@@ -122,7 +123,7 @@ final class DriverAdvanceAccountingService
 
             $utilized = Money::toApiString($settlement->utilized_amount);
             $reimbursement = Money::toApiString($settlement->reimbursement_payable_amount);
-            $date = (string) ($data['settlement_date'] ?? now()->toDateString());
+            $date = (string) ($data['settlement_date'] ?? BusinessDate::today());
 
             if (! Money::isZero($utilized) && $settlement->utilization_journal_entry_id === null) {
                 $lines = $this->buildUtilizationLines($trip, $settlement, $utilized);

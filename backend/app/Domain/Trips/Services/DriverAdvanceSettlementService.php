@@ -13,6 +13,7 @@ use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripAdvance;
 use App\Domain\Trips\Models\TripExpense;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -225,7 +226,7 @@ final class DriverAdvanceSettlementService
                 'event_type' => $type->value,
                 'amount' => Money::toApiString($advance->amount),
                 'payment_mode' => $advance->payment_mode?->value,
-                'event_date' => DateValue::toDateString($advance->advance_date) ?? now()->toDateString(),
+                'event_date' => DateValue::toDateString($advance->advance_date) ?? BusinessDate::today(),
                 'trip_advance_id' => $advance->id,
                 'notes' => $advance->notes,
                 'created_by' => $actor->id,

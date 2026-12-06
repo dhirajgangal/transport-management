@@ -26,6 +26,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Accounting\JournalEntryResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PartyAccountingController extends Controller
 {
@@ -149,14 +150,20 @@ class PartyAccountingController extends Controller
         return ApiResponse::success(['party_receipt' => $receipt], status: 201);
     }
 
-    public function showReceipt(Request $request, int $partyReceipt): JsonResponse
+    public function showReceipt(Request $request, string $partyReceipt): JsonResponse
     {
+        if (Str::isUuid($partyReceipt)) {
+            return $this->showByClientUuid($request, $partyReceipt);
+        }
+        if (! ctype_digit($partyReceipt)) {
+            abort(404);
+        }
         if ($deny = $this->denyLedger($request)) {
             return $deny;
         }
 
         return ApiResponse::success([
-            'party_receipt' => PartyReceipt::query()->findOrFail($partyReceipt),
+            'party_receipt' => PartyReceipt::query()->findOrFail((int) $partyReceipt),
         ]);
     }
 

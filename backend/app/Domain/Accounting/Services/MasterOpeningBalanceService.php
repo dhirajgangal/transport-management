@@ -12,6 +12,7 @@ use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\Money;
 use App\Models\User;
+use App\Support\BusinessDate;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,7 +38,7 @@ final class MasterOpeningBalanceService
 
         return $this->poster->preview([
             'company_id' => (int) $party->company_id,
-            'accounting_date' => DateValue::toDateString($party->opening_balance_date) ?? now()->toDateString(),
+            'accounting_date' => DateValue::toDateString($party->opening_balance_date) ?? BusinessDate::today(),
             'source_type' => 'party_opening',
             'source_id' => (string) $party->id,
             'account_code' => $type === OpeningBalanceType::Payable ? '2300' : '1100',
@@ -52,7 +53,7 @@ final class MasterOpeningBalanceService
     {
         return DB::transaction(function () use ($party, $actor, $dueDate) {
             $preview = $this->previewParty($party);
-            $date = DateValue::toDateString($party->opening_balance_date) ?? now()->toDateString();
+            $date = DateValue::toDateString($party->opening_balance_date) ?? BusinessDate::today();
             $type = $party->opening_balance_type instanceof OpeningBalanceType
                 ? $party->opening_balance_type
                 : OpeningBalanceType::Receivable;
@@ -108,7 +109,7 @@ final class MasterOpeningBalanceService
 
         return $this->poster->preview([
             'company_id' => (int) $pump->company_id,
-            'accounting_date' => DateValue::toDateString($pump->opening_balance_date) ?? now()->toDateString(),
+            'accounting_date' => DateValue::toDateString($pump->opening_balance_date) ?? BusinessDate::today(),
             'source_type' => 'pump_opening',
             'source_id' => (string) $pump->id,
             'account_code' => '2000',
@@ -123,7 +124,7 @@ final class MasterOpeningBalanceService
     {
         return DB::transaction(function () use ($pump, $actor) {
             $preview = $this->previewPump($pump);
-            $date = DateValue::toDateString($pump->opening_balance_date) ?? now()->toDateString();
+            $date = DateValue::toDateString($pump->opening_balance_date) ?? BusinessDate::today();
 
             $entry = $this->poster->post([
                 'company_id' => (int) $pump->company_id,

@@ -124,7 +124,7 @@ export function CompanyListPage() {
           <div className="p-5">
             <ErrorState
               message={query.error instanceof ApiRequestError ? query.error.message : t('common.error')}
-              onRetry={() => void query.refetch()}
+              onRetry={() => { void query.refetch(); void counts.refetch() }}
               retryLabel={t('common.retry')}
             />
           </div>
