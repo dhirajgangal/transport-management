@@ -2,17 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
-use App\Domain\Fleet\Models\VehicleExpense;
-use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Shared\Services\AttachmentStorageService;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
-use App\Domain\Trips\Models\Trip;
-use App\Domain\Trips\Models\TripExpense;
 use App\Http\Controllers\Controller;
+use App\Policies\AttachmentTargetPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -24,6 +21,7 @@ class AttachmentController extends Controller
         private readonly AttachmentStorageService $attachments,
         private readonly IdempotencyService $idempotency,
         private readonly AuditLogger $auditLogger,
+        private readonly AttachmentTargetPolicy $targets,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -47,18 +45,15 @@ class AttachmentController extends Controller
             'category' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $typeMap = [
-            'trip' => Trip::class,
-            'diesel_entry' => DieselEntry::class,
-            'trip_expense' => TripExpense::class,
-            'vehicle_expense' => VehicleExpense::class,
-        ];
-
         $attachableType = null;
         if (! empty($data['attachable_type'])) {
-            $attachableType = $typeMap[$data['attachable_type']] ?? null;
+            $attachableType = AttachmentTargetPolicy::TYPES[$data['attachable_type']] ?? null;
             if ($attachableType === null) {
                 return ApiResponse::error('validation_error', 'Unsupported attachable_type.', 422);
+            }
+            // Checked before the idempotency lookup so a replay is authorized again.
+            if (isset($data['attachable_id'])) {
+                $this->targets->authorize($request->user(), $data['attachable_type'], (int) $data['attachable_id']);
             }
         }
 

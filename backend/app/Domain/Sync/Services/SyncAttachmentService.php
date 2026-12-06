@@ -10,6 +10,7 @@ use App\Domain\Sync\Models\SyncDevice;
 use App\Domain\Sync\Models\SyncEntityMap;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use App\Policies\AttachmentTargetPolicy;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ final class SyncAttachmentService
     public function __construct(
         private readonly AttachmentStorageService $attachments,
         private readonly AuditLogger $auditLogger,
+        private readonly AttachmentTargetPolicy $targets,
     ) {}
 
     /**
@@ -99,10 +101,21 @@ final class SyncAttachmentService
                     ->value('server_entity_id');
             }
 
+            // The stored type and id are read back as proof of ownership (delivery evidence), so neither is trusted.
+            $parentType = $meta['parent_entity_type'] ?? null;
+            if ($parentType !== null) {
+                if (! isset(AttachmentTargetPolicy::TYPES[$parentType])) {
+                    throw new SyncException('Unsupported parent_entity_type.', 'sync_attachment_parent_unsupported', 422);
+                }
+                if ($parentServerId !== null) {
+                    $this->targets->authorize($actor, $parentType, (int) $parentServerId);
+                }
+            }
+
             $attachment = $this->attachments->store($file, 'sync-receipts', $actor, $companyId, [
                 'purpose' => $meta['purpose'] ?? 'sync_receipt',
-                'attachable_type' => $meta['parent_entity_type'] ?? null,
-                'attachable_id' => $parentServerId,
+                'attachable_type' => $parentType,
+                'attachable_id' => $parentType === null ? null : $parentServerId,
             ]);
 
             $row = SyncAttachmentUpload::query()->updateOrCreate(

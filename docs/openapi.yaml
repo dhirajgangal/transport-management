@@ -3948,7 +3948,7 @@ paths:
                 client_attachment_uuid: { type: string, format: uuid }
                 checksum_sha256: { type: string }
                 operation_uuid: { type: string, format: uuid }
-                parent_entity_type: { type: string }
+                parent_entity_type: { type: string, enum: [trip, diesel_entry, trip_expense, vehicle_expense] }
                 parent_client_entity_uuid: { type: string, format: uuid }
                 parent_server_entity_id: { type: integer }
                 purpose: { type: string }
