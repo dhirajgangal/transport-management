@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { Appear } from '@/components/Motion';
@@ -44,6 +45,7 @@ export function DriverHome() {
   const user = useSessionStore((state) => state.user);
   const active = useSessionStore((state) => state.active);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const features = useFeatures();
   const readable = authenticated && canReadTrips(permissions);
   // Keyed under `trips`, so starting, completing or saving a trip refreshes this screen too.
   const running = useQuery({
@@ -76,7 +78,7 @@ export function DriverHome() {
   const vehicle = current ? textOf(current, 'vehicle_registration_snapshot') : '';
   // An expense needs a trip. It is filled in only when exactly one trip is on the road.
   const onlyRunning = onRoad.length === 1 && running.data?.total !== undefined && (running.data.total ?? 1) <= 1 ? textOf(onRoad[0], 'id') : '';
-  const quick = quickActionsFor(permissions);
+  const quick = quickActionsFor(permissions).filter((action) => features.allows(action.href));
   const trips = recent.data?.items ?? [];
   const refresh = () => {
     void recent.refetch();

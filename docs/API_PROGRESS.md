@@ -1,5 +1,13 @@
 # API Progress Tracker
 
+## 2026-12-07 — Subscription features enforced by the API (ADR-075)
+
+- Contract 0.23.33, no migration. `FeatureAccessRules` applied to company routes and offline push; mobile hides or covers unavailable actions; Super Admin shows each feature as Enabled, Disabled, Planned or Test only; offline trips show their trip number.
+- `composer test` (`transportpro_testing`): 447 of 447 passed, 5,846 assertions, including 14 new in `FeatureEnforcementTest`. `composer lint` passed, `composer analyse` 0 errors.
+- Super Admin: Vitest 59 of 59, TypeScript, ESLint and build passed. Mocked Playwright: all non-screenshot tests passed (13); the 14 screenshot comparisons have no macOS baseline and were rendered to `super-admin/visual-review/macos/` for review.
+- Mobile: Jest 543 of 543, TypeScript and ESLint passed.
+- Real Super Admin UI and local API 8000 (`QA-FREE-ACCESS`): diesel off refused diesel create and offline diesel push, kept reads and record counts; on again restored it. Android emulator development build followed both changes without restart. USB phone not used (locked).
+
 ## 2026-12-07 — Free access functional verification
 
 - Fixed: duplicate SaaS invoice number within one second (subscription row lock, `-2` suffix, unique index unchanged); feature catalog again marks planned and test-only features; history column reads "Scheduled end"; payment wording hidden for free access on mobile; mobile bottom sheets no longer collapse behind the Android keyboard. No contract or schema change.

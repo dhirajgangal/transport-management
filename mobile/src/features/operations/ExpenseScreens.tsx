@@ -1,3 +1,4 @@
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { RequiredCheck } from '@/components/FieldParts';
 import { RecordPicker } from '@/features/accounting/RecordPicker';
 import { useState } from 'react';
@@ -60,6 +61,7 @@ export function ExpenseList() {
   const router = useRouter();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const features = useFeatures();
   const allowed = authenticated && (canEnterExpenses(permissions) || role === 'owner' || role === 'office_staff');
   const read = useEntryRead(allowed, userId, companyId, role, 'expenses');
   const [status, setStatus] = useState('all');
@@ -88,7 +90,7 @@ export function ExpenseList() {
   const canEnter = canEnterExpenses(permissions);
   const openNew = () => router.push('/(app)/expenses/new');
   return (
-    <AppScreen header={header} padded={false} footer={canEnter ? <AppButton label={t('ops.addExpense')} trailing="›" onPress={openNew} /> : undefined}>
+    <AppScreen header={header} padded={false} footer={!canEnter ? undefined : features.allows('/expenses/new') ? <AppButton label={t('ops.addExpense')} trailing="›" onPress={openNew} /> : <InfoNote text={t('subscription.featureOff')} />}>
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}

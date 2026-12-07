@@ -1,5 +1,15 @@
 # API Changelog
 
+## 0.23.33 — 7 December 2026 (subscription features enforced by the API)
+
+- Behaviour change: company routes now answer 403 `subscription_feature_denied` (`details.feature_code`, `details.feature_codes`) when the plan holds none of the features that open them. Applies to paid, trial, complimentary and lifetime access. Reading existing records and finishing them stays open; report endpoints need `reports` (ledger lists also open with their ledger), export create and download need `exports`.
+- `POST /sync/push`: a refused operation is `failed` with `subscription_feature_denied` and nothing is written. The same `operation_uuid` applies after the feature is switched back on.
+- Party receipts and pump payments stay open while that party or pump has an outstanding amount.
+- Creating a driver login and accepting an invitation now count against the users limit.
+- GPS consent withdrawal and session stop no longer need `gps.tracking`.
+- `GET /sync/bootstrap` trips include `trip_number`.
+- No migration. Before serving this code, check that each company's subscription holds the features it uses.
+
 ## 0.23.32 — 7 December 2026 (complimentary and lifetime free access)
 
 - New under `/platform/saas/companies/{company}/complimentary`: `GET` history and options, `POST` grant, `PATCH` features and limits, `POST /extend`, `POST /revoke`, `POST /convert-to-paid`. Writes are super admin only.

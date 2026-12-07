@@ -1,3 +1,4 @@
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { RequiredCheck } from '@/components/FieldParts';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ActionSheet, type SheetAction } from '@/features/shared/ActionSheet';
@@ -58,6 +59,7 @@ export function DieselList() {
   const router = useRouter();
   const locale = usePreferenceStore((state) => state.locale);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const features = useFeatures();
   const allowed = authenticated && (canEnterDiesel(permissions) || role === 'owner' || role === 'office_staff');
   const read = useEntryRead(allowed, userId, companyId, role, 'diesel');
   const list = useInfiniteQuery({
@@ -84,7 +86,7 @@ export function DieselList() {
   const canEnter = canEnterDiesel(permissions);
   const openNew = () => router.push('/(app)/diesel/new');
   return (
-    <AppScreen header={header} padded={false} footer={canEnter ? <AppButton label={t('ops.addDiesel')} trailing="›" onPress={openNew} /> : undefined}>
+    <AppScreen header={header} padded={false} footer={!canEnter ? undefined : features.allows('/diesel/new') ? <AppButton label={t('ops.addDiesel')} trailing="›" onPress={openNew} /> : <InfoNote text={t('subscription.featureOff')} />}>
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}

@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+import { InfoNote } from '@/components/InfoNote';
+import { useFeatures } from '@/features/subscription/useFeatures';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
 import { AppScreen } from '@/components/AppScreen';
@@ -35,6 +37,7 @@ export function TripList({ initialStatus }: { initialStatus?: string }) {
   const term = useDeferredValue(search).trim();
   const allowed = authenticated && canReadTrips(permissions);
   const manage = canManageTrips(permissions);
+  const features = useFeatures();
   const list = useInfiniteQuery({
     queryKey: tenantKey({ userId, companyId }, 'trips', status, role, term),
     enabled: allowed,
@@ -69,7 +72,7 @@ export function TripList({ initialStatus }: { initialStatus?: string }) {
       edges={['top']}
       header={header}
       padded={false}
-      footer={manage ? <AppButton label={t('ops.addTrip')} trailing="›" onPress={openNew} /> : undefined}
+      footer={!manage ? undefined : features.allows('/trips/new') ? <AppButton label={t('ops.addTrip')} trailing="›" onPress={openNew} /> : <InfoNote text={t('subscription.featureOff')} />}
     >
       <FlatList
         data={items}

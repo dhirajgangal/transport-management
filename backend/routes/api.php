@@ -145,7 +145,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/memberships/invitations/{membership}/decline', [MembershipController::class, 'decline'])->whereNumber('membership');
     });
 
-    Route::middleware(['auth:sanctum', 'account.active', 'tenant', 'subscription.records'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'account.active', 'tenant', 'subscription.records', 'subscription.features'])->group(function (): void {
         Route::post('/memberships/invite', [MembershipController::class, 'invite'])
             ->middleware('subscription:,users');
 
@@ -393,12 +393,12 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::middleware(['throttle:60,1', 'subscription:gps.tracking'])->prefix('gps')->group(function (): void {
             Route::get('/configuration', [GpsController::class, 'configuration']);
             Route::post('/consents', [GpsController::class, 'grantConsent']);
-            Route::post('/consents/withdraw', [GpsController::class, 'withdrawConsent']);
+            Route::post('/consents/withdraw', [GpsController::class, 'withdrawConsent'])->withoutMiddleware('subscription:gps.tracking');
             Route::post('/sessions', [GpsController::class, 'startSession']);
             Route::get('/sessions/current', [GpsController::class, 'currentSession']);
             Route::post('/sessions/{session}/pause', [GpsController::class, 'pauseSession'])->whereNumber('session');
             Route::post('/sessions/{session}/resume', [GpsController::class, 'resumeSession'])->whereNumber('session');
-            Route::post('/sessions/{session}/stop', [GpsController::class, 'stopSession'])->whereNumber('session');
+            Route::post('/sessions/{session}/stop', [GpsController::class, 'stopSession'])->withoutMiddleware('subscription:gps.tracking')->whereNumber('session');
             Route::post('/locations/batch', [GpsController::class, 'ingestBatch'])->middleware('throttle:120,1');
             Route::get('/vehicles', [GpsController::class, 'vehicles']);
             Route::get('/vehicles/{vehicle}/latest', [GpsController::class, 'latest'])->whereNumber('vehicle');

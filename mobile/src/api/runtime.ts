@@ -1,5 +1,6 @@
 import { createApiClient } from '@/api/client';
 import { getActiveCompanyId } from '@/api/companyContext';
+import { reportFeatureRefused } from '@/api/featureRefusal';
 import { reportPeriodLocked } from '@/api/periodLock';
 import { apiBaseUrl } from '@/config/env';
 import { readToken } from '@/security/memoryStore';
@@ -14,6 +15,7 @@ export const api = createApiClient({
   onSuccess: () => useConnectivityStore.getState().markApiReachable(true),
   onFailure: (error) => {
     if (error.code === 'period_locked') reportPeriodLocked();
+    if (error.kind === 'subscription') reportFeatureRefused();
     if (error.kind === 'offline') {
       useConnectivityStore.getState().setOnline(false);
       return;

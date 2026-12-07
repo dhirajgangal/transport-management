@@ -131,6 +131,10 @@ September-2025 sheet:
 - Block final acceptance of Phase 4F/4G until BR-01 and material DR-A items are confirmed.
 - Full decision register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
+### Subscription features (ADR-075)
+
+A feature that is not in the company's plan blocks new records and restricted operations at the API. Nothing is deleted. Existing records stay readable and can be finished and settled. Reports need `reports`; export files need `exports`. Planned features are never opened by a switch. Offline entries refused for this reason stay on the device and can be sent again once the feature is back.
+
 ### Driver operational record access
 
 Driver operational records require an active profile linked to the authenticated user in the active company. An expense is visible to a driver when that driver created it and remains assigned to its parent trip. Diesel reads require attribution to the driver and a vehicle assignment covering the fill timestamp. A trip-linked fill also requires a matching trip driver and vehicle. Historical diesel is read-only. Driver expense writes require a current trip and vehicle assignment. Driver diesel writes require an open assignment covering the fill and the time of the write. Edits also require that assignment to cover the original fill. A later assignment cannot reopen access to edit a fill from a prior assignment.

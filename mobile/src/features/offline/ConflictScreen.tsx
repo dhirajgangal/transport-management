@@ -11,7 +11,7 @@ import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { FactRows } from '@/components/FactRows';
 import { StateCard } from '@/components/StateCard';
 import { appDatabaseExecutor } from '@/database/client';
-import { entrySummary, entryTitle, refusalKey } from '@/features/offline/entryPresentation';
+import { entrySummary, entryTitle, featureHeld, refusalKey } from '@/features/offline/entryPresentation';
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { discardEntry, retryEntry } from '@/sync/outbox';
 import { currentScope, useSyncStore } from '@/sync/syncStore';
@@ -29,7 +29,7 @@ export function ConflictScreen({ operationUuid }: { operationUuid: string }) {
   const router = useRouter();
   const sendOnce = useSendOnce();
   const [confirming, setConfirming] = useState(false);
-  const { queue, load, sync } = useSyncStore();
+  const { queue, load, sync, bootstrap } = useSyncStore();
   const row = queue.find((item) => item.operation_uuid === operationUuid);
   const header = { title: t('sync.reviewTitle'), subtitle: t('sync.reviewSubtitle'), icon: 'sync' as const, fallback: '/(app)/sync' as const };
   const back = () => router.replace('/(app)/sync');
@@ -82,13 +82,13 @@ export function ConflictScreen({ operationUuid }: { operationUuid: string }) {
       <StateCard
         icon="offline"
         title={refused ? t('sync.check') : t(`sync.state.${row.state}`)}
-        body={row.state === 'pending' ? t('sync.pendingBody') : t(refusalKey(row))}
+        body={row.state === 'pending' && !featureHeld(row) ? t('sync.pendingBody') : t(refusalKey(row))}
       />
       <AppCard>
         <FactRows
           facts={[
             { label: t('sync.entry'), value: entryTitle(t, row) },
-            { label: t('sync.details'), value: entrySummary(t, row) },
+            { label: t('sync.details'), value: entrySummary(t, row, bootstrap?.trips) },
             { label: t('sync.serverAnswer'), value: row.error_message ?? '' },
             { label: t('sync.attempts'), value: String(row.attempts) },
           ]}

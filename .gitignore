@@ -92,3 +92,6 @@ backend/storage/app/qa/
 **/*credentials*.json
 .env.*.local
 mobile/modules/**/android/.gradle/
+
+# Screenshots made for human visual review; not approved baselines
+super-admin/visual-review/

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { getSubscriptionCurrent } from '@/api/auth';
 import { api } from '@/api/runtime';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
@@ -54,6 +55,7 @@ function BusinessHome() {
   const user = useSessionStore((state) => state.user);
   const active = useSessionStore((state) => state.active);
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
+  const features = useFeatures();
   const owner = role === 'owner';
   const modules = modulesForRole(role);
   const client = useQueryClient();
@@ -132,7 +134,7 @@ function BusinessHome() {
   const driverCount = useCountUp(drivers.isError ? null : drivers.data);
   const runningCount = useCountUp(status?.in_progress);
   const outstandingKnown = accountingAllowed && !receivables.isError && !receivables.isLoading;
-  const quick = quickActionsFor(permissions);
+  const quick = quickActionsFor(permissions).filter((action) => features.allows(action.href));
   const trips = (dispatcher ? onRoad.data?.items : recent.data?.items) ?? [];
   const list = dispatcher ? onRoad : recent;
   const figuresFailed = operations.isError || (owner && (vehicles.isError || drivers.isError || (accountingAllowed && receivables.isError)));

@@ -17011,7 +17011,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Bootstrap payload (no unrestricted financials) */
+            /** @description Bootstrap payload (no unrestricted financials). Trips carry `trip_number`. */
             200: {
                 headers: {
                     [name: string]: unknown;

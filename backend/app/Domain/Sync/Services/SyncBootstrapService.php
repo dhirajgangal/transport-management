@@ -48,7 +48,7 @@ final class SyncBootstrapService
         }
 
         $vehicles = $vehiclesQuery->limit(200)->get(['id', 'uuid', 'registration_number', 'current_odometer']);
-        $trips = $tripsQuery->limit(100)->get(['id', 'uuid', 'client_uuid', 'status', 'vehicle_id', 'driver_id']);
+        $trips = $tripsQuery->limit(100)->get(['id', 'uuid', 'client_uuid', 'trip_number', 'status', 'vehicle_id', 'driver_id']);
 
         $categories = ExpenseCategory::query()
             ->where('company_id', $companyId)
@@ -89,6 +89,7 @@ final class SyncBootstrapService
                     'id' => $t->id,
                     'uuid' => $t->uuid,
                     'client_uuid' => $t->client_uuid,
+                    'trip_number' => $t->trip_number,
                     'status' => EnumValue::toString($t->status) ?? 'unknown',
                     'vehicle_id' => $t->vehicle_id,
                     'driver_id' => $t->driver_id,

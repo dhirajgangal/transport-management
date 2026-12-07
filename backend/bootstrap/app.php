@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Platform\Exceptions\PlatformException;
+use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -8,6 +9,7 @@ use App\Http\Middleware\EnsurePlatformMfaSatisfied;
 use App\Http\Middleware\EnsurePlatformRole;
 use App\Http\Middleware\EnsurePlatformSuperAdmin;
 use App\Http\Middleware\EnsureSubscriptionAccess;
+use App\Http\Middleware\EnsureSubscriptionFeatures;
 use App\Http\Middleware\EnsureSubscriptionWrites;
 use App\Http\Middleware\EnsureTenantContext;
 use Illuminate\Console\Scheduling\Schedule;
@@ -43,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'account.active' => EnsureActiveAccount::class,
             'subscription' => EnsureSubscriptionAccess::class,
             'subscription.records' => EnsureSubscriptionWrites::class,
+            'subscription.features' => EnsureSubscriptionFeatures::class,
         ]);
     })
     ->withSchedule(function (Schedule $schedule): void {
@@ -52,7 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Expected refusals, answered by their own render().
-        $exceptions->dontReport(PlatformException::class);
+        $exceptions->dontReport([PlatformException::class, SaaSException::class]);
 
         // A missing table or column means migrations are pending: say so instead of "Server Error".
         $schemaBehind = fn (QueryException $e): bool => in_array((string) $e->getCode(), ['42S02', '42S22'], true);

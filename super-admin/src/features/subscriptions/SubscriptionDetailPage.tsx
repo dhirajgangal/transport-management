@@ -28,10 +28,10 @@ import { listFeatures, listPlans } from '@/api/saas'
 import { DecimalValue } from '@/components/DecimalValue'
 import { CompactKpiCard, DataTableCard, KpiGrid, PlatformPageHeader, StatusPill, UnavailableState } from '@/components/platform'
 import { Button, Card, ConfirmDialog, ErrorState, FieldError, Skeleton } from '@/components/ui'
-import { featureKind } from '@/features/plans/entitlements'
 import { PlanPicker } from '@/features/companies/PlanPicker'
 import { UsageMeter } from '@/features/subscriptions/UsageMeter'
 import { AccessBadge } from '@/features/subscriptions/AccessBadge'
+import { EntitlementList } from '@/features/subscriptions/EntitlementList'
 import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { toCents } from '@/features/billing/amounts'
 import { parseTrialExtension, TRIAL_EXTENSION_MAX_DAYS } from '@/features/subscriptions/limits'
@@ -268,15 +268,7 @@ export function SubscriptionDetailPage() {
             ) : null}
           </section>
           <Card title={t('saas.entitlements')}>
-            <ul className="flex flex-wrap gap-2">
-              {(entitlements?.feature_codes ?? []).length === 0 ? <li><UnavailableState label={t('common.unavailable')} /></li> : null}
-              {(entitlements?.feature_codes ?? []).map((code) => {
-                const feature = features.isSuccess ? features.data.data.features.find((item) => item.code === code) : undefined
-                const kind = feature ? featureKind(feature) : 'unknown'
-                const kindLabel = kind === 'unknown' ? t('common.unknown') : kind === 'planned' ? t('saas.planned') : kind === 'synthetic' ? t('saas.synthetic') : t('saas.operational')
-                return <li key={code} className="rounded-full border border-[var(--line)] px-3 py-1 text-xs">{feature?.name ?? code} · {kindLabel}</li>
-              })}
-            </ul>
+            <EntitlementList held={entitlements?.feature_codes ?? []} enforced={entitlements?.mode !== 'compatibility_open'} catalog={features.isSuccess ? features.data.data.features : null} />
             <p className="mt-3 text-xs text-[var(--muted)]">{t('saas.policiesNote')}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">{t('saas.pendingOps')}</p>
             <p className="mt-1 text-xs text-[var(--muted)]">{t('saas.gatewayOff')}</p>

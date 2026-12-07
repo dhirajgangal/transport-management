@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import type { Bootstrap } from '@/sync/syncStore';
 import type { Tone } from '@/components/StatusBadge';
 import type { KitIconName } from '@/components/KitIcon';
 import type { QueueRow } from '@/sync/outbox';
@@ -34,14 +35,14 @@ export function entryTitle(t: TFunction, row: QueueRow): string {
   return t(`sync.type.${typeKey(row.operation_type)}`);
 }
 
-export function entrySummary(t: TFunction, row: QueueRow): string {
+export function entrySummary(t: TFunction, row: QueueRow, trips: Bootstrap['trips'] = []): string {
   const payload = payloadOf(row);
   const text = (key: string) => (typeof payload[key] === 'string' || typeof payload[key] === 'number' ? String(payload[key]) : '');
   return [
     text('amount') ? formatInr(text('amount')) : '',
     text('litres') ? `${t('ops.dieselLitres')}: ${text('litres')}` : '',
     text('reading') ? `${t('ops.odometer')}: ${text('reading')}` : '',
-    text('trip_id') ? t('sync.tripNumber', { id: text('trip_id') }) : '',
+    text('trip_id') ? trips.find((trip) => String(trip.id) === text('trip_id'))?.trip_number || t('sync.tripNumber', { id: text('trip_id') }) : '',
     [text('origin_name_snapshot'), text('destination_name_snapshot')].filter(Boolean).join(' → '),
     text('planned_start_date') ? formatBusinessDate(text('planned_start_date'), usePreferenceStore.getState().locale) : '',
     row.attachments > 0 ? t('sync.withReceipt') : '',
@@ -52,9 +53,13 @@ export function entryTone(row: QueueRow): Tone {
   return row.state === 'applied' ? 'success' : row.state === 'pending' ? 'warning' : 'error';
 }
 
+/** Waiting because the plan does not include it now. It is kept and sent again. */
+export const featureHeld = (row: QueueRow): boolean => row.state !== 'applied' && row.last_error_code === 'subscription_feature_denied';
+
 /** Plain-language reason for a refusal; the server's own message is shown under it. */
-export function refusalKey(row: QueueRow): 'sync.why.permission' | 'sync.why.period' | 'sync.why.changed' | 'sync.why.parent' | 'sync.why.other' {
+export function refusalKey(row: QueueRow): 'sync.why.feature' | 'sync.why.permission' | 'sync.why.period' | 'sync.why.changed' | 'sync.why.parent' | 'sync.why.other' {
   const code = row.last_error_code ?? '';
+  if (featureHeld(row)) return 'sync.why.feature';
   if (code === 'sync_forbidden') return 'sync.why.permission';
   if (code.includes('period')) return 'sync.why.period';
   if (row.state === 'conflict') return 'sync.why.changed';

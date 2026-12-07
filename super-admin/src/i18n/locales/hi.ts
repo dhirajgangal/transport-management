@@ -758,6 +758,8 @@ export const hi: MessageTree = {
     saved: 'सेटिंग सहेजी गई।',
   },
   saas: {
+    featureState: { enabled: 'चालू', disabled: 'बंद', planned: 'नियोजित', testOn: 'केवल परीक्षण · चालू', testOff: 'केवल परीक्षण' },
+    notEnforced: 'सदस्यता प्रतिबंध लागू नहीं: सर्वर इस कंपनी की कोई सुविधा नहीं रोकता।',
     eyebrow: 'बिलिंग / प्लेटफ़ॉर्म कंसोल',
     accessEyebrow: 'पहुँच नियंत्रण / प्लेटफ़ॉर्म कंसोल',
     listTitle: 'सब्सक्रिप्शन',
@@ -965,6 +967,7 @@ export const hi: MessageTree = {
     },
   },
   freeAccess: {
+    featuresEnforced: 'जिन सुविधाओं पर टिक नहीं है, उनकी नई प्रविष्टियाँ सर्वर रोकता है; सहेजे गए रिकॉर्ड पढ़े जा सकते हैं। नियोजित सुविधाएँ सूची में नहीं हैं।',
     title: 'मुफ़्त ऐक्सेस',
     filter: 'ऐक्सेस',
     allAccess: 'सभी ऐक्सेस प्रकार',

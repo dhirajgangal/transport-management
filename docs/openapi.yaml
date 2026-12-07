@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.32
+  version: 0.23.33
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -34,6 +34,11 @@ info:
     Phase 6.2A: Manual-first multi-bank FASTag foundation, aggregate tolls, optional
     connections + synthetic provider. Live bank APIs and auto-reconcile deferred (6.2B).
     Mobile GPS collection and Super Admin UI not implemented.
+    Subscription features: a company route whose feature is not in the plan answers
+    403 `subscription_feature_denied` with `details.feature_code` and
+    `details.feature_codes` (any one of them opens the route). Reads of existing records
+    and the actions that finish them stay open, except reports and export files.
+    `POST /sync/push` reports the same code per operation with status `failed`.
   contact:
     name: TransportPro Engineering
 servers:
@@ -3840,7 +3845,7 @@ paths:
         - { $ref: '#/components/parameters/XCompanyId' }
         - { $ref: '#/components/parameters/XSyncDeviceId' }
       responses:
-        '200': { description: Bootstrap payload (no unrestricted financials) }
+        '200': { description: 'Bootstrap payload (no unrestricted financials). Trips carry `trip_number`.' }
   /sync/pull:
     get:
       operationId: getSyncPull

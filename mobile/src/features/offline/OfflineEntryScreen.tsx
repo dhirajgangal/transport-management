@@ -100,7 +100,7 @@ export function OfflineEntryScreen({ action, initialTripId = '' }: { action: Off
   const tripOptions = trips
     .filter((trip) => (action === 'trip' ? trip.status === 'assigned' || trip.status === 'in_progress' : true))
     .filter((trip) => action !== 'diesel' || !values.vehicleId || String(trip.vehicle_id) === values.vehicleId)
-    .map((trip) => ({ id: String(trip.id), label: [trip.clientUuid ? t('sync.newTripNumber', { n: -trip.id }) : t('sync.tripNumber', { id: trip.id }), vehicleName(trip.vehicle_id), valueLabel(t, trip.status)].filter(Boolean).join(' · ') }));
+    .map((trip) => ({ id: String(trip.id), label: [trip.clientUuid ? t('sync.newTripNumber', { n: -trip.id }) : trip.number || t('sync.tripNumber', { id: trip.id }), vehicleName(trip.vehicle_id), valueLabel(t, trip.status)].filter(Boolean).join(' · ') }));
   const vehicleOptions = bootstrap.masters.vehicles.map((vehicle) => ({ id: String(vehicle.id), label: vehicle.registration_number }));
   const category = bootstrap.masters.expense_categories.find((item) => String(item.id) === values.categoryId);
   const chosenTrip = trips.find((trip) => String(trip.id) === values.tripId);

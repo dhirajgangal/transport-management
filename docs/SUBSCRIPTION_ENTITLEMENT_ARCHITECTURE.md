@@ -19,6 +19,7 @@
 
 ## Feature catalog rules
 
+- Route and offline enforcement is the single table in `FeatureAccessRules` (ADR-075)  
 - Planned features (`gps.tracking`) cannot be granted as operational entitlements  
 - Entitlement never bypasses accounting blockers (closing/distribution/import financial apply remain blocked)  
 - Role permissions still required for financial actions

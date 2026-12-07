@@ -4,6 +4,8 @@ import { type Href, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+import { InfoNote } from '@/components/InfoNote';
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { masterScene } from '@/features/masters/scene';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
@@ -44,6 +46,7 @@ export function MasterList({
   const [filter, setFilter] = useState('');
   const allowed = authenticated && roleMayOpenMaster(role, definition.kind);
   const manage = canManageMasters(role, permissions);
+  const features = useFeatures();
   // Vehicles is a tab, so it has nowhere to go back to.
   const root = definition.kind === 'vehicles';
   const header = {
@@ -87,7 +90,7 @@ export function MasterList({
       header={header}
       edges={[...edges]}
       padded={false}
-      footer={manage ? <AppButton label={t(definition.addKey)} trailing="›" onPress={openNew} /> : undefined}
+      footer={!manage ? undefined : features.allows(String(createHref)) ? <AppButton label={t(definition.addKey)} trailing="›" onPress={openNew} /> : <InfoNote text={t('subscription.featureOff')} />}
     >
       <FlatList
         data={items}

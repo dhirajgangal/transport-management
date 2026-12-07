@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
+import type { EntitlementState } from '@/features/subscription/features';
 import { api } from '@/api/runtime';
 import { appDatabaseExecutor, openAppDatabase } from '@/database/client';
 import { DEVICE_KEY } from '@/security/memoryStore';
@@ -19,7 +20,8 @@ export type Bootstrap = {
     expense_categories: { id: number; name: string; requires_custom_name: boolean; requires_description: boolean }[];
     fuel_pumps: { id: number; name: string }[];
   };
-  trips: { id: number; status: string; vehicle_id: number | null; driver_id: number | null }[];
+  trips: { id: number; trip_number?: string | null; status: string; vehicle_id: number | null; driver_id: number | null }[];
+  subscription?: EntitlementState;
 };
 
 type SyncStore = {

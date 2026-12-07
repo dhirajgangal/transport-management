@@ -4,6 +4,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useFeatures } from '@/features/subscription/useFeatures';
 import type { ClassifiedError } from '@/api/errors';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
@@ -50,6 +51,7 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const manage = authenticated && canManageMasters(role, permissions);
+  const features = useFeatures();
   const allowed = authenticated && roleMayOpenMaster(role, definition.kind);
   const [confirm, setConfirm] = useState<'archive' | 'restore' | null>(null);
   const [notice, setNotice] = useState('');
@@ -146,7 +148,7 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
     <AppScreen
       scroll
       header={{ title, subtitle: subtitle || undefined, fallback: '/(app)/home', icon: definition.icon }}
-      footer={manage && !archived ? <AppButton label={t(vehicle ? 'masters.editVehicle' : 'masters.edit')} trailing="›" onPress={() => router.push(editHref as Href)} /> : undefined}
+      footer={manage && !archived && features.allows(String(editHref)) ? <AppButton label={t(vehicle ? 'masters.editVehicle' : 'masters.edit')} trailing="›" onPress={() => router.push(editHref as Href)} /> : undefined}
       refreshControl={<RefreshControl {...refreshColors} refreshing={record.isRefetching} onRefresh={() => { void record.refetch(); }} />}
     >
       {vehicle && role !== 'driver' ? <AppButton label={t('odometer.title')} variant="secondary" onPress={() => router.push(`/(app)/vehicles/${id}/odometer`)} /> : null}

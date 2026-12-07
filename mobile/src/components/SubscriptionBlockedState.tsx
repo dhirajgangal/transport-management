@@ -28,7 +28,7 @@ export function SubscriptionBlockedState({ code }: { code?: string }) {
         </>
       ) : null}
       <InfoNote text={t('subscription.pendingKept')} />
-      <InfoNote text={t('subscription.livePayment')} />
+      {code && code !== 'subscription_feature_denied' ? <InfoNote text={t('subscription.livePayment')} /> : null}
     </View>
   );
 }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\SaaS\Services\EntitlementService;
+use App\Domain\SaaS\Services\UsageLimitService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Tenancy\Enums\MembershipStatus;
@@ -215,6 +217,11 @@ class MembershipController extends Controller
                 return ApiResponse::error('not_found', 'Invitation not found.', 404);
             }
 
+            if ($accept) {
+                // Invitations do not count until accepted, so the user limit is checked again here.
+                $companyId = (int) $row->company_id;
+                app(UsageLimitService::class)->assertCanCreate($companyId, 'users', app(EntitlementService::class)->snapshot($companyId)->limits);
+            }
             $row->forceFill($accept
                 ? ['status' => MembershipStatus::Active, 'accepted_at' => now()]
                 : ['status' => MembershipStatus::Suspended])->save();

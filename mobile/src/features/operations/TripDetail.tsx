@@ -1,3 +1,5 @@
+import { InfoNote } from '@/components/InfoNote';
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { FieldLabel, RequiredCheck } from '@/components/FieldParts';
 import { valueLabel } from '@/features/shared/labels';
 import { useOperationRequest } from '@/session/useOperationRequest';
@@ -82,6 +84,7 @@ export function TripDetail({ id }: { id: number }) {
   const commercial = canReadCommercial(permissions);
   const profit = canReadProfit(permissions);
   const manage = canManageTrips(permissions);
+  const features = useFeatures();
   const trip = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'trip', id, role),
     enabled: authenticated,
@@ -237,7 +240,11 @@ export function TripDetail({ id }: { id: number }) {
 
   const freight = textOf(record, 'freight_amount');
   const reportTotals = asRecord(report.data?.totals);
-  const lifecycle = actions as TripAction[];
+  // Finishing a trip never depends on the plan; adding to it or assigning it does.
+  const trips = features.has('trips.manage');
+  const lifecycle = (actions as TripAction[]).filter((item) => item !== 'assign' || trips);
+  const mayDiesel = features.has('diesel.manage');
+  const mayExpense = features.has('expenses.manage');
   // The next step of the lifecycle is the footer button; every other permitted action stays below.
   const primary = (['start', 'complete', 'verify', 'assign'] as const).find((item) => lifecycle.includes(item));
   const others = lifecycle.filter((item) => item !== primary);
@@ -305,7 +312,7 @@ export function TripDetail({ id }: { id: number }) {
             { label: t('ops.odometerEnd'), value: textOf(record, 'odometer_end') },
           ]}
         />
-        {manage && editable ? (
+        {manage && editable && trips ? (
           <AppButton label={t('ops.editTrip')} variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/edit`)} />
         ) : null}
       </AppCard>
@@ -331,25 +338,27 @@ export function TripDetail({ id }: { id: number }) {
           })}
         </ListGroup>
       )}
-      {editable && (manage || role === 'driver') ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => { setEditingLoad(null); open('load'); }} /> : null}
+      {trips && editable && (manage || role === 'driver') ? <AppButton label={t('ops.addLoad')} variant="secondary" onPress={() => { setEditingLoad(null); open('load'); }} /> : null}
 
-      <StopsSection tripId={id} loads={loads} options={options.data} canWrite={manage && editable} onDirty={setSheetDirty} />
+      <StopsSection tripId={id} loads={loads} options={options.data} canWrite={manage && editable && trips} onDirty={setSheetDirty} />
       {role === 'driver' ? <AppButton label={t('stops.title')} icon="route" variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/stops`)} /> : null}
 
       {role === 'driver' ? (
         <TileGrid
           columns={2}
           tiles={[
-            { key: 'diesel', label: t('ops.addDiesel'), art: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) },
-            { key: 'expense', label: t('ops.addExpense'), art: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) },
+            ...(mayDiesel ? [{ key: 'diesel', label: t('ops.addDiesel'), art: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) }] : []),
+            ...(mayExpense ? [{ key: 'expense', label: t('ops.addExpense'), art: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) }] : []),
           ]}
         />
       ) : (
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <AppButton label={t('ops.addDiesel')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} />
-          <AppButton label={t('ops.addExpense')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} />
+          {mayDiesel ? <AppButton label={t('ops.addDiesel')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} /> : null}
+          {mayExpense ? <AppButton label={t('ops.addExpense')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} /> : null}
         </View>
       )}
+
+      {trips && mayDiesel && mayExpense ? null : <InfoNote text={t('subscription.featureOff')} />}
 
       <SectionHeader title={t('ops.expensesTitle')} />
       <AppCard><ExpenseTotals tripId={id} /></AppCard>
@@ -399,7 +408,7 @@ export function TripDetail({ id }: { id: number }) {
                 ) : null}
                 {advances.isError || settlement.isError ? <ErrorState onRetry={() => { void advances.refetch(); void settlement.refetch(); }} /> : null}
                 <AppButton label={t('accounts.settlement')} variant="secondary" onPress={() => router.push(`/(app)/accounts/settlement?trip=${id}`)} />
-                {manage ? <AppButton label={t('ops.recordAdvance')} variant="secondary" onPress={() => open('advance')} /> : null}
+                {manage && trips ? <AppButton label={t('ops.recordAdvance')} variant="secondary" onPress={() => open('advance')} /> : null}
               </>
             )}
           </AppCard>

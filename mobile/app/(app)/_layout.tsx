@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { onPeriodLocked } from '@/api/periodLock';
 import { LoadingState } from '@/components/LoadingState';
+import { FeatureGate } from '@/features/subscription/FeatureGate';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useAutoSync } from '@/sync/useAutoSync';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -34,7 +35,7 @@ export default function SignedInStack() {
   return (
     <>
       <Stack screenOptions={{ headerShown: false, animation, contentStyle: { backgroundColor: colors.background } }} />
-      {coherent ? null : (
+      {coherent ? <FeatureGate /> : (
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 20, backgroundColor: colors.background }}>
           <LoadingState />
         </View>

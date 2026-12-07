@@ -755,6 +755,8 @@ export const en = {
     saved: 'Settings saved.',
   },
   saas: {
+    featureState: { enabled: 'Enabled', disabled: 'Disabled', planned: 'Planned', testOn: 'Test only · on', testOff: 'Test only' },
+    notEnforced: 'Not under subscription enforcement: the server does not restrict any feature for this company.',
     eyebrow: 'Billing / Platform console',
     accessEyebrow: 'Access control / Platform console',
     listTitle: 'Subscriptions',
@@ -962,6 +964,7 @@ export const en = {
     },
   },
   freeAccess: {
+    featuresEnforced: 'The server blocks new entries for unticked features; saved records stay readable. Planned features are not listed and cannot be granted.',
     title: 'Free access',
     filter: 'Access',
     allAccess: 'All access types',

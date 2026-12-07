@@ -23,7 +23,7 @@ export type EntryValues = {
 };
 
 /** `clientUuid` is set for a trip created on this phone that the server has not numbered yet. */
-export type TripChoice = { id: number; vehicle_id: number | null; status: string; dependsOn: string | null; clientUuid?: string };
+export type TripChoice = { id: number; number?: string | null; vehicle_id: number | null; status: string; dependsOn: string | null; clientUuid?: string };
 
 const settled = (row: QueueRow) => row.state === 'applied' || row.state === 'rejected' || row.state === 'conflict';
 
@@ -45,7 +45,7 @@ export function tripsAfterQueue(bootstrap: Bootstrap, queue: QueueRow[]): TripCh
         clientUuid: row.client_entity_uuid as string,
       };
     });
-  const known = bootstrap.trips.map((trip) => ({ id: trip.id, vehicle_id: trip.vehicle_id, status: trip.status, dependsOn: null as string | null }));
+  const known = bootstrap.trips.map((trip) => ({ id: trip.id, number: trip.trip_number, vehicle_id: trip.vehicle_id, status: trip.status, dependsOn: null as string | null }));
   return [...known, ...created].map((trip: TripChoice) => {
     let { status, dependsOn } = trip;
     for (const row of queue) {

@@ -758,6 +758,8 @@ export const gu: MessageTree = {
     saved: 'સેટિંગ સાચવી.',
   },
   saas: {
+    featureState: { enabled: 'ચાલુ', disabled: 'બંધ', planned: 'આયોજિત', testOn: 'ફક્ત પરીક્ષણ · ચાલુ', testOff: 'ફક્ત પરીક્ષણ' },
+    notEnforced: 'સબ્સ્ક્રિપ્શન પ્રતિબંધ લાગુ નથી: સર્વર આ કંપનીની કોઈ સુવિધા રોકતું નથી.',
     eyebrow: 'બિલિંગ / પ્લેટફોર્મ કન્સોલ',
     accessEyebrow: 'ઍક્સેસ નિયંત્રણ / પ્લેટફોર્મ કન્સોલ',
     listTitle: 'સબ્સ્ક્રિપ્શન',
@@ -965,6 +967,7 @@ export const gu: MessageTree = {
     },
   },
   freeAccess: {
+    featuresEnforced: 'જે સુવિધાઓ પર ટિક નથી તેની નવી એન્ટ્રી સર્વર રોકે છે; સાચવેલા રેકોર્ડ વાંચી શકાય છે. આયોજિત સુવિધાઓ યાદીમાં નથી.',
     title: 'મફત ઍક્સેસ',
     filter: 'ઍક્સેસ',
     allAccess: 'બધા ઍક્સેસ પ્રકાર',

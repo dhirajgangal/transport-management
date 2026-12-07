@@ -68,7 +68,7 @@ it('keeps unresolved entitlements unknown through catalog loading, failure and p
   expect(screen.getByText('known · Unknown')).toBeVisible()
   retry = true
   await act(async () => { await client.refetchQueries({ queryKey: ['saas-features'] }) })
-  expect(await screen.findByText('Known · Operational')).toBeVisible()
+  await waitFor(() => expect(screen.getByTestId('entitlement-known')).toHaveTextContent('KnownEnabled'))
   expect(screen.getByText('missing · Unknown')).toBeVisible()
 })
 

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import type { KitIconName } from '@/components/KitIcon';
@@ -28,6 +29,7 @@ export function AccountsHome() {
   const { t } = useTranslation();
   const router = useRouter();
   const { userId, companyId, permissions, authenticated } = useTenantScope();
+  const features = useFeatures();
   const allowed = authenticated && canReadAccounting(permissions);
   const receivables = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'accounting-receivables'),
@@ -58,7 +60,7 @@ export function AccountsHome() {
   const outstanding = reportOutstanding((receivables.data?.receivables_report as Record<string, unknown> | undefined) ?? null);
   const payableTotal = reportOutstanding((payables.data?.payables_report as Record<string, unknown> | undefined) ?? null);
   const counts = unallocatedCounts((unallocated.data?.unallocated as Record<string, unknown> | undefined) ?? null);
-  const link = (shown: boolean, href: string, label: string, icon: KitIconName) => (shown ? [{ href, label, icon }] : []);
+  const link = (shown: boolean, href: string, label: string, icon: KitIconName) => (shown && features.allows(href) ? [{ href, label, icon }] : []);
   const has = (...names: string[]) => hasPermission(permissions, ...names);
   const groups = [
     {

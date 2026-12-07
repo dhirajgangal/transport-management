@@ -7,6 +7,7 @@ use App\Domain\Fleet\Enums\DriverEmploymentStatus;
 use App\Domain\Fleet\Enums\SalaryType;
 use App\Domain\Fleet\Models\Driver;
 use App\Domain\Fleet\Models\DriverVehicleAssignment;
+use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\TenantRole;
@@ -33,6 +34,7 @@ class DriverController extends Controller
         private readonly TenantContext $tenantContext,
         private readonly MasterAccess $masterAccess,
         private readonly AuditLogger $auditLogger,
+        private readonly EntitlementService $entitlements,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -279,6 +281,7 @@ class DriverController extends Controller
                 return ['user' => $existing, 'membership' => $membership];
             }
 
+            $this->entitlements->assertQuota($companyId, 'users');
             $membership = CompanyMembership::query()->create([
                 'company_id' => $companyId,
                 'user_id' => $existing->id,
@@ -292,6 +295,7 @@ class DriverController extends Controller
             return ['user' => $existing, 'membership' => $membership];
         }
 
+        $this->entitlements->assertQuota($companyId, 'users');
         $user = User::query()->create([
             'name' => $data['name'],
             'email' => $data['email'] ?? null,

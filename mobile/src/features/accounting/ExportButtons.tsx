@@ -2,6 +2,8 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 
+import { InfoNote } from '@/components/InfoNote';
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { shouldEndSession } from '@/api/errors';
 import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
@@ -23,6 +25,7 @@ export function ExportButtons({ type, id, from, to, filters }: { type: Statement
   const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const permissions = usePermissions();
+  const features = useFeatures();
   const run = useMutation({
     mutationFn: async (format: 'xlsx' | 'pdf') => {
       const response = await api.request<Record<string, unknown>>({
@@ -34,6 +37,7 @@ export function ExportButtons({ type, id, from, to, filters }: { type: Statement
     },
   });
   if (!permissions.some((name) => ['reports.export', 'reports.profit.read', 'accounting.manage'].includes(name))) return null;
+  if (!features.has('exports')) return <InfoNote text={t('subscription.featureOff')} />;
   const failure = readClassified(run.error);
   return (
     <View style={{ gap: space.sm }}>

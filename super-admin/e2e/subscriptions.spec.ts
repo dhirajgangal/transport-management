@@ -279,7 +279,7 @@ test('subscription detail shows the stored snapshot, limits, and guarded actions
   await expect(page.getByTestId('usage-users')).toContainText('Unknown')
   await expect(page.getByTestId('usage-storage')).toContainText('Over limit')
   await expect(page.getByTestId('usage-vehicles')).toContainText('Within limit')
-  await expect(page.getByText('Synthetic / test-only')).toBeVisible()
+  await expect(page.getByTestId('entitlement-fastag.sync.synthetic')).toContainText('Test only · on')
   await expect(page.getByTestId('balance-unavailable')).toContainText('Unavailable')
   await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeDisabled()
   await shot(page, 'subscription-detail-light.png')

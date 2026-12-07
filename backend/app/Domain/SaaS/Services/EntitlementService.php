@@ -127,6 +127,32 @@ final class EntitlementService
     }
 
     /**
+     * At least one of the features. A locked subscription passes: it is refused or allowed by the
+     * lock rules, not by the feature list.
+     *
+     * @param  non-empty-list<string>  $featureCodes
+     */
+    public function assertAnyFeature(int $companyId, array $featureCodes): void
+    {
+        $snap = $this->snapshot($companyId);
+        if ($snap->mode === 'compatibility_open' || ! $snap->allowsOperationalAccess) {
+            return;
+        }
+        foreach ($featureCodes as $code) {
+            if ($snap->hasFeature($code) && $this->resolveFeatureAvailability($code) !== FeatureAvailability::Planned) {
+                return;
+            }
+        }
+
+        throw new SaaSException(
+            'Feature not included in current subscription.',
+            'subscription_feature_denied',
+            403,
+            ['feature_code' => $featureCodes[0], 'feature_codes' => $featureCodes],
+        );
+    }
+
+    /**
      * Prefer DB catalog row; fall back to code defaults so unseeded local DBs
      * still honor planned-vs-available gates without inventing entitlements.
      */

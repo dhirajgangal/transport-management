@@ -15,7 +15,7 @@ import {
 import { ApiRequestError } from '@/api/errors'
 import { listPlans } from '@/api/saas'
 import type { SaasPlan } from '@/api/types'
-import { Button, Card, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
+import { Badge, Button, Card, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
 import { useCanManagePlatform } from '@/features/auth/permissions'
 import { PlanPicker } from '@/features/companies/PlanPicker'
 import { AccessBadge } from '@/features/subscriptions/AccessBadge'
@@ -264,11 +264,15 @@ function FreeAccessDialog({ mode, companyId, overview, current, onClose }: {
                         checked={codes.includes(feature.code)}
                         onChange={(event) => setCodes(event.target.checked ? [...codes, feature.code] : codes.filter((code) => code !== feature.code))}
                       />
-                      {feature.name}
+                      <span>
+                        {feature.name}
+                        {feature.in_all ? null : <span className="ml-2"><Badge tone="warn">{t('saas.featureState.testOff')}</Badge></span>}
+                      </span>
                     </label>
                   ))}
                 </div>
               </fieldset>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">{t('freeAccess.featuresEnforced')}</p>
               <fieldset className="mt-4">
                 <legend className="text-[12px] font-semibold">{t('freeAccess.limits')}</legend>
                 <div className="mt-1 grid gap-2 sm:grid-cols-2">

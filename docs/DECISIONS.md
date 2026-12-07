@@ -556,3 +556,9 @@
 - **Date:** 7 December 2026
 - **Decision:** Free access is a marked row in `saas_subscriptions` with its own feature and limit snapshot, enforced by the existing `EntitlementService`; there is no second subscription system. A grant without a commercial plan is labelled by an archived system plan `COMPLIMENTARY`. Granting closes any open trial, paid or pending subscription. "All features" is every active, built catalog feature at the time of granting, excluding the non-production synthetic FASTag sync; features released later are added with Manage Features and Limits. Converting to paid issues an invoice and, without a received payment reference, waits in `pending_payment` like any assigned plan (no grace period). Unpaid invoices of a replaced subscription are kept unchanged.
 - **Status:** Implemented in API, Super Admin and the mobile subscription screen.
+
+## ADR-075 — Subscription features are enforced centrally by the API
+
+- **Date:** 7 December 2026
+- **Decision:** Owner instruction: a disabled feature is refused by the backend, not only hidden. One table (`FeatureAccessRules`) maps company routes and offline operations to the existing catalog codes and is applied through the existing `EntitlementService`. A rule lists alternatives, so records shared by modules open with any of them. Parties, fuel pumps and staff have no catalog code of their own: parties open with `trips.manage`, `ledger.party` or `accounting.core`; pumps with `diesel.manage` or `ledger.pump`; staff are held by the users limit. Reads of existing records stay open. Starting, completing, verifying, approving, paying, reversing and closing what exists stays open, and money still owed can be received or paid. Companies without subscription enforcement are unrestricted, and locked subscriptions keep their existing write rules.
+- **Status:** Implemented in API, mobile and Super Admin.

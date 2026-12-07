@@ -5,6 +5,7 @@ namespace App\Domain\Sync\Services;
 use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\SaaS\Exceptions\SaaSException as SaaSEntitlementException;
 use App\Domain\SaaS\Services\EntitlementService;
+use App\Domain\SaaS\Support\FeatureAccessRules;
 use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Sync\Enums\SyncOperationStatus;
 use App\Domain\Sync\Enums\SyncOperationType;
@@ -226,6 +227,32 @@ final class SyncPushService
             }
 
             $row->forceFill(['status' => SyncOperationStatus::Pending, 'error_code' => null, 'error_message' => null])->save();
+
+            // The entry's own feature, as it stands now. Failed, not rejected: the app keeps it waiting
+            // and it applies unchanged if the feature is switched on again.
+            $features = FeatureAccessRules::forSyncOperation($type);
+            try {
+                if ($features !== []) {
+                    $this->entitlements->assertAnyFeature($companyId, $features);
+                }
+            } catch (SaaSEntitlementException $e) {
+                $row->forceFill([
+                    'status' => SyncOperationStatus::Failed,
+                    'http_status' => $e->status,
+                    'error_code' => $e->errorCode,
+                    'error_message' => $e->getMessage(),
+                    'processed_at' => now(),
+                ])->save();
+
+                return [
+                    'operation_uuid' => $uuid,
+                    'status' => SyncOperationStatus::Failed->value,
+                    'error_code' => $e->errorCode,
+                    'http_status' => $e->status,
+                    'result' => ['message' => $e->getMessage(), 'details' => $e->details],
+                    'replayed' => false,
+                ];
+            }
 
             try {
                 $applied = $this->executor->execute(

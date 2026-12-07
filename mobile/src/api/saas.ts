@@ -1,4 +1,5 @@
 import type { ApiCaller } from '@/api/client';
+import type { EntitlementState } from '@/features/subscription/features';
 
 export type PlanLimits = { vehicles: number | null; drivers: number | null; users: number | null; storage_bytes: number | null };
 export type Plan = {
@@ -36,6 +37,7 @@ const get = <T,>(api: ApiCaller, path: string) => api.request<T>({ method: 'GET'
 
 export const saasApi = {
   current: (api: ApiCaller) => get<Current>(api, '/subscription/current'),
+  entitlements: (api: ApiCaller) => get<{ entitlements: EntitlementState }>(api, '/subscription/entitlements').then((data) => data.entitlements),
   usage: (api: ApiCaller) => get<Usage>(api, '/subscription/usage'),
   plans: (api: ApiCaller) => get<{ plans: Plan[] }>(api, '/subscription/plans').then((data) => data.plans),
   invoices: (api: ApiCaller) => get<{ invoices: Invoice[] }>(api, '/subscription/invoices').then((data) => data.invoices),

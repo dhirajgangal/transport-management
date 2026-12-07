@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { SaasFeature } from '@/api/types'
 import { FeatureAvailability } from '@/components/FeatureAvailability'
+import { Badge } from '@/components/ui'
 import { canGrantOnPlan, featureKind } from '@/features/plans/entitlements'
 
 export function FeatureMatrix({
@@ -46,7 +47,9 @@ export function FeatureMatrix({
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{feature.name}</span>
-                        <FeatureAvailability kind={kind} />
+                        {grantable
+                          ? <Badge tone={checked ? 'ok' : 'neutral'}>{t(`saas.featureState.${checked ? 'enabled' : 'disabled'}`)}</Badge>
+                          : <FeatureAvailability kind={kind} />}
                       </span>
                       <span className="mt-1 block text-xs text-[var(--muted)]">{feature.code}</span>
                       {kind === 'synthetic' ? <span className="mt-1 block text-sm">{t('plans.syntheticExcluded')}</span> : null}
