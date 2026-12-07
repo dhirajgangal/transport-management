@@ -120,3 +120,23 @@ SESSION_SECURE_COOKIE=true
 
 1. Create plan `UAT Trial` with a trial length and publish a version that includes `sync.offline` plus the features to be tested; set limits (vehicles, drivers, users, storage).
 2. Open company `QAS575666` and start a trial on that plan. No payment is collected.
+
+## 12. Preferred Super Admin wiring: same-origin proxy (replaces steps 10.4 and 10.5)
+
+The Super Admin calls `/api` and `/sanctum` on its own origin when built without `VITE_API_BASE_URL`. Proxy those two paths to the API from the admin HTTPS vhost. No CORS and no shared cookie domain are then needed.
+
+```apache
+SSLProxyEngine On
+ProxyPass        /api     https://transport-api.dealmint.co.in/api
+ProxyPassReverse /api     https://transport-api.dealmint.co.in/api
+ProxyPass        /sanctum https://transport-api.dealmint.co.in/sanctum
+ProxyPassReverse /sanctum https://transport-api.dealmint.co.in/sanctum
+```
+
+```bash
+sudo a2enmod proxy proxy_http ssl && sudo apachectl configtest && sudo systemctl reload apache2
+```
+
+In the API `backend/.env`: `SANCTUM_STATEFUL_DOMAINS=transport-admin.dealmint.co.in`, `SESSION_SECURE_COOKIE=true`, and leave `SESSION_DOMAIN` unset (`null`). Then `php artisan config:cache`.
+
+Check: `curl -s https://transport-admin.dealmint.co.in/api/v1/health` must return JSON, not HTML.
