@@ -183,3 +183,17 @@ Git: commit `7d4563c` (made outside this session) already contains `onenivesh-ba
 3. Database incident `docs/admin-audit/DATABASE_INCIDENT.md` still open.
 4. VPS: domain, server inspection, HTTPS, clean database and mail are not decided (`docs/UAT_DEPLOYMENT_PLAN.md`).
 5. Super Admin browser verification and the signed-build accounting walkthrough are not done.
+
+## Signed staging APK (7 December 2026)
+
+| Item | Value |
+|---|---|
+| Version / versionCode | 0.2.0 / 2 (`com.transportpro.mobile`) |
+| Size | 69,971,212 bytes (arm64-v8a + armeabi-v7a) |
+| APK SHA-256 | `ca030901de975a62dce4eaa7879d07cf0294a9b652bf28293d8376f250952efd` |
+| Signer | `CN=Dhiraj Gangal, OU=Software Development, O=TransportPro, L=Ahmedabad, ST=Gujarat, C=IN` |
+| Certificate SHA-256 | `d693c1cc46b213c9a6fd34f646592035092f81d86e5b7a2abccfd5fda7436df0` |
+| Embedded API | `https://transport-api.dealmint.co.in/api/v1` (no emulator or localhost URL found) |
+| Checks | JS bundle embedded, not debuggable, SQLCipher present in `libexpo-sqlite.so` |
+
+**Not yet verified:** install and run on a phone, login and workflows against staging, Wi-Fi and mobile data. Staging also has no subscription plans, so a self-registered company cannot record data until a platform admin creates a plan and a trial is started.
