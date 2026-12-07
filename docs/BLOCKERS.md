@@ -245,5 +245,7 @@ Behaviour chosen in code; owner or accountant to confirm.
 
 - Unpaid invoices left on a subscription that free access replaces stay `issued`. Whether to void them is not decided, and no void action exists.
 - Converting to paid without a received payment pauses the company until payment is recorded. Keeping free access until then would need a grace rule that is not approved.
-- Existing defect, not changed: two invoices for one subscription in the same second collide on `invoice_number` and the second request fails with a server error.
-- Existing: 23 of 27 mocked Super Admin Playwright tests fail at commit `fc48852` and with this work (same count); the installed Playwright browser is also older than the package expects.
+- Owner decision needed: only `vehicles.manage` and `drivers.manage` (on create and restore), `sync.offline`, `gps.tracking`, `mileage.trip` and the FASTag codes are enforced by the API. Unticking Trips, Diesel, Expenses or the other codes, on a paid plan or free access, blocks nothing (seen on a phone, 7 December 2026: diesel saved with `diesel.manage` off). Gating them could cut off existing plans, so nothing was changed.
+- Offline entry needs a development or release build: Expo Go has no encrypted database, so the app does not keep entries there.
+- Fixed 7 December 2026: a second invoice for one subscription in the same second now takes a `-2`, `-3` … suffix. Existing invoice numbers are unchanged.
+- Mocked Super Admin Playwright tests, 7 December 2026: 13 of 27 pass. The other 14 are `toHaveScreenshot` comparisons with no macOS baseline (only `win32` baselines are committed); writing baselines needs human approval, and the `win32` ones predate the current plan editor. The installed Playwright browser is older than the package expects, so the run used it through a temporary config.

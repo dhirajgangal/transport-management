@@ -156,8 +156,6 @@ class ComplimentaryAccessTest extends TestCase
         app(TenantContext::class)->clear();
         $this->asPlatform();
         $this->postJson("/api/v1/platform/saas/subscriptions/{$paid->id}/invoices")->assertCreated();
-        // Invoice numbers are unique per subscription per second.
-        $this->travel(2)->seconds();
         $checkout = $this->tenant($a)->postJson('/api/v1/subscription/renew')->assertOk()->json('data.payment_attempt');
         $invoices = SaasInvoice::withoutGlobalScopes()->where('company_id', $a['company_id'])->count();
 

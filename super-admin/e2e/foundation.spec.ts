@@ -22,6 +22,8 @@ const session = {
 
 async function signedIn(page: import('@playwright/test').Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
   await page.route('**/api/v1/health', (route) =>
     route.fulfill({
@@ -37,6 +39,16 @@ async function signedIn(page: import('@playwright/test').Page) {
         },
       },
     }),
+  )
+  // The dashboard aggregate is down here, so its metrics must read as unavailable.
+  await page.route('**/api/v1/platform/dashboard**', (route) =>
+    route.fulfill({ status: 503, json: { success: false, error: { code: 'unavailable', message: 'Unavailable.' } } }),
+  )
+  await page.route('**/api/v1/platform/company-status-counts', (route) =>
+    route.fulfill({ json: { success: true, data: { companies: { total: 1, trial: 1 } } } }),
+  )
+  await page.route('**/api/v1/platform/saas/company-summaries**', (route) =>
+    route.fulfill({ json: { success: true, data: { summaries: [] } } }),
   )
   await page.route('**/api/v1/platform/companies**', (route) =>
     route.fulfill({
@@ -116,6 +128,8 @@ test('companies list and mobile drawer', async ({ page }) => {
 
 test('logged-out visit to companies returns to login', async ({ page }) => {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({ status: 401, json: { success: false, error: { code: 'unauthenticated', message: 'Authentication required.' } } }),
   )
@@ -125,6 +139,8 @@ test('logged-out visit to companies returns to login', async ({ page }) => {
 
 test('non-platform session is access denied', async ({ page }) => {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({
       json: {

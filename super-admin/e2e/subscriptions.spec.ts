@@ -163,6 +163,8 @@ async function noDocumentOverflow(page: Page) {
 
 async function install(page: Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
   await page.route('**/api/v1/health', (route) => route.fulfill({ json: { success: true, data: { status: 'ok' } } }))
   await page.route('**/api/v1/platform/companies?**', (route) => route.fulfill({
@@ -202,7 +204,14 @@ async function install(page: Page) {
   await page.route('**/api/v1/platform/saas/companies/7/subscription-events', (route) => route.fulfill({
     json: { success: true, data: { events: [{ id: 1, event_type: 'trial.extended', from_status: 'trial_active', to_status: 'trial_active', actor_user_id: 1, occurred_at: '2026-11-20T05:12:00Z', payload: null }] } },
   }))
+  await page.route('**/api/v1/platform/saas/companies/7/complimentary', (route) => route.fulfill({
+    json: {
+      success: true,
+      data: { company: { id: 7, name: 'Foundation Transport', status: 'trial' }, access_type: 'trial', current_is_complimentary: false, history: [], approved_features: [], unpaid_invoices: 0 },
+    },
+  }))
   await page.route('**/api/v1/platform/saas/companies/7/billing', (route) => route.fulfill({ json: billing }))
+  await page.route('**/api/v1/platform/saas/plans', (route) => route.fulfill({ json: { success: true, data: { plans: [] } } }))
   await page.route('**/api/v1/platform/saas/features', (route) => route.fulfill({
     json: {
       success: true,
@@ -272,7 +281,7 @@ test('subscription detail shows the stored snapshot, limits, and guarded actions
   await expect(page.getByTestId('usage-vehicles')).toContainText('Within limit')
   await expect(page.getByText('Synthetic / test-only')).toBeVisible()
   await expect(page.getByTestId('balance-unavailable')).toContainText('Unavailable')
-  await expect(page.getByRole('button', { name: 'Manage renewal' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeDisabled()
   await shot(page, 'subscription-detail-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'subscription-detail-dark.png')
@@ -331,15 +340,19 @@ test('billing keeps decimal strings and labels synthetic payments', async ({ pag
   await expect(page.getByTestId('synthetic-payment')).toBeVisible()
   await expect(page.getByText('do-not-render-payload')).toHaveCount(0)
   await expect(page.getByText('do-not-render-token')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Record payment' })).toBeDisabled()
+  // Payments are recorded on an invoice, and the list has no export.
+  await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
+  await expect(page.getByText('Export is not available.')).toBeVisible()
   await shot(page, 'billing-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'billing-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
   await page.getByRole('link', { name: 'SAAS-INV-0108' }).click()
   await expect(page.getByTestId('invoice-total')).toContainText('2499.50')
-  await expect(page.getByTestId('invoice-snapshot')).toContainText('2499.50')
-  await expect(page.getByRole('button', { name: 'Download invoice' })).toBeDisabled()
+  await expect(page.getByText('INR 2400.00')).toBeVisible()
+  await expect(page.getByText('INR 99.50')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Record payment' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Download invoice' })).toBeEnabled()
   await shot(page, 'invoice-detail-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'invoice-detail-dark.png')
@@ -358,7 +371,8 @@ test('audit log is read-only and redacts secrets', async ({ page }) => {
   await expect(page.getByTestId('audit-meta-42')).toContainText('trial days')
   await expect(page.getByText('do-not-render-secret')).toHaveCount(0)
   await expect(page.getByText('127.0.0.1')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Export redacted' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Export/ })).toHaveCount(0)
+  await expect(page.getByText('Export is not available.')).toBeVisible()
   await shot(page, 'audit-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'audit-dark.png')

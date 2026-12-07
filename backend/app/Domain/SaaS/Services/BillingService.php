@@ -14,6 +14,7 @@ use App\Domain\SaaS\Payments\PaymentProviderContract;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final class BillingService
@@ -33,12 +34,12 @@ final class BillingService
         }
 
         return DB::transaction(function () use ($subscription, $actor) {
+            // One issuer at a time per subscription; parallel inserts of one number would deadlock.
+            SaasSubscription::withoutGlobalScopes()->whereKey($subscription->id)->lockForUpdate()->value('id');
             $amount = Money::normalize((string) $subscription->price_snapshot);
-            $number = 'SAAS-'.$subscription->company_id.'-'.now()->format('YmdHis').'-'.$subscription->id;
-            $invoice = SaasInvoice::query()->create([
+            $invoice = $this->createNumbered('SAAS-'.$subscription->company_id.'-'.now()->format('YmdHis').'-'.$subscription->id, [
                 'company_id' => $subscription->company_id,
                 'saas_subscription_id' => $subscription->id,
-                'invoice_number' => $number,
                 'currency' => $subscription->currency,
                 'subtotal' => $amount,
                 'tax_total' => '0.00',
@@ -65,6 +66,28 @@ final class BillingService
 
             return $invoice->fresh(['lines']);
         });
+    }
+
+    /**
+     * A second invoice for the same subscription in the same second takes a -2, -3 … suffix.
+     * The unique index decides, so parallel requests cannot both keep one number.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createNumbered(string $base, array $attributes): SaasInvoice
+    {
+        $sequence = 1;
+        while (true) {
+            try {
+                return SaasInvoice::query()->create($attributes + [
+                    'invoice_number' => $sequence === 1 ? $base : $base.'-'.$sequence,
+                ]);
+            } catch (UniqueConstraintViolationException $e) {
+                if (++$sequence > 100 || ! str_contains($e->getMessage(), 'saas_inv_number_uq')) {
+                    throw $e;
+                }
+            }
+        }
     }
 
     public function recordManualPayment(SaasInvoice $invoice, User $actor, string $reference): SaasPaymentAttempt

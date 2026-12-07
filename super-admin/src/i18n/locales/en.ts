@@ -974,7 +974,7 @@ export const en = {
     noHistory: 'No free access has been granted.',
     reason: 'Reason',
     reasonHint: 'Required. Stored in the audit log; the company does not see it.',
-    ends: 'Access ends',
+    ends: 'Scheduled end',
     system: 'System',
     replaces: 'The current subscription will be closed. Its invoices and payments are kept.',
     unpaid: '{{total}} unpaid invoice(s) stay on record. Nothing is voided automatically.',

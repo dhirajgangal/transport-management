@@ -1,5 +1,13 @@
 # API Progress Tracker
 
+## 2026-12-07 — Free access functional verification
+
+- Fixed: duplicate SaaS invoice number within one second (subscription row lock, `-2` suffix, unique index unchanged); feature catalog again marks planned and test-only features; history column reads "Scheduled end"; payment wording hidden for free access on mobile; mobile bottom sheets no longer collapse behind the Android keyboard. No contract or schema change.
+- `composer test` (`transportpro_testing`): 433 of 433 passed, 5,145 assertions; PHPStan 0; Pint passed. Migration `2026_12_07_000000` migrated, rolled back and migrated again on `transportpro_testing`; already applied to `transportpro`.
+- Super Admin: Vitest 57 of 57, TypeScript, ESLint and build passed. Mocked Playwright 13 passed, 14 need macOS screenshot baselines. Mobile: Jest 536 of 536, TypeScript and ESLint passed.
+- Real Super Admin UI on local API 8000 (`QA-BROWSER-ACCESS`): temporary and lifetime grant, extend, features and limits, revoke, convert with and without payment, badges, filters, history, light and dark; support got 403 on all five changes.
+- Physical Android phone (Expo Go): lifetime display, vehicle, driver, trip, diesel, expense, vehicle and driver limits, vehicle feature off. Android emulator development build: offline trip, diesel and expense, then sync created one of each.
+
 ## 2026-12-07 — Complimentary and lifetime free access (ADR-074)
 
 - Contract 0.23.32, one additive migration, applied to local `transportpro`.

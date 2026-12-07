@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { ApiRequestError } from '@/api/errors'
 import { listFeatures, saveFeature } from '@/api/saas'
 import type { SaasFeature } from '@/api/types'
+import { FeatureAvailability } from '@/components/FeatureAvailability'
 import { DataTableCard, PlatformPageHeader, SearchField, StatusFilter } from '@/components/platform'
 import { Button, ErrorState, Skeleton, TextField } from '@/components/ui'
+import { canGrantOnPlan, featureKind } from '@/features/plans/entitlements'
 
 export function FeatureCatalogPage() {
   const { t } = useTranslation()
@@ -97,9 +99,10 @@ export function FeatureCatalogPage() {
           </thead>
           <tbody>
             {rows.map((feature) => (
-              <tr key={feature.code}>
+              <tr key={feature.code} data-testid={`catalog-${feature.code}`}>
                 <td>
-                  <div className="font-medium">{feature.name}</div>
+                  <div className="flex flex-wrap items-center gap-2 font-medium">{feature.name}<FeatureAvailability kind={featureKind(feature)} /></div>
+                  {canGrantOnPlan(feature) ? null : <div className="text-[12px]">{t('plans.notCustomerBenefit')}</div>}
                   <div className="text-[12px] text-[var(--muted)]">{feature.code}</div>
                   {feature.description ? <div className="text-[12px] text-[var(--muted)]">{feature.description}</div> : null}
                 </td>

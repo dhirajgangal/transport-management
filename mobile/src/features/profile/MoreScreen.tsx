@@ -54,7 +54,7 @@ function MoreHub() {
   }
   account.push(
     { key: 'offline', icon: 'sync', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
-    { key: 'subscription', icon: 'subscription', title: t('subscription.title'), subtitle: t('subscription.livePayment'), onPress: () => router.push('/subscription') },
+    { key: 'subscription', icon: 'subscription', title: t('subscription.title'), subtitle: t('subscription.subtitle'), onPress: () => router.push('/subscription') },
     { key: 'support', icon: 'support', title: t('saas.support'), subtitle: t('saas.supportSubtitle'), onPress: () => router.push('/(app)/support') },
     { key: 'notifications', badge: unread, icon: 'notifications', title: t('saas.notifications'), subtitle: t('saas.inAppOnly'), onPress: () => router.push('/(app)/notifications') },
   );

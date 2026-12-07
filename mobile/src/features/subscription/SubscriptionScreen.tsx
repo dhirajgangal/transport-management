@@ -119,7 +119,7 @@ export function SubscriptionScreen() {
           ) : null}
         </View>
       ) : null}
-      <InfoNote text={t('subscription.livePayment')} />
+      {isFreeAccess(subscription) ? null : <InfoNote text={t('subscription.livePayment')} />}
       {role !== 'driver' ? <AppButton label={t('saas.support')} variant="secondary" onPress={() => router.push('/(app)/support')} /> : null}
       <InfoNote text={t('subscription.pendingKept')} />
     </AppScreen>

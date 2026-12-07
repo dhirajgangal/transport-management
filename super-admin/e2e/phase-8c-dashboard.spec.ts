@@ -74,6 +74,8 @@ async function shot(page: Page, name: string) {
 test('dashboard uses the aggregate payload and does not draw an empty history chart', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
   await page.route('**/api/v1/health', (route) => route.fulfill({ json: { success: true, data: { status: 'ok' } } }))
   await page.route('**/api/v1/platform/companies?**', (route) => route.fulfill({
@@ -118,6 +120,7 @@ test('dashboard uses the aggregate payload and does not draw an empty history ch
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByTestId('language-switch').selectOption('en')
   await page.goto('/')
-  await expect(page.getByText('A growth series is not available yet.')).toBeVisible()
+  // Company growth and the paid-revenue chart both have no series here.
+  await expect(page.getByText('A growth series is not available yet.')).toHaveCount(2)
   await expect(page.getByTestId('growth-chart')).toHaveCount(0)
 })

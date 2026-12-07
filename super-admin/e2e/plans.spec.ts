@@ -76,6 +76,8 @@ const features = [
 
 async function signedIn(page: Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: {} } } }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({
       json: {
@@ -128,12 +130,12 @@ test('mocked plan list renders prices, history and locked features', async ({ pa
   await page.screenshot({ path: 'e2e/screenshots/plans-mobile.png', fullPage: true })
   await page.getByTestId('language-switch').selectOption('en')
   await page.goto('/plans/4')
-  await page.getByRole('tab', { name: 'Version history' }).click()
   await expect(page.getByTestId('version-history')).toContainText('499.50')
   await expect(page.getByTestId('version-history')).toContainText('610.00')
-  await page.getByRole('tab', { name: 'Entitlements' }).click()
   await expect(page.getByTestId('feature-fastag.auto_sync').getByRole('checkbox')).toBeDisabled()
   await expect(page.getByTestId('feature-fastag.sync.synthetic').getByRole('checkbox')).toBeDisabled()
-  await page.getByRole('tab', { name: 'Preview' }).click()
-  await expect(page.getByTestId('plan-preview')).toContainText('Unlimited')
+  await expect(page.getByLabel('Driver limit')).toHaveValue('2')
+  const vehicles = page.locator('#limit_vehicles')
+  await expect(vehicles).toHaveValue('')
+  await expect(vehicles).toHaveAttribute('placeholder', 'Unlimited')
 })

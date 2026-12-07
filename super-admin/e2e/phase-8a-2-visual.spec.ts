@@ -110,13 +110,26 @@ const features = [
 
 async function signedIn(page: Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
-  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { locale: 'en', preferred_theme: 'light' } } }))
+  await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
   await page.route('**/api/v1/health', (route) =>
     route.fulfill({
       json: { success: true, data: { service: 'TransportPro API', version: 'v1', environment: 'testing', status: 'ok', timestamp: '2026-11-25T00:00:00Z' } },
     }),
   )
+  await page.route('**/api/v1/platform/dashboard**', (route) =>
+    route.fulfill({ status: 503, json: { success: false, error: { code: 'unavailable', message: 'Unavailable.' } } }),
+  )
+  await page.route('**/api/v1/platform/company-status-counts', (route) => route.fulfill({ json: { success: true, data: { companies: { total: companies.length } } } }))
+  await page.route('**/api/v1/platform/saas/company-summaries**', (route) => route.fulfill({ json: { success: true, data: { summaries: [] } } }))
+  await page.route('**/api/v1/auth/platform/mfa/recovery-codes', (route) => route.fulfill({ json: { success: true, data: { remaining: 8, total: 8, generated_at: '2026-11-25T00:00:00Z' } } }))
+  await page.route('**/api/v1/platform/saas/companies/*/subscription', (route) =>
+    route.fulfill({ status: 404, json: { success: false, error: { code: 'not_found', message: 'No subscription.' } } }),
+  )
+  await page.route('**/api/v1/platform/saas/companies/*/complimentary', (route) => route.fulfill({
+    json: { success: true, data: { company: { id: 7, name: 'Foundation Transport', status: 'trial' }, access_type: 'none', current_is_complimentary: false, history: [], approved_features: [], unpaid_invoices: 0 } },
+  }))
   await page.route('**/api/v1/platform/companies**', (route) => {
     const id = companies.find((company) => route.request().url().includes(`/companies/${company.id}`))
     if (id) return route.fulfill({ json: { success: true, data: { company: id } } })
@@ -126,6 +139,18 @@ async function signedIn(page: Page) {
   })
   await page.route('**/api/v1/platform/saas/plans**', (route) => route.fulfill({ json: { success: true, data: { plans } } }))
   await page.route('**/api/v1/platform/saas/features**', (route) => route.fulfill({ json: { success: true, data: { features } } }))
+}
+
+async function awaitingMfa(page: Page) {
+  await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: { success: true, data: { ...session.data, mfa_satisfied: false } } }))
+}
+
+async function signedOut(page: Page) {
+  await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/auth/platform/session', (route) =>
+    route.fulfill({ status: 401, json: { success: false, error: { code: 'unauthenticated', message: 'Authentication required.' } } }),
+  )
 }
 
 async function settle(page: Page) {
@@ -169,6 +194,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   test.setTimeout(300_000)
   mkdirSync(outDir, { recursive: true })
   await page.setViewportSize({ width: 1440, height: 900 })
+  await signedOut(page)
 
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: 'Platform sign in' })).toBeVisible()
@@ -180,6 +206,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   const darkField = await page.getByLabel('Email or mobile').evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(darkField).toBe('rgb(19, 40, 63)')
   await shot(page, 'login-dark.png')
+  await awaitingMfa(page)
   await page.goto('/mfa')
   await expect(page.getByRole('heading', { name: 'Two-step verification' })).toBeVisible()
   await expect(page.locator('html')).toHaveClass(/dark/)
@@ -190,6 +217,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await expect(page.locator('html')).toHaveClass(/dark/)
   await shot(page, 'access-denied-dark.png')
+  await signedOut(page)
   await page.goto('/login')
   await page.getByTestId('theme-switch').selectOption('light')
   await expect(page.getByText('પ્લેટફોર્મ સારાંશ')).toHaveCount(0)
@@ -198,6 +226,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   await expect(page.getByText('સુપર એડમિન લૉગિન')).toHaveCount(0)
   await page.getByTestId('language-switch').selectOption('en')
 
+  await awaitingMfa(page)
   await page.goto('/mfa')
   await expect(page.getByRole('heading', { name: 'Two-step verification' })).toBeVisible()
   await settle(page)
@@ -216,7 +245,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Platform overview' })).toBeVisible()
   await expect(page.getByText('3', { exact: true })).toBeVisible()
-  await expect(page.getByText('A growth series is not available yet.')).toBeVisible()
+  await expect(page.getByText('A growth series is not available yet.')).toHaveCount(2)
   await expect(page.getByText('Jun', { exact: true })).toHaveCount(0)
   await settle(page)
   const sidebar = await page.locator('aside').first().boundingBox()
@@ -230,7 +259,11 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   expect(navScroll.scrollbarWidth).toBe('thin')
   await shot(page, 'dashboard-light.png')
   const fleet = page.getByRole('link', { name: 'Fleet & trip analytics' })
-  const fleetClipped = await fleet.locator('[data-nav-label]').evaluate((element) => element.scrollWidth > element.clientWidth + 1)
+  // Whether this label overflows depends on the platform's font, so narrow it before checking the tooltip.
+  const fleetClipped = await fleet.locator('[data-nav-label]').evaluate((element: HTMLElement) => {
+    element.style.width = '4rem'
+    return getComputedStyle(element).textOverflow === 'ellipsis' && element.scrollWidth > element.clientWidth + 1
+  })
   expect(fleetClipped).toBe(true)
   await fleet.hover()
   await expect(page.getByRole('tooltip')).toHaveText('Fleet & trip analytics')
@@ -342,37 +375,18 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
 
   await page.goto('/plans/new')
   await expect(page.getByRole('heading', { name: 'Plan basics' })).toBeVisible()
-  await expect(page.getByTestId('save-plan')).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Version history' })).toBeDisabled()
-  await shot(page, 'plan-create-light.png')
-  await page.getByRole('tab', { name: 'Pricing' }).click()
-  await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Trial configuration' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Resource limits' })).toBeVisible()
-  await page.getByLabel('Monthly price').fill('499.50')
-  await shot(page, 'plan-create-pricing-light.png')
-  await page.getByRole('tab', { name: 'Plan basics' }).click()
-  await expect(page.getByLabel('Monthly price')).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Pricing' }).click()
-  await expect(page.getByLabel('Monthly price')).toHaveValue('499.50')
-  await page.getByRole('tab', { name: 'Entitlements' }).click()
   await expect(page.getByRole('heading', { name: 'Entitlements' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Version history' })).toHaveCount(0)
+  await expect(page.getByTestId('save-plan')).toBeVisible()
+  await shot(page, 'plan-create-light.png')
+  await page.getByLabel('Monthly price').fill('499.50')
+  await page.getByLabel('Name', { exact: true }).fill('Northline')
   await expect(page.getByText('fleet', { exact: true })).toBeVisible()
   await page.getByTestId('feature-vehicles.manage').getByRole('checkbox').check()
-  await shot(page, 'plan-create-features-light.png')
-  await page.getByRole('tab', { name: 'Plan basics' }).click()
-  await page.getByLabel('Name', { exact: true }).fill('Northline')
-  await page.getByRole('tab', { name: 'Preview' }).click()
-  await expect(page.getByTestId('plan-preview')).toContainText('Northline')
-  await expect(page.getByTestId('plan-preview')).toContainText('499.50')
-  await expect(page.getByTestId('plan-preview')).toContainText('Unknown')
-  await expect(page.getByTestId('plan-preview')).toContainText('Unlimited')
-  await expect(page.getByTestId('plan-preview')).toContainText('Trial disabled')
-  await expect(page.getByTestId('plan-preview')).toContainText('Vehicles')
-  await shot(page, 'plan-create-preview-light.png')
-  await page.getByRole('tab', { name: 'Pricing' }).click()
+  await expect(page.getByTestId('feature-fastag.auto_sync').getByRole('checkbox')).toBeDisabled()
+  await expect(page.getByLabel('Driver limit')).toHaveAttribute('placeholder', 'Unlimited')
   await expect(page.getByLabel('Monthly price')).toHaveValue('499.50')
-  await page.getByRole('tab', { name: 'Plan basics' }).click()
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'plan-create-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
@@ -384,32 +398,14 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.goto('/plans/4')
-  await expect(page.getByRole('heading', { name: 'Phase 8A sample' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Plan basics' })).toBeVisible()
-  await shot(page, 'plan-detail-light.png')
-  await page.getByRole('tab', { name: 'Pricing' }).click()
-  await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible()
-  await shot(page, 'plan-detail-pricing-light.png')
-  await page.getByRole('tab', { name: 'Entitlements' }).click()
-  await expect(page.getByText('fleet', { exact: true })).toBeVisible()
-  await shot(page, 'plan-detail-features-light.png')
-  await page.getByRole('tab', { name: 'Version history' }).click()
-  await expect(page.getByRole('tab', { name: 'Version history' })).toBeEnabled()
+  await expect(page.getByText('Phase 8A sample · ')).toBeVisible()
+  await expect(page.getByLabel('Monthly price')).toHaveValue('610.00')
+  await expect(page.getByLabel('Yearly price')).toHaveValue('6100.00')
+  await expect(page.getByLabel('Trial days')).toHaveValue('14')
+  await expect(page.getByTestId('feature-vehicles.manage').getByRole('checkbox')).toBeChecked()
+  await expect(page.getByTestId('feature-drivers.manage').getByRole('checkbox')).toBeChecked()
   await expect(page.getByTestId('version-history')).toContainText('499.50')
-  await shot(page, 'plan-detail-history-light.png')
-  await page.getByRole('tab', { name: 'Preview' }).click()
-  await expect(page.getByTestId('plan-preview')).toContainText('610.00')
-  await expect(page.getByTestId('plan-preview')).toContainText('6100.00')
-  await expect(page.getByTestId('plan-preview')).toContainText('Trial enabled')
-  await expect(page.getByTestId('plan-preview')).toContainText('14')
-  await expect(page.getByTestId('plan-preview')).toContainText('Unlimited')
-  await expect(page.getByTestId('plan-preview')).toContainText('Vehicles')
-  await expect(page.getByTestId('plan-preview')).toContainText('Drivers')
-  await shot(page, 'plan-detail-preview-light.png')
-  await page.getByTestId('theme-switch').selectOption('dark')
-  await shot(page, 'plan-detail-preview-dark.png')
-  await page.getByTestId('theme-switch').selectOption('light')
-  await page.getByRole('tab', { name: 'Plan basics' }).click()
+  await shot(page, 'plan-detail-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'plan-detail-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
@@ -508,7 +504,7 @@ test('approved light baseline login-light', async ({ page }) => {
   await expect(page).toHaveScreenshot('login-light.png', { animations: 'disabled', caret: 'hide' })
 })
 
-const baselineCandidates: Array<{ name: string; path: string; heading: string; signedInPage: boolean; tab?: string; prepare?: 'create-preview' }> = [
+const baselineCandidates: Array<{ name: string; path: string; heading: string; signedInPage: boolean; prepare?: 'create-preview' | 'detail-filled' }> = [
   { name: 'mfa-light', path: '/mfa', heading: 'Two-step verification', signedInPage: false },
   { name: 'access-denied-light', path: '/access-denied', heading: 'You do not have platform access.', signedInPage: false },
   { name: 'dashboard-light', path: '/', heading: 'Platform overview', signedInPage: true },
@@ -516,10 +512,10 @@ const baselineCandidates: Array<{ name: string; path: string; heading: string; s
   { name: 'company-create-light', path: '/companies/new', heading: 'Create company', signedInPage: true },
   { name: 'company-detail-light', path: '/companies/7', heading: 'Foundation Transport', signedInPage: true },
   { name: 'plans-light', path: '/plans', heading: 'Plans & pricing', signedInPage: true },
-  { name: 'plan-create-light', path: '/plans/new', heading: 'Create plan', signedInPage: true },
-  { name: 'plan-create-preview', path: '/plans/new', heading: 'Create plan', signedInPage: true, prepare: 'create-preview' },
-  { name: 'plan-detail-light', path: '/plans/4', heading: 'Phase 8A sample', signedInPage: true },
-  { name: 'plan-detail-preview', path: '/plans/4', heading: 'Phase 8A sample', signedInPage: true, tab: 'Preview' },
+  { name: 'plan-create-light', path: '/plans/new', heading: 'Plan editor', signedInPage: true },
+  { name: 'plan-create-preview', path: '/plans/new', heading: 'Plan editor', signedInPage: true, prepare: 'create-preview' },
+  { name: 'plan-detail-light', path: '/plans/4', heading: 'Plan editor', signedInPage: true },
+  { name: 'plan-detail-preview', path: '/plans/4', heading: 'Plan editor', signedInPage: true, prepare: 'detail-filled' },
   { name: 'features-light', path: '/features', heading: 'Feature catalog', signedInPage: true },
   { name: 'profile-light', path: '/profile', heading: 'Profile', signedInPage: true },
 ]
@@ -529,21 +525,16 @@ for (const candidate of baselineCandidates) {
     test.setTimeout(60_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     if (candidate.signedInPage) await signedIn(page)
+    if (candidate.path === '/mfa') await awaitingMfa(page)
     await page.goto(candidate.path)
     await expect(page.getByRole('heading', { level: 1, name: candidate.heading })).toBeVisible()
     if (candidate.prepare === 'create-preview') {
-      await page.getByRole('tab', { name: 'Pricing' }).click()
       await page.getByLabel('Monthly price').fill('499.50')
-      await page.getByRole('tab', { name: 'Entitlements' }).click()
       await page.getByTestId('feature-vehicles.manage').getByRole('checkbox').check()
-      await page.getByRole('tab', { name: 'Plan basics' }).click()
       await page.getByLabel('Name', { exact: true }).fill('Northline')
-      await page.getByRole('tab', { name: 'Preview' }).click()
-      await expect(page.getByTestId('plan-preview')).toContainText('Northline')
-      await expect(page.getByTestId('plan-preview')).toContainText('499.50')
-    } else if (candidate.tab) {
-      await page.getByRole('tab', { name: candidate.tab }).click()
-      await expect(page.getByTestId('plan-preview')).toBeVisible()
+      await expect(page.getByLabel('Monthly price')).toHaveValue('499.50')
+    } else if (candidate.prepare === 'detail-filled') {
+      await expect(page.getByLabel('Monthly price')).toHaveValue('610.00')
     }
     await settle(page)
     await expect(page).toHaveScreenshot(`${candidate.name}.png`, { animations: 'disabled', caret: 'hide' })
