@@ -6355,6 +6355,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/saas/companies/{company}/complimentary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free access history and options
+         * @description Every complimentary subscription of the company with its events, the features a grant may include, and the number of unpaid invoices. Support may read.
+         */
+        get: operations["getPlatformSaasCompanyComplimentary"];
+        put?: never;
+        /**
+         * Grant free access
+         * @description Super admin. Creates an active complimentary subscription with no price or billing cycle and closes any open trial, paid or pending subscription. History, invoices and payments are kept. Send exactly one of lifetime, expires_on or duration_days. Features: all_features, else feature_codes, else the plan_id version features. Planned features are refused. A limit of null is unlimited.
+         */
+        post: operations["postPlatformSaasCompanyComplimentary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change free features and limits
+         * @description Super admin. Replaces the feature list and the limits sent. Existing records are kept when a limit drops below usage.
+         */
+        patch: operations["patchPlatformSaasCompanyComplimentary"];
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/complimentary/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend free access
+         * @description Super admin. A later end date, more days, or lifetime. Restarts an expired grant. complimentary_already_lifetime when there is no end date.
+         */
+        post: operations["postPlatformSaasCompanyComplimentaryExtend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/complimentary/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke free access
+         * @description Super admin. Ends the access now. The company can read its data but creates nothing until it has a trial or plan.
+         */
+        post: operations["postPlatformSaasCompanyComplimentaryRevoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/saas/companies/{company}/complimentary/convert-to-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert free access to a paid plan
+         * @description Super admin. Closes the free access, opens the paid plan and issues its invoice. With payment_reference the payment is recorded and the plan starts at once; without it the subscription is pending_payment and operational access pauses until payment is recorded. No payment gateway is used.
+         */
+        post: operations["postPlatformSaasCompanyComplimentaryConvert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/saas/companies/{company}/trial": {
         parameters: {
             query?: never;
@@ -8092,6 +8180,8 @@ export interface components {
             id?: number;
             company_id?: number;
             status?: string;
+            is_complimentary?: boolean;
+            complimentary_reason?: string | null;
             billing_interval?: string | null;
             currency?: string;
             price_snapshot?: components["schemas"]["NullableDecimalString"];
@@ -8141,6 +8231,8 @@ export interface components {
             usage: components["schemas"]["PlatformUsageCounts"];
             /** Format: date-time */
             expires_at?: string | null;
+            access_type?: components["schemas"]["SubscriptionAccessType"];
+            is_complimentary?: boolean;
             deny_code?: string | null;
             deny_message?: string | null;
             /** @description Display-only configuration. The Super Admin does not apply grace, proration, or repeat-trial rules. */
@@ -8163,7 +8255,119 @@ export interface components {
                     subscription_onboarded_at?: string | null;
                 };
                 subscription: components["schemas"]["PlatformSubscription"] | null;
+                access_type?: components["schemas"]["SubscriptionAccessType"];
                 entitlements: components["schemas"]["PlatformEntitlementSnapshot"];
+            };
+        };
+        /**
+         * @description paid, trial, complimentary (free with an end date), lifetime (free without one), expired, suspended, pending_payment, past_due, cancelled or none.
+         * @enum {string}
+         */
+        SubscriptionAccessType: "paid" | "trial" | "complimentary" | "lifetime" | "expired" | "suspended" | "pending_payment" | "past_due" | "cancelled" | "none";
+        ComplimentaryReasonRequest: {
+            reason: string;
+        };
+        /** @description A number, or null for unlimited. A resource left out keeps the plan or current value. */
+        ComplimentaryLimitsInput: {
+            vehicles?: number | null;
+            drivers?: number | null;
+            users?: number | null;
+            storage_bytes?: number | null;
+        };
+        ComplimentaryExtendRequest: {
+            reason: string;
+            lifetime?: boolean;
+            /**
+             * Format: date
+             * @description Last day of access in the company timezone, up to 2037-12-31.
+             */
+            expires_on?: string | null;
+            duration_days?: number | null;
+        };
+        ComplimentaryEntitlementsRequest: {
+            reason: string;
+            all_features?: boolean;
+            feature_codes?: string[];
+            limits?: components["schemas"]["ComplimentaryLimitsInput"];
+        };
+        ComplimentaryGrantRequest: {
+            reason: string;
+            /** @description Optional active plan to take features and limits from. */
+            plan_id?: number | null;
+            all_features?: boolean;
+            feature_codes?: string[];
+            limits?: components["schemas"]["ComplimentaryLimitsInput"];
+            lifetime?: boolean;
+            /** Format: date */
+            expires_on?: string | null;
+            duration_days?: number | null;
+        };
+        ComplimentaryConvertRequest: {
+            reason: string;
+            plan_id: number;
+            /** @enum {string} */
+            billing_interval: "monthly" | "yearly";
+            payment_reference?: string | null;
+        };
+        ComplimentaryActionResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                subscription: components["schemas"]["PlatformSubscription"];
+                access_type: components["schemas"]["SubscriptionAccessType"];
+                entitlements: components["schemas"]["PlatformEntitlementSnapshot"];
+                /** @description Only on convert-to-paid. */
+                invoice?: {
+                    id?: number;
+                    invoice_number?: string;
+                    total?: string;
+                    status?: string;
+                };
+            };
+        };
+        ComplimentaryOverviewResponse: {
+            /** @constant */
+            success: true;
+            data: {
+                /** @description The newest subscription is free access, so history[0] is the current one. */
+                current_is_complimentary: boolean;
+                company: {
+                    id: number;
+                    name: string;
+                    status: string;
+                };
+                access_type: components["schemas"]["SubscriptionAccessType"];
+                unpaid_invoices: number;
+                approved_features: {
+                    code: string;
+                    name: string;
+                    module_group?: string | null;
+                    in_all: boolean;
+                }[];
+                history: {
+                    subscription_id: number;
+                    status: string;
+                    access_type: components["schemas"]["SubscriptionAccessType"];
+                    lifetime: boolean;
+                    plan_name?: string | null;
+                    reason?: string | null;
+                    /** Format: date-time */
+                    started_at?: string | null;
+                    /** Format: date-time */
+                    ends_at?: string | null;
+                    feature_codes: string[];
+                    limits?: components["schemas"]["PlatformUsageLimits"];
+                    events: {
+                        id: number;
+                        event_type: string;
+                        from_status?: string | null;
+                        to_status?: string | null;
+                        reason?: string | null;
+                        actor_name?: string | null;
+                        /** Format: date-time */
+                        occurred_at: string;
+                    }[];
+                }[];
             };
         };
         PlatformUsageResponse: {
@@ -8462,6 +8666,8 @@ export interface components {
             current_period_end?: string | null;
             /** @constant */
             renewal_available: false;
+            access_type?: components["schemas"]["SubscriptionAccessType"];
+            is_complimentary?: boolean;
         };
         PlatformSubscriptionDirectoryResponse: {
             /** @constant */
@@ -8489,6 +8695,7 @@ export interface components {
             period_end?: string | null;
             /** Format: date-time */
             trial_ends_at?: string | null;
+            access_type?: components["schemas"]["SubscriptionAccessType"];
         };
         CompanySummaryListResponse: {
             /** @constant */
@@ -10422,6 +10629,8 @@ export interface operations {
                 /** @description Matches company name, code, legal name, contact email, or contact mobile. */
                 search?: string;
                 status?: "trial" | "active" | "suspended" | "expired";
+                /** @description How the company gets access now. `complimentary` includes lifetime; `lifetime` is free access without an end date; `suspended` covers a suspended company or subscription. */
+                access?: "paid" | "trial" | "complimentary" | "lifetime" | "expired" | "suspended";
             };
             header?: never;
             path?: never;
@@ -10876,6 +11085,8 @@ export interface operations {
                 per_page?: number;
                 search?: string;
                 status?: string;
+                /** @description How the company gets access now. `complimentary` includes lifetime; `lifetime` is free access without an end date; `suspended` covers a suspended company or subscription. */
+                access?: "paid" | "trial" | "complimentary" | "lifetime" | "expired" | "suspended";
             };
             header?: never;
             path?: never;
@@ -24643,6 +24854,334 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
+            };
+        };
+    };
+    getPlatformSaasCompanyComplimentary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryOverviewResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompanyComplimentary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplimentaryGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Granted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryActionResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description complimentary_already_active or complimentary_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patchPlatformSaasCompanyComplimentary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplimentaryEntitlementsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryActionResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description complimentary_already_active or complimentary_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompanyComplimentaryExtend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplimentaryExtendRequest"];
+            };
+        };
+        responses: {
+            /** @description Extended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryActionResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description complimentary_already_active or complimentary_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompanyComplimentaryRevoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplimentaryReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryActionResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description complimentary_already_active or complimentary_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postPlatformSaasCompanyComplimentaryConvert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplimentaryConvertRequest"];
+            };
+        };
+        responses: {
+            /** @description Converted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplimentaryActionResponse"];
+                };
+            };
+            /** @description Platform session, MFA or super_admin role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Company not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description complimentary_already_active or complimentary_not_active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

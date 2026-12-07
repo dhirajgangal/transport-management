@@ -31,6 +31,8 @@ import { Button, Card, ConfirmDialog, ErrorState, FieldError, Skeleton } from '@
 import { featureKind } from '@/features/plans/entitlements'
 import { PlanPicker } from '@/features/companies/PlanPicker'
 import { UsageMeter } from '@/features/subscriptions/UsageMeter'
+import { AccessBadge } from '@/features/subscriptions/AccessBadge'
+import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { toCents } from '@/features/billing/amounts'
 import { parseTrialExtension, TRIAL_EXTENSION_MAX_DAYS } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
@@ -159,6 +161,9 @@ export function SubscriptionDetailPage() {
 
   const when = (value: string | null | undefined) => formatKolkata(value, i18n.language) ?? t('common.unavailable')
   const trialOpen = row?.status === 'trial_active' || row?.status === 'trial_expired'
+  // Free access is never renewed, invoiced or re-priced; the server refuses these too.
+  const free = row?.is_complimentary === true
+  const accessType = subscription.data?.data.access_type
   const pending = mutation.isPending
   const canManage = useCanManagePlatform()
   const extraDaysInvalid = parseTrialExtension(extraDays) === null
@@ -178,8 +183,8 @@ export function SubscriptionDetailPage() {
         actions={(
           <Button
             type="button"
-            disabled={!canManage || !row || pending || billingOps.isPending || (row.status !== 'active' && row.status !== 'past_due')}
-            title={row && (row.status === 'active' || row.status === 'past_due') ? undefined : t('saas.renewalOff')}
+            disabled={!canManage || !row || free || pending || billingOps.isPending || (row.status !== 'active' && row.status !== 'past_due')}
+            title={free ? t('freeAccess.notBillable') : row && (row.status === 'active' || row.status === 'past_due') ? undefined : t('saas.renewalOff')}
             onClick={() => billingOps.mutate('renew')}
           >
             {t('saas.manageRenewal')}
@@ -198,11 +203,12 @@ export function SubscriptionDetailPage() {
       {subscription.data ? (
         <>
           <KpiGrid>
-            <CompactKpiCard label={t('saas.price')} value={<DecimalValue value={row?.price_snapshot} currency={row?.currency} />} hint={t('saas.priceHint')} />
-            <CompactKpiCard label={t('saas.status')} value={row ? <StatusPill tone={tone(row.status)}>{t(`saas.subStatus.${row.status}`, { defaultValue: row.status })}</StatusPill> : <UnavailableState label={t('saas.noSubscription')} />} hint={company ? enforcementLabel(company.subscription_enforcement) : t('common.unavailable')} />
-            <CompactKpiCard label={t('saas.renewal')} value={row?.current_period_end ? when(row.current_period_end) : <UnavailableState label={t('common.unavailable')} />} hint={t('saas.renewalHint')} />
+            <CompactKpiCard label={t('saas.price')} value={free ? t('freeAccess.free') : <DecimalValue value={row?.price_snapshot} currency={row?.currency} />} hint={free ? t('freeAccess.notBillable') : t('saas.priceHint')} />
+            <CompactKpiCard label={t('saas.status')} value={row ? <span className="flex flex-wrap items-center gap-2"><StatusPill tone={tone(row.status)}>{t(`saas.subStatus.${row.status}`, { defaultValue: row.status })}</StatusPill>{accessType ? <AccessBadge type={accessType} /> : null}</span> : <UnavailableState label={t('saas.noSubscription')} />} hint={company ? enforcementLabel(company.subscription_enforcement) : t('common.unavailable')} />
+            <CompactKpiCard label={t('saas.renewal')} value={accessType === 'lifetime' ? t('freeAccess.never') : row?.current_period_end ? when(row.current_period_end) : <UnavailableState label={t('common.unavailable')} />} hint={free ? t('freeAccess.notBillable') : t('saas.renewalHint')} />
             <CompactKpiCard label={t('saas.balance')} value={<UnavailableState label={t('common.unavailable')} />} hint={t('saas.balanceHint')} testId="balance-unavailable" />
           </KpiGrid>
+          <FreeAccessPanel companyId={companyId} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title={t('saas.terms')}>
               <dl className="divide-y divide-[var(--line)] text-sm">
@@ -353,10 +359,10 @@ export function SubscriptionDetailPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('trial')}>{t('saas.startTrial')}</Button>
                   <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('assign')}>{trialOpen ? t('saas.convertPaid') : t('saas.assignPlan')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !row || changeDirection === null} title={priceDelta === 0 ? t('saas.samePrice') : t('saas.priceClass')} onClick={() => { if (changeDirection) billingOps.mutate(changeDirection) }}>{changeDirection === 'downgrade' ? t('saas.downgrade') : t('saas.upgrade')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !row} onClick={() => billingOps.mutate('invoice')}>{t('saas.issueInvoice')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !row || free || changeDirection === null} title={priceDelta === 0 ? t('saas.samePrice') : t('saas.priceClass')} onClick={() => { if (changeDirection) billingOps.mutate(changeDirection) }}>{changeDirection === 'downgrade' ? t('saas.downgrade') : t('saas.upgrade')}</Button>
+                  <Button type="button" disabled={billingOps.isPending || !row || free} onClick={() => billingOps.mutate('invoice')}>{t('saas.issueInvoice')}</Button>
                   <Button type="button" disabled={billingOps.isPending || !latest || latest.status !== 'issued' || reference.trim() === ''} onClick={() => billingOps.mutate('pay')}>{t('saas.manualPay')}</Button>
-                  <Button type="button" tone="ghost" disabled={billingOps.isPending || !row || row.status === 'cancelled'} onClick={() => billingOps.mutate('cancel')}>{t('saas.cancelSub')}</Button>
+                  <Button type="button" tone="ghost" disabled={billingOps.isPending || !row || free || row.status === 'cancelled'} title={free ? t('freeAccess.useRevoke') : undefined} onClick={() => billingOps.mutate('cancel')}>{t('saas.cancelSub')}</Button>
                 </div>
               </div>
             ) : null}

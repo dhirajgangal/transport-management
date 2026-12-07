@@ -221,3 +221,7 @@ Only when `php artisan db:seed` runs in `local` / `testing`. Password from `DEMO
 | Multi-company owner | `shared.owner@transportpro.local` |
 
 Never use these in production.
+
+## Complimentary and lifetime free access
+
+Platform super admins give one company access without payment. It is a normal `active` subscription marked complimentary, so the same entitlement checks apply; lifetime access has no end date. Send a `reason` with every action and exactly one of `lifetime`, `expires_on` (last day, company timezone) or `duration_days` when granting or extending. A limit of `null` is unlimited. Endpoints and bodies are in `openapi.yaml` under `/platform/saas/companies/{company}/complimentary`.

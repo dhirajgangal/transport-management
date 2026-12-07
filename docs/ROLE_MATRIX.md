@@ -8,6 +8,7 @@ Legend: **F** full, **R** read, **W** write/create/update, **N** none, **O** own
 |------------|----------------------|------------------|
 | SaaS companies lifecycle | F | R (limited) |
 | Plans / subscriptions / SaaS billing | F | R |
+| Complimentary / lifetime free access (grant, extend, change, revoke, convert) | F | R |
 | Platform users / roles | F | N |
 | Aggregate fleet/trip KPIs | R (aggregated) | R (aggregated) |
 | Tenant financial ledgers | N by default | Time-limited audited break-glass only |

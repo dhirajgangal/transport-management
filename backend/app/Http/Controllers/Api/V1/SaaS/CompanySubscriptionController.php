@@ -300,6 +300,8 @@ class CompanySubscriptionController extends Controller
             'id' => $s->id,
             'uuid' => $s->uuid,
             'status' => $s->status->value,
+            'access_type' => $s->accessType(),
+            'is_complimentary' => $s->is_complimentary,
             'plan_id' => $s->saas_plan_id,
             'plan_name' => $s->plan?->name,
             'plan_version_id' => $s->saas_plan_version_id,

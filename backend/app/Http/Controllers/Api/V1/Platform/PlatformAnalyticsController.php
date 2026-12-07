@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\SaaS\Services\PlatformAnalyticsService;
 use App\Domain\SaaS\Services\PlatformReportExporter;
+use App\Domain\SaaS\Support\SubscriptionAccessType;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class PlatformAnalyticsController extends Controller
@@ -87,10 +89,11 @@ class PlatformAnalyticsController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'search' => ['sometimes', 'nullable', 'string', 'max:160'],
             'status' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'access' => ['sometimes', 'nullable', Rule::in(SubscriptionAccessType::FILTERS)],
         ]);
         $page = (int) ($data['page'] ?? 1);
         $perPage = (int) ($data['per_page'] ?? 20);
-        $result = $this->analytics->subscriptionDirectory($page, $perPage, $data['search'] ?? null, $data['status'] ?? null);
+        $result = $this->analytics->subscriptionDirectory($page, $perPage, $data['search'] ?? null, $data['status'] ?? null, $data['access'] ?? null);
 
         return ApiResponse::success([
             'subscriptions' => $result['rows'],

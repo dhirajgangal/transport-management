@@ -132,6 +132,7 @@ export function ReportsPage() {
                   <tr><td>{t('dashboard.companies')}</td><td>{payload.companies.total}</td></tr>
                   <tr><td>{t('reports.newCompanies')}</td><td>{payload.companies.new_in_period}</td></tr>
                   <tr><td>{t('dashboard.bucket.active')}</td><td>{payload.subscriptions.active}</td></tr>
+                  <tr><td>{t('dashboard.bucket.complimentary')}</td><td>{payload.subscriptions.complimentary ?? 0}</td></tr>
                   <tr><td>{t('dashboard.bucket.trial')}</td><td>{payload.subscriptions.trial}</td></tr>
                   <tr><td>{t('dashboard.bucket.expired')}</td><td>{payload.subscriptions.expired}</td></tr>
                   <tr><td>{t('dashboard.bucket.cancelled')}</td><td>{payload.subscriptions.cancelled}</td></tr>

@@ -1,3 +1,4 @@
+import type { AccessType } from '@/api/complimentary'
 import { apiDownload, apiFetch } from '@/api/client'
 
 export type UsageCounts = {
@@ -29,6 +30,7 @@ export type PlatformSubscriptionRow = {
   suspended_at: string | null
   plan?: { id: number; code: string; name: string } | null
   plan_version?: { id: number; version_number: number } | null
+  is_complimentary?: boolean
 }
 
 export type EntitlementView = {
@@ -49,6 +51,7 @@ export type EntitlementView = {
 export type SubscriptionView = {
   company: { id: number; subscription_enforcement: boolean; subscription_onboarded_at: string | null }
   subscription: PlatformSubscriptionRow | null
+  access_type?: AccessType
   entitlements: EntitlementView
 }
 
@@ -110,6 +113,8 @@ export type DashboardPayload = {
   subscriptions: {
     entity: 'current_subscription'
     active: number
+    complimentary?: number
+    lifetime?: number
     trial: number
     expired: number
     suspended: number
@@ -126,7 +131,7 @@ export type DashboardPayload = {
       company_name: string | null
       subscription_id: number
       plan_name: string | null
-      kind: 'trial_expiry' | 'period_expiry'
+      kind: 'trial_expiry' | 'period_expiry' | 'complimentary_expiry'
       ends_at: string | null
       automatic_renewal: false
     }>
@@ -177,6 +182,8 @@ export type SubscriptionDirectoryRow = {
   trial_ends_at: string | null
   current_period_end: string | null
   renewal_available: false
+  access_type?: AccessType
+  is_complimentary?: boolean
 }
 
 export type CompanySummary = {
@@ -188,6 +195,7 @@ export type CompanySummary = {
   plan_version_id: number | null
   period_end: string | null
   trial_ends_at: string | null
+  access_type?: AccessType
 }
 
 type CompanyStatus = 'trial' | 'active' | 'suspended' | 'expired'
@@ -240,12 +248,13 @@ export function companySummaries(companyIds: number[], signal?: AbortSignal) {
   return apiFetch<Envelope<{ summaries: CompanySummary[] }>>(`/api/v1/platform/saas/company-summaries?${params.toString()}`, { signal })
 }
 
-export function listSubscriptionDirectory(query: { page?: number; perPage?: number; search?: string; status?: string }, signal?: AbortSignal) {
+export function listSubscriptionDirectory(query: { page?: number; perPage?: number; search?: string; status?: string; access?: string }, signal?: AbortSignal) {
   const params = new URLSearchParams()
   params.set('page', String(query.page ?? 1))
   params.set('per_page', String(query.perPage ?? 20))
   if (query.search) params.set('search', query.search)
   if (query.status && query.status !== 'all') params.set('status', query.status)
+  if (query.access && query.access !== 'all') params.set('access', query.access)
   return apiFetch<Envelope<{ subscriptions: SubscriptionDirectoryRow[]; counts: DashboardPayload['subscriptions'] }>>(`/api/v1/platform/saas/subscriptions?${params.toString()}`, { signal })
 }
 

@@ -224,6 +224,10 @@ Live captures from a production build against the isolated API, synthetic data, 
 
 Shared: the sidebar no longer marks Users & roles "Later phase", which affects approved light baselines showing the sidebar. Hindi and Gujarati platform-user captures and all new strings need human language review. At 390 px, users, invite and sessions have no horizontal page overflow.
 
+## Free access · 7 December 2026
+
+Company detail and subscription detail gain a Free access card (five actions and history); company and subscription lists gain an Access badge column and filter. Built from the frozen components. Captured in a real browser against the local Super Admin with a mocked API, light and dark, desktop and 390 px. No matching V2.1 reference screen exists for the new card, so there is no fidelity comparison for it, and no baseline was written or changed. Visual approval is pending. The mobile subscription screen change was not captured.
+
 ## UI corrections · 2 December 2026
 
 Report catalog cards now follow the V2.1 nine-card grid: icon, title, hint, and an open link. Sync health and service health stay on the grid and are labeled Deferred. Notification and support pagination uses Previous and Next. Audit export, user export, session review, and session search are labeled deferred instead of looking like working buttons. The 14 approved light baselines were not edited. The Super Admin browser session was signed out, so a new signed-in screenshot was not captured.

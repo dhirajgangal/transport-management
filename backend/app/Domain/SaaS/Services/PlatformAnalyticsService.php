@@ -10,6 +10,7 @@ use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasPaymentAttempt;
 use App\Domain\SaaS\Models\SaasSubscription;
+use App\Domain\SaaS\Support\SubscriptionAccessType;
 use App\Domain\Shared\Models\Attachment;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Tenancy\Enums\CompanyStatus;
@@ -123,6 +124,7 @@ final class PlatformAnalyticsService
                 'subscription_status' => $subscription?->status?->value,
                 'plan_name' => $subscription?->plan?->name,
                 'plan_version_id' => $subscription?->saas_plan_version_id,
+                'access_type' => $subscription?->accessType() ?? SubscriptionAccessType::NONE,
                 'period_end' => $subscription?->current_period_end?->toIso8601String(),
                 'trial_ends_at' => $subscription?->trial_ends_at?->toIso8601String(),
             ];
@@ -147,7 +149,7 @@ final class PlatformAnalyticsService
     /**
      * @return array{rows: list<array<string, mixed>>, counts: array<string, int|string>, total: int}
      */
-    public function subscriptionDirectory(int $page, int $perPage, ?string $search, ?string $status): array
+    public function subscriptionDirectory(int $page, int $perPage, ?string $search, ?string $status, ?string $access = null): array
     {
         $query = Company::query()->orderByDesc('companies.id');
         if ($search !== null && $search !== '') {
@@ -168,6 +170,9 @@ final class PlatformAnalyticsService
         } elseif ($status !== null && $status !== '' && $status !== 'all') {
             $query->where('saas_subscriptions.status', $status);
         }
+        if ($access !== null && $access !== '') {
+            $this->applyAccess($query, $access);
+        }
 
         $total = (clone $query)->count('companies.id');
         $rows = $query
@@ -184,6 +189,7 @@ final class PlatformAnalyticsService
                 'saas_subscriptions.price_snapshot',
                 'saas_subscriptions.trial_ends_at',
                 'saas_subscriptions.current_period_end',
+                'saas_subscriptions.is_complimentary',
                 'saas_plans.name as plan_name',
                 'saas_plans.code as plan_code',
                 'saas_plan_versions.version_number as plan_version',
@@ -194,7 +200,16 @@ final class PlatformAnalyticsService
                 $attributes = $row->getAttributes();
                 $price = $attributes['price_snapshot'] ?? null;
 
+                $accessType = empty($attributes['subscription_id']) ? SubscriptionAccessType::NONE : (new SaasSubscription)->setRawAttributes([
+                    'status' => $attributes['subscription_status'],
+                    'is_complimentary' => $attributes['is_complimentary'],
+                    'trial_ends_at' => $attributes['trial_ends_at'],
+                    'current_period_end' => $attributes['current_period_end'],
+                ])->accessType();
+
                 return [
+                    'access_type' => $accessType,
+                    'is_complimentary' => (bool) ($attributes['is_complimentary'] ?? false),
                     'company_id' => (int) ($attributes['company_id'] ?? 0),
                     'company_name' => $attributes['company_name'] ?? null,
                     'company_code' => $attributes['company_code'] ?? null,
@@ -215,6 +230,39 @@ final class PlatformAnalyticsService
             'counts' => $this->lifecycleCounts(),
             'total' => $total,
         ];
+    }
+
+    /**
+     * Restricts a company query to those whose current access is of one type.
+     *
+     * @param  Builder<Company>  $query
+     */
+    public function whereAccess(Builder $query, string $access): void
+    {
+        $latest = $this->latestSubscriptionIdQuery();
+        $query->leftJoinSub($latest, 'current_subscription', 'current_subscription.company_id', '=', 'companies.id')
+            ->leftJoin('saas_subscriptions', 'saas_subscriptions.id', '=', 'current_subscription.id')
+            ->select('companies.*')
+            ->reorder('companies.id', 'desc');
+        $this->applyAccess($query, $access);
+    }
+
+    /**
+     * "Suspended" also covers a suspended company, whose subscription may still be running.
+     *
+     * @param  Builder<Company>  $query
+     */
+    private function applyAccess(Builder $query, string $access): void
+    {
+        if ($access === SubscriptionAccessType::SUSPENDED) {
+            $query->where(function ($inner): void {
+                $inner->where('companies.status', CompanyStatus::Suspended->value)
+                    ->orWhere('saas_subscriptions.status', SubscriptionStatus::Suspended->value);
+            });
+
+            return;
+        }
+        SubscriptionAccessType::filter($query, $access);
     }
 
     /**
@@ -244,6 +292,8 @@ final class PlatformAnalyticsService
         $counts = [
             'entity' => 'current_subscription',
             'active' => 0,
+            'complimentary' => 0,
+            'lifetime' => 0,
             'trial' => 0,
             'expired' => 0,
             'suspended' => 0,
@@ -253,8 +303,8 @@ final class PlatformAnalyticsService
             'none' => 0,
         ];
         $rows = $this->currentSubscriptions()
-            ->selectRaw('saas_subscriptions.status, COUNT(*) as aggregate')
-            ->groupBy('saas_subscriptions.status')
+            ->selectRaw('saas_subscriptions.status, saas_subscriptions.is_complimentary, saas_subscriptions.current_period_end IS NULL as no_end, COUNT(*) as aggregate')
+            ->groupBy('saas_subscriptions.status', 'saas_subscriptions.is_complimentary', 'no_end')
             ->get();
         foreach ($rows as $row) {
             $attributes = $row->getAttributes();
@@ -269,6 +319,13 @@ final class PlatformAnalyticsService
                 SubscriptionStatus::Cancelled->value => 'cancelled',
                 default => null,
             };
+            // "active" stays the paid count; free access is counted apart so it never reads as paying.
+            if ($bucket === 'active' && (int) ($attributes['is_complimentary'] ?? 0) === 1) {
+                $bucket = 'complimentary';
+                if ((int) ($attributes['no_end'] ?? 0) === 1) {
+                    $counts['lifetime'] += (int) ($attributes['aggregate'] ?? 0);
+                }
+            }
             if ($bucket !== null) {
                 $counts[$bucket] += (int) ($attributes['aggregate'] ?? 0);
             }
@@ -313,7 +370,7 @@ final class PlatformAnalyticsService
                     'company_name' => $names[$row->company_id] ?? null,
                     'subscription_id' => $row->id,
                     'plan_name' => $row->plan?->name,
-                    'kind' => $trial ? 'trial_expiry' : 'period_expiry',
+                    'kind' => $trial ? 'trial_expiry' : ($row->is_complimentary ? 'complimentary_expiry' : 'period_expiry'),
                     'ends_at' => ($trial ? $row->trial_ends_at : $row->current_period_end)?->toIso8601String(),
                     'automatic_renewal' => false,
                 ];
@@ -483,6 +540,7 @@ final class PlatformAnalyticsService
         $active = $this->currentSubscriptions()
             ->with('plan:id,name')
             ->where('saas_subscriptions.status', SubscriptionStatus::Active->value)
+            ->where('saas_subscriptions.is_complimentary', false)
             ->get(['saas_subscriptions.saas_plan_id', 'saas_subscriptions.currency', 'saas_subscriptions.price_snapshot', 'saas_subscriptions.billing_interval']);
 
         $mrr = [];

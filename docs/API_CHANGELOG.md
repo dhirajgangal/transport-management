@@ -1,5 +1,15 @@
 # API Changelog
 
+## 0.23.32 — 7 December 2026 (complimentary and lifetime free access)
+
+- New under `/platform/saas/companies/{company}/complimentary`: `GET` history and options, `POST` grant, `PATCH` features and limits, `POST /extend`, `POST /revoke`, `POST /convert-to-paid`. Writes are super admin only.
+- `GET /platform/companies` and `GET /platform/saas/subscriptions` accept `access=paid|trial|complimentary|lifetime|expired|suspended`.
+- `access_type` added to the platform company subscription, company summaries, subscription directory rows, entitlement snapshots and `GET /subscription/current`; `is_complimentary` where the row is a subscription.
+- Dashboard/directory counts: `active` now means paid; `complimentary` and `lifetime` are counted apart. Upcoming expiry rows may be `complimentary_expiry`.
+- Invoicing, renewal and plan-change requests answer 422 `subscription_complimentary` for free access.
+- A late payment event for a replaced subscription is recorded but no longer reactivates it.
+- Migration `2026_12_07_000000` adds `saas_subscriptions.is_complimentary` and `complimentary_reason`. Run it before serving this code.
+
 ## Unreleased — 6 December 2026 (pre-UAT corrections)
 - `GET /locations?sort=usage` adds `usage_count` and `last_used_at` and orders by use. `POST/PATCH /locations` normalise spacing and refuse a duplicate name, city and state with 422 `duplicate_location` (`details.existing_id`). No migration.
 

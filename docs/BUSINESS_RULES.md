@@ -72,6 +72,8 @@ Anything else is **Open** — do not invent implementations.
 19. GPS is optional, consent-based; never fabricate location/ETA.
 20. Platform contracted MRR (ADR-052) uses the newest subscription's price snapshot. Only status `active` with a known interval counts. Yearly snapshots divide by 12 in decimal arithmetic. Currencies are not converted. Provider `test` is not collected revenue. A missing subscription is not an active or zero-price subscription.
 
+21. Complimentary access (ADR-074) is per company, granted only by a platform super admin with a reason. It has no price, billing cycle, invoice or renewal and is excluded from MRR. Lifetime access never expires; temporary access ends at the end of its last day in the company timezone. Planned features are never granted. Replacing, revoking or converting it deletes no subscription, invoice, payment or business record.
+
 - Payment accounts (ADR-068): cash type uses a Cash or Petty Cash ledger, bank type uses a Bank ledger. Existing mappings are left as they are.
 
 ### Client-confirmed 5 December 2026 (ADR-070; not yet implemented)

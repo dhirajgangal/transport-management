@@ -9,6 +9,8 @@ import { companySummaries, showSubscription } from '@/api/platform'
 import { ApiRequestError } from '@/api/errors'
 import { CompactKpiCard, DetailSection, KpiGrid, PlatformPageHeader, UnavailableState } from '@/components/platform'
 import { Button, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
+import { AccessBadge } from '@/features/subscriptions/AccessBadge'
+import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { formatKolkata } from '@/lib/datetime'
 
 /** The suspend endpoint accepts a nullable reason of at most 500 characters. */
@@ -124,7 +126,8 @@ export function CompanyDetailPage() {
     ? `${storageLabel(used)} · ${t('companies.unlimited')}`
     : `${storageLabel(used)} / ${storageLabel(limit)}`
   const expiry = formatKolkata(sub?.current_period_end ?? sub?.trial_ends_at ?? facts?.period_end ?? facts?.trial_ends_at, i18n.language)
-  const expiryLabel = expiry ?? (sub ? t('companies.expiryPending') : t('saas.noSubscription'))
+  const accessType = subscription.data?.data.access_type ?? facts?.access_type
+  const expiryLabel = accessType === 'lifetime' ? t('freeAccess.never') : expiry ?? (sub ? t('companies.expiryPending') : t('saas.noSubscription'))
   const subscriptionLabel = sub
     ? [sub.plan?.name, t(`saas.subStatus.${sub.status}`, { defaultValue: sub.status })].filter(Boolean).join(' · ')
     : facts
@@ -163,6 +166,7 @@ export function CompanyDetailPage() {
         <CompactKpiCard label={t('companies.vehicles')} hint={t('companies.usageTitle')} value={entitlements ? quota(entitlements.usage.vehicles, entitlements.limits.vehicles) : <UnavailableState label={t('common.unavailable')} />} />
         <CompactKpiCard label={t('companies.expiry')} hint={sub?.billing_interval ? t(`companies.${sub.billing_interval}`) : t('companies.renewal')} value={expiryLabel} />
       </KpiGrid>
+      <FreeAccessPanel companyId={company.id} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <DetailSection title={t('companies.profileSection')}>
           <dl className="grid gap-3">
@@ -181,16 +185,16 @@ export function CompanyDetailPage() {
               <dd className="text-right font-medium" data-testid="company-subscription">
                 {subscriptionLabel === null
                   ? <UnavailableState label={t('common.unavailable')} />
-                  : <Link className="text-primary" to={`/subscriptions/${company.id}`}>{subscriptionLabel}</Link>}
+                  : <span className="inline-flex flex-wrap items-center justify-end gap-2">{accessType ? <AccessBadge type={accessType} /> : null}<Link className="text-primary" to={`/subscriptions/${company.id}`}>{subscriptionLabel}</Link></span>}
               </dd>
             </div>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
               <dt className="text-sm text-[var(--muted)]">{t('companies.billing')}</dt>
-              <dd className="text-right font-medium">{sub?.billing_interval ? t(`companies.${sub.billing_interval}`) : sub ? t(`saas.subStatus.${sub.status}`, { defaultValue: sub.status }) : t('saas.noSubscription')}</dd>
+              <dd className="text-right font-medium">{sub?.is_complimentary ? t('freeAccess.notBillable') : sub?.billing_interval ? t(`companies.${sub.billing_interval}`) : sub ? t(`saas.subStatus.${sub.status}`, { defaultValue: sub.status }) : t('saas.noSubscription')}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
               <dt className="text-sm text-[var(--muted)]">{t('companies.price')}</dt>
-              <dd className="text-right font-medium">{sub?.price_snapshot ? `${sub.price_snapshot} ${sub.currency}` : sub ? t('companies.trialPrice') : t('saas.noSubscription')}</dd>
+              <dd className="text-right font-medium">{sub?.is_complimentary ? t('freeAccess.free') : sub?.price_snapshot ? `${sub.price_snapshot} ${sub.currency}` : sub ? t('companies.trialPrice') : t('saas.noSubscription')}</dd>
             </div>
             <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] py-2">
               <dt className="text-sm text-[var(--muted)]">{t('companies.expiry')}</dt>

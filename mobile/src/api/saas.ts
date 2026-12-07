@@ -15,6 +15,9 @@ export type Subscription = {
   price_snapshot: string | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
+  /** Free access granted by TransportPro. Absent from an older server. */
+  is_complimentary?: boolean;
+  access_type?: string;
 };
 export type Current = {
   subscription: Subscription | null;

@@ -39,7 +39,7 @@ erDiagram
 | `users.mfa_*` | **Phase 1** | Platform admin TOTP MFA |
 | `saas_feature_catalog` | **Phase 6** | Feature codes + availability |
 | `saas_plans` / `saas_plan_versions` | **Phase 6** | Versioned pricing/limits/features |
-| `saas_subscriptions` (+ events) | **Phase 6** | Company subscription lifecycle |
+| `saas_subscriptions` (+ events) | **Phase 6** | Company subscription lifecycle. `is_complimentary` and `complimentary_reason` (migration `2026_12_07_000000`, applied to local `transportpro` 7 December 2026) mark free access; lifetime = complimentary with `current_period_end` null |
 | `saas_invoices` / lines / payment attempts / provider events | **Phase 6** | Platform billing |
 | `saas_usage_locks` | **Phase 6** | Quota concurrency locks |
 | `platform_notifications` / `platform_notification_reads` | **Phase 6** | In-app platform alerts and per-user read state |

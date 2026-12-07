@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Domain\SaaS\Enums\BillingInterval;
 use App\Domain\SaaS\Exceptions\SaaSException;
+use App\Domain\SaaS\Services\PlatformAnalyticsService;
 use App\Domain\SaaS\Services\SubscriptionLifecycleService;
+use App\Domain\SaaS\Support\SubscriptionAccessType;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Enums\CompanyStatus;
 use App\Domain\Tenancy\Enums\MembershipStatus;
@@ -32,6 +34,7 @@ class CompanyController extends Controller
         private readonly AuditLogger $auditLogger,
         private readonly CompanyLifecycleService $lifecycle,
         private readonly SubscriptionLifecycleService $subscriptions,
+        private readonly PlatformAnalyticsService $analytics,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -39,8 +42,12 @@ class CompanyController extends Controller
         $filters = $request->validate([
             'search' => ['sometimes', 'nullable', 'string', 'max:160'],
             'status' => ['sometimes', 'nullable', Rule::in(CompanyStatus::values())],
+            'access' => ['sometimes', 'nullable', Rule::in(SubscriptionAccessType::FILTERS)],
         ]);
         $query = Company::query()->orderByDesc('id');
+        if (! empty($filters['access'])) {
+            $this->analytics->whereAccess($query, $filters['access']);
+        }
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }

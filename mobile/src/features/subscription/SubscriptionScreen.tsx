@@ -36,6 +36,11 @@ export function daysLeft(iso: string | null, now = Date.now()): number | null {
   return Number.isNaN(end) ? null : Math.max(0, Math.ceil((end - now) / 86_400_000));
 }
 
+/** Free access that is running now: nothing to pay, renew or buy. */
+export function isFreeAccess(subscription: Subscription | null): boolean {
+  return subscription?.access_type === 'lifetime' || subscription?.access_type === 'complimentary';
+}
+
 export function SubscriptionScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -59,9 +64,9 @@ export function SubscriptionScreen() {
       {canRead && current.data ? (
         <View style={{ gap: space.md }}>
           {subscription ? <StatusCard subscription={subscription} /> : <StateCard icon="subscription" title={t('saas.noSubscriptionTitle')} body={t('saas.noSubscriptionBody')} />}
-          {subscription && EXPIRED.includes(subscription.status) ? <StateCard icon="lock" tone="error" title={t('saas.expiredTitle')} body={t('saas.expiredBody')} /> : null}
+          {subscription && EXPIRED.includes(subscription.status) ? <StateCard icon="lock" tone="error" title={t(subscription.is_complimentary ? 'freeAccess.endedTitle' : 'saas.expiredTitle')} body={t(subscription.is_complimentary ? 'freeAccess.endedBody' : 'saas.expiredBody')} /> : null}
           {subscription ? <EndingSoon subscription={subscription} /> : null}
-          {subscription && role === 'owner' ? (
+          {subscription && role === 'owner' && !isFreeAccess(subscription) ? (
             <AppButton label={t('saas.requestRenewal')} variant={EXPIRED.includes(subscription.status) ? 'primary' : 'secondary'} onPress={() => askSupport(t('saas.renewalSubject', { plan: subscription.plan_name ?? '' }))} />
           ) : null}
 
@@ -89,8 +94,12 @@ export function SubscriptionScreen() {
             </>
           ) : null}
 
-          <SectionHeader title={t('saas.plans')} />
-          <PlanList subscription={subscription} />
+          {isFreeAccess(subscription) ? null : (
+            <>
+              <SectionHeader title={t('saas.plans')} />
+              <PlanList subscription={subscription} />
+            </>
+          )}
 
           <SectionHeader title={t('saas.invoices')} />
           {invoices.isError ? <ErrorState onRetry={() => void invoices.refetch()} /> : null}
@@ -123,7 +132,8 @@ function EndingSoon({ subscription }: { subscription: Subscription }) {
   const trial = subscription.status === 'trial_active';
   const left = daysLeft(trial ? subscription.trial_ends_at : subscription.current_period_end);
   if ((!trial && subscription.status !== 'active') || left === null || left > 7) return null;
-  return <StateCard icon="subscription" tone="primary" title={t(trial ? 'ending.trial' : 'ending.plan', { days: left })} body={t('ending.body')} />;
+  const free = subscription.is_complimentary === true;
+  return <StateCard icon="subscription" tone="primary" title={t(free ? 'freeAccess.ending' : trial ? 'ending.trial' : 'ending.plan', { days: left })} body={t(free ? 'freeAccess.endingBody' : 'ending.body')} />;
 }
 
 function StatusCard({ subscription }: { subscription: Subscription }) {
@@ -132,15 +142,20 @@ function StatusCard({ subscription }: { subscription: Subscription }) {
   const trial = subscription.status === 'trial_active' || subscription.status === 'trial_expired';
   const end = trial ? subscription.trial_ends_at : subscription.current_period_end;
   const left = daysLeft(end);
+  const free = subscription.is_complimentary === true;
+  const lifetime = subscription.access_type === 'lifetime';
   return (
     <AppCard variant="premium" style={{ gap: space.md }}>
       <AppText variant="heading">{subscription.plan_name ?? t('subscription.title')}</AppText>
-      <StatusBadge label={valueLabel(t, subscription.status)} tone={statusTone(subscription.status)} />
+      <StatusBadge
+        label={isFreeAccess(subscription) ? t(lifetime ? 'freeAccess.lifetime' : 'freeAccess.complimentary') : valueLabel(t, subscription.status)}
+        tone={statusTone(subscription.status)}
+      />
       <FactRows
         facts={[
-          { label: trial ? t('subscription.trialEnds') : t('subscription.periodEnds'), value: formatBusinessDate(end, locale) },
+          { label: trial ? t('subscription.trialEnds') : t('subscription.periodEnds'), value: lifetime ? t('freeAccess.never') : formatBusinessDate(end, locale) },
           ...(left === null ? [] : [{ label: t('saas.daysLeft'), value: String(left) }]),
-          ...(trial ? [] : [{ label: t('subscription.price'), value: formatInr(subscription.price_snapshot) }]),
+          ...(trial ? [] : [{ label: t('subscription.price'), value: free ? t('freeAccess.free') : formatInr(subscription.price_snapshot) }]),
         ]}
       />
     </AppCard>

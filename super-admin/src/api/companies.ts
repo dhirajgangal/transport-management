@@ -1,11 +1,12 @@
 import { apiFetch } from '@/api/client'
 import type { CompanyEnvelope, CompanyListResponse, PlatformCreateCompanyRequest } from '@/api/types'
 
-export async function listCompanies(query: { page: number; perPage: number; search?: string; status?: string }, signal?: AbortSignal): Promise<CompanyListResponse> {
+export async function listCompanies(query: { page: number; perPage: number; search?: string; status?: string; access?: string }, signal?: AbortSignal): Promise<CompanyListResponse> {
   const params = new URLSearchParams({ page: String(query.page), per_page: String(query.perPage) })
   const search = query.search?.trim()
   if (search) params.set('search', search)
   if (query.status && query.status !== 'all') params.set('status', query.status)
+  if (query.access && query.access !== 'all') params.set('access', query.access)
   return apiFetch<CompanyListResponse>(`/api/v1/platform/companies?${params.toString()}`, { signal })
 }
 

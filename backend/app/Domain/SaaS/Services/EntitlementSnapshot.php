@@ -29,6 +29,8 @@ final class EntitlementSnapshot
         public readonly ?string $denyCode = null,
         public readonly ?string $denyMessage = null,
         public readonly ?string $expiresAt = null,
+        public readonly string $accessType = 'none',
+        public readonly bool $isComplimentary = false,
     ) {}
 
     public function hasFeature(string $code): bool
@@ -55,6 +57,8 @@ final class EntitlementSnapshot
             'limits' => $this->limits,
             'usage' => $this->usage,
             'expires_at' => $this->expiresAt,
+            'access_type' => $this->accessType,
+            'is_complimentary' => $this->isComplimentary,
             'deny_code' => $this->denyCode,
             'deny_message' => $this->denyMessage,
             'policies' => $this->policies,
@@ -79,12 +83,7 @@ final class EntitlementSnapshot
             ]
             : ['vehicles' => null, 'drivers' => null, 'users' => null, 'storage_bytes' => null];
 
-        // The end date applies at once, not only when the scheduled command next runs.
-        $status = match (true) {
-            $sub->status === SubscriptionStatus::TrialActive && $sub->trial_ends_at?->isPast() === true => SubscriptionStatus::TrialExpired,
-            $sub->status === SubscriptionStatus::Active && $sub->current_period_end?->isPast() === true => SubscriptionStatus::Expired,
-            default => $sub->status,
-        };
+        $status = $sub->effectiveStatus();
         $allows = $status->allowsOperationalAccess();
         $denyCode = null;
         $denyMessage = null;
@@ -122,6 +121,8 @@ final class EntitlementSnapshot
             denyCode: $denyCode,
             denyMessage: $denyMessage,
             expiresAt: $expires,
+            accessType: $sub->accessType(),
+            isComplimentary: $sub->is_complimentary,
         );
     }
 }

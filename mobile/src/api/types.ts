@@ -69,6 +69,7 @@ export type SubscriptionRead = {
   price_snapshot: string | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
+  access_type?: string;
 };
 
 export type SubscriptionCurrentData = {

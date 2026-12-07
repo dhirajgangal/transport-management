@@ -76,7 +76,7 @@ final class PlatformNotificationService
                 $name = $company->name ?? 'Company '.$subscription->company_id;
                 $this->record(
                     'expiry_reminder',
-                    'Renewal due in '.$days.' days',
+                    ($subscription->is_complimentary ? 'Free access ends in ' : 'Renewal due in ').$days.' days',
                     $name.' · subscription '.$subscription->id,
                     $subscription->company_id,
                     'reminder:'.$subscription->id.':'.$days.':'.$target,

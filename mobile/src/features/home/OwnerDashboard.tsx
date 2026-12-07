@@ -275,7 +275,7 @@ function BusinessHome() {
           <ListItem
             icon="subscription"
             title={t('dashboard.plan')}
-            subtitle={subscription.data?.status ? valueLabel(t, subscription.data.status) : subscription.data === null ? t('saas.noSubscriptionTitle') : t('dashboard.figureUnavailable')}
+            subtitle={subscription.data?.access_type === 'lifetime' ? t('freeAccess.lifetime') : subscription.data?.access_type === 'complimentary' ? t('freeAccess.complimentary') : subscription.data?.status ? valueLabel(t, subscription.data.status) : subscription.data === null ? t('saas.noSubscriptionTitle') : t('dashboard.figureUnavailable')}
             onPress={() => router.push('/subscription')}
           />
         </ListGroup>

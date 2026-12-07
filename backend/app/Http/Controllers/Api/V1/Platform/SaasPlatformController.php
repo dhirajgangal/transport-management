@@ -182,6 +182,7 @@ class SaasPlatformController extends Controller
                 'subscription_onboarded_at' => $companyRow->subscription_onboarded_at?->toIso8601String(),
             ],
             'subscription' => $sub,
+            'access_type' => $sub?->accessType() ?? 'none',
             'entitlements' => $this->entitlements->snapshot($company)->toArray(),
         ]);
     }

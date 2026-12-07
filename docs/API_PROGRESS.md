@@ -1,5 +1,13 @@
 # API Progress Tracker
 
+## 2026-12-07 — Complimentary and lifetime free access (ADR-074)
+
+- Contract 0.23.32, one additive migration, applied to local `transportpro`.
+- `composer test` (`transportpro_testing`): 431 of 431 passed, 5,130 assertions, including 7 new tests. PHPStan 0 errors; Pint on changed files.
+- Super Admin: Vitest 57 of 57, TypeScript and ESLint passed. Mobile: Jest 536 of 536, TypeScript and ESLint passed.
+- Live on local API 8000 with new QA company `QA-FREE-ACCESS`: refused with `subscription_missing`, then after a lifetime grant vehicle, driver, party and offline trip push succeeded; renewal answered `subscription_complimentary`.
+- Mocked Playwright: 23 failed, 4 passed, the same counts as on `fc48852`. Redocly lint not run (not installed). The mobile screen was not checked on a device.
+
 ## 2026-12-05 — Git checkpoint preparation (not committed)
 
 - Screens: 151 complete, 10 partial, 1 unverified, 0 missing, 14 blocked (176). Earlier entries below keep the counts of their date.

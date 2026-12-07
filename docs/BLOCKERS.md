@@ -240,3 +240,10 @@ Behaviour chosen in code; owner or accountant to confirm.
 
 - Each server needs `php artisan schedule:run` every minute. It runs `saas:process-subscription-states` hourly and `gps:purge-locations` daily; the purge does nothing until `GPS_RETENTION_PURGE_ENABLED=true` and an approved `GPS_RETENTION_DAYS` are set.
 - All five migrations `2026_12_03_100000` to `2026_12_04_110000` are applied to local `transportpro` (6 December 2026, see `DATABASE.md`). Other environments need these uncommitted migrations, with the matching API and app, in order: `2026_12_03_100000_trip_expense_approval`, `2026_12_03_110000_advance_return_journals`, `2026_12_03_120000_terms_due_dates_and_fastag_balance_checks`, `2026_12_04_100000_driver_salary_advances`, `2026_12_04_110000_account_cash_kind`.
+
+## Complimentary access — owner decisions, 7 December 2026
+
+- Unpaid invoices left on a subscription that free access replaces stay `issued`. Whether to void them is not decided, and no void action exists.
+- Converting to paid without a received payment pauses the company until payment is recorded. Keeping free access until then would need a grace rule that is not approved.
+- Existing defect, not changed: two invoices for one subscription in the same second collide on `invoice_number` and the second request fails with a server error.
+- Existing: 23 of 27 mocked Super Admin Playwright tests fail at commit `fc48852` and with this work (same count); the installed Playwright browser is also older than the package expects.

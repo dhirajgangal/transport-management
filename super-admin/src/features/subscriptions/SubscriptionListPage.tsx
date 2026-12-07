@@ -20,6 +20,8 @@ import {
 import { Button, ErrorState, Skeleton } from '@/components/ui'
 import { ApiRequestError } from '@/api/errors'
 import { formatKolkata } from '@/lib/datetime'
+import { ACCESS_FILTERS } from '@/api/complimentary'
+import { AccessBadge } from '@/features/subscriptions/AccessBadge'
 
 const SUBSCRIPTION_STATUSES = [
   'all',
@@ -51,9 +53,10 @@ export function SubscriptionListPage() {
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState<(typeof SUBSCRIPTION_STATUSES)[number]>('all')
+  const [access, setAccess] = useState('all')
   const directory = useQuery({
-    queryKey: ['platform-subscriptions', page, filter, status],
-    queryFn: async ({ signal }) => (await listSubscriptionDirectory({ page, search: filter.trim(), status }, signal)) ?? null,
+    queryKey: ['platform-subscriptions', page, filter, status, access],
+    queryFn: async ({ signal }) => (await listSubscriptionDirectory({ page, search: filter.trim(), status, access }, signal)) ?? null,
   })
   const counts = directory.data?.data.counts
   const rows = directory.data?.data.subscriptions ?? []
@@ -89,7 +92,7 @@ export function SubscriptionListPage() {
             key={key}
             label={t(`saas.${key}`)}
             value={typeof value === 'number' ? value : <UnavailableState label={t('common.unavailable')} />}
-            hint={t('saas.totalsHint')}
+            hint={key === 'active' && counts?.complimentary ? t('freeAccess.freeCount', { total: counts.complimentary, lifetime: counts.lifetime ?? 0 }) : t('saas.totalsHint')}
             testId={`subscription-total-${key}`}
           />
         ))}
@@ -108,6 +111,15 @@ export function SubscriptionListPage() {
                 value,
                 label: value === 'all' ? t('plans.allStatuses') : value === 'none' ? t('saas.noSubscription') : t(`saas.subStatus.${value}`),
               }))}
+            />
+            <StatusFilter
+              label={t('freeAccess.filter')}
+              value={access}
+              onChange={(value) => { setAccess(value); setPage(1) }}
+              options={[
+                { value: 'all', label: t('freeAccess.allAccess') },
+                ...ACCESS_FILTERS.map((value) => ({ value, label: t(`freeAccess.access.${value}`) })),
+              ]}
             />
           </TableToolbar>
         )}
@@ -140,6 +152,7 @@ export function SubscriptionListPage() {
               <tr>
                 <th>{t('saas.columnSubscription')}</th>
                 <th>{t('saas.columnCompany')}</th>
+                <th>{t('freeAccess.filter')}</th>
                 <th>{t('saas.columnCompanyStatus')}</th>
                 <th>{t('saas.columnPlan')}</th>
                 <th>{t('saas.columnPeriod')}</th>
@@ -155,9 +168,10 @@ export function SubscriptionListPage() {
                   <tr key={row.company_id}>
                     <td>{row.subscription_id ?? <UnavailableState label={t('saas.noSubscription')} />}</td>
                     <td><Link className="font-semibold text-[var(--ink)] hover:text-primary" to={`/subscriptions/${row.company_id}`}>{row.company_name}</Link></td>
+                    <td>{row.access_type ? <AccessBadge type={row.access_type} /> : <UnavailableState label={t('common.unavailable')} />}</td>
                     <td><StatusPill tone={companyTone(row.company_status)}>{t(`status.${row.company_status}`)}</StatusPill></td>
                     <td>{row.plan_name ? `${row.plan_name}${row.plan_version ? ` v${row.plan_version}` : ''}` : <UnavailableState label={t('saas.noSubscription')} />}</td>
-                    <td>{period ?? <UnavailableState label={t('common.unavailable')} />}</td>
+                    <td>{row.access_type === 'lifetime' ? t('freeAccess.never') : period ?? <UnavailableState label={t('common.unavailable')} />}</td>
                     <td title={t('saas.renewalOff')}>{row.renewal_available ? period : <UnavailableState label={t('saas.renewalOff')} />}</td>
                     <td>
                       {row.subscription_status ? <StatusPill tone={subscriptionTone(row.subscription_status)}>{t(`saas.subStatus.${row.subscription_status}`, { defaultValue: row.subscription_status })}</StatusPill> : <UnavailableState label={t('saas.noSubscription')} />}

@@ -56,6 +56,7 @@ function LifecycleDonut({ subscriptions }: { subscriptions: DashboardPayload['su
   const { t } = useTranslation()
   const parts = [
     ['active', subscriptions.active],
+    ['complimentary', subscriptions.complimentary ?? 0],
     ['trial', subscriptions.trial],
     ['expired', subscriptions.expired],
     ['cancelled', subscriptions.cancelled],
@@ -221,7 +222,7 @@ export function DashboardPage() {
                 <td><Link className="font-semibold text-[var(--ink)] hover:text-primary" to={`/subscriptions/${row.company_id}`}>{row.company_name ?? row.company_id}</Link></td>
                 <td>{row.plan_name ?? t('common.unavailable')}</td>
                 <td>{formatKolkata(row.ends_at, i18n.language) ?? t('common.unavailable')}</td>
-                <td>{row.kind === 'trial_expiry' ? t('dashboard.bucket.trial') : t('dashboard.periodExpiry')}</td>
+                <td>{row.kind === 'trial_expiry' ? t('dashboard.bucket.trial') : row.kind === 'complimentary_expiry' ? t('freeAccess.access.complimentary') : t('dashboard.periodExpiry')}</td>
               </tr>
             )) : (
               <tr>

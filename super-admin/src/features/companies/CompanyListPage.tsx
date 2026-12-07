@@ -13,6 +13,8 @@ import { ApiRequestError } from '@/api/errors'
 import { listCompanies } from '@/api/companies'
 import { companyStatusCounts, companySummaries } from '@/api/platform'
 import { formatKolkata } from '@/lib/datetime'
+import { ACCESS_FILTERS } from '@/api/complimentary'
+import { AccessBadge } from '@/features/subscriptions/AccessBadge'
 import type { Company } from '@/api/types'
 import {
   CompactKpiCard,
@@ -42,9 +44,10 @@ export function CompanyListPage() {
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState('')
   const [status, setStatus] = useState('all')
+  const [access, setAccess] = useState('all')
   const query = useQuery({
-    queryKey: ['companies', page, filter, status],
-    queryFn: ({ signal }) => listCompanies({ page, perPage: 20, search: filter, status }, signal),
+    queryKey: ['companies', page, filter, status, access],
+    queryFn: ({ signal }) => listCompanies({ page, perPage: 20, search: filter, status, access }, signal),
   })
   const loadedIds = (query.data?.data.companies ?? []).map((company) => company.id)
   const summaries = useQuery({
@@ -104,6 +107,15 @@ export function CompanyListPage() {
                 { value: 'expired', label: t('status.expired') },
               ]}
             />
+            <StatusFilter
+              label={t('freeAccess.filter')}
+              value={access}
+              onChange={(value) => { setAccess(value); setPage(1) }}
+              options={[
+                { value: 'all', label: t('freeAccess.allAccess') },
+                ...ACCESS_FILTERS.map((value) => ({ value, label: t(`freeAccess.access.${value}`) })),
+              ]}
+            />
           </TableToolbar>
         )}
         footer={typeof total === 'number' && (
@@ -138,12 +150,13 @@ export function CompanyListPage() {
                 <th>{t('companies.planColumn')}</th>
                 <th>{t('companies.members')}</th>
                 <th>{t('companies.status')}</th>
+                <th>{t('freeAccess.filter')}</th>
                 <th>{t('companies.renewal')}</th>
                 <th><span className="sr-only">{t('companies.open')}</span></th>
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 ? <tr><td colSpan={7} className="px-5 py-6 text-sm text-[var(--muted)]">{t('companies.empty')}</td></tr> : null}
+              {rows.length === 0 ? <tr><td colSpan={8} className="px-5 py-6 text-sm text-[var(--muted)]">{t('companies.empty')}</td></tr> : null}
               {rows.map((company) => {
                 const summary = summaries.data ? summaryById.get(company.id) : undefined
                 return (
@@ -153,7 +166,8 @@ export function CompanyListPage() {
                   <td>{summary ? (summary.plan_name ?? t('saas.noSubscription')) : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td>{summary ? summary.member_count : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td><StatusPill tone={toneFor(company.status)}>{t(`status.${company.status}`)}</StatusPill></td>
-                  <td>{summary ? (formatKolkata(summary.period_end ?? summary.trial_ends_at, i18n.language) ?? (summary.subscription_status ? t(`saas.subStatus.${summary.subscription_status}`, { defaultValue: summary.subscription_status }) : t('saas.noSubscription'))) : <UnavailableState label={t('common.unavailable')} />}</td>
+                  <td>{summary?.access_type ? <AccessBadge type={summary.access_type} /> : <UnavailableState label={t('common.unavailable')} />}</td>
+                  <td>{summary?.access_type === 'lifetime' ? t('freeAccess.never') : summary ? (formatKolkata(summary.period_end ?? summary.trial_ends_at, i18n.language) ?? (summary.subscription_status ? t(`saas.subStatus.${summary.subscription_status}`, { defaultValue: summary.subscription_status }) : t('saas.noSubscription'))) : <UnavailableState label={t('common.unavailable')} />}</td>
                   <td><TableRowActions label={t('companies.open')} to={`/companies/${company.id}`} /></td>
                 </tr>
                 )

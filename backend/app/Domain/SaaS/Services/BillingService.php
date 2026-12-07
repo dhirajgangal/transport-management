@@ -3,6 +3,7 @@
 namespace App\Domain\SaaS\Services;
 
 use App\Domain\Platform\Services\PlatformNotificationService;
+use App\Domain\SaaS\Enums\SubscriptionStatus;
 use App\Domain\SaaS\Exceptions\SaaSException;
 use App\Domain\SaaS\Models\SaasInvoice;
 use App\Domain\SaaS\Models\SaasInvoiceLine;
@@ -26,6 +27,7 @@ final class BillingService
 
     public function issueInvoiceForSubscription(SaasSubscription $subscription, User $actor): SaasInvoice
     {
+        $this->lifecycle->assertBillable($subscription);
         if ($subscription->price_snapshot === null) {
             throw new SaaSException('Subscription has no price snapshot.', 'saas_invoice_price_missing', 422);
         }
@@ -203,7 +205,7 @@ final class BillingService
                 $attempt->forceFill(['status' => 'failed', 'failure_code' => 'status_not_paid'])->save();
                 if ($attempt->saas_subscription_id) {
                     $sub = SaasSubscription::query()->whereKey($attempt->saas_subscription_id)->first();
-                    if ($sub !== null) {
+                    if ($sub !== null && ! $this->isSuperseded($sub)) {
                         $this->lifecycle->markPastDue($sub, $actor);
                     }
                 }
@@ -225,7 +227,10 @@ final class BillingService
 
             if ($attempt->saas_subscription_id) {
                 $sub = SaasSubscription::query()->whereKey($attempt->saas_subscription_id)->firstOrFail();
-                $this->lifecycle->activatePaid($sub, $actor);
+                // A late payment for a replaced subscription is recorded, but does not bring it back.
+                if (! $this->isSuperseded($sub)) {
+                    $this->lifecycle->activatePaid($sub, $actor);
+                }
             }
 
             $event->forceFill(['processing_status' => 'processed'])->save();
@@ -235,5 +240,11 @@ final class BillingService
 
             return $attempt->fresh();
         });
+    }
+
+    private function isSuperseded(SaasSubscription $subscription): bool
+    {
+        return $subscription->status === SubscriptionStatus::Cancelled
+            && str_starts_with((string) $subscription->cancel_reason, 'superseded_by_');
     }
 }

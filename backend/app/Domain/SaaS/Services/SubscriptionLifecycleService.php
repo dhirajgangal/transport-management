@@ -258,6 +258,7 @@ final class SubscriptionLifecycleService
         if ($subscription->status !== SubscriptionStatus::Active && $subscription->status !== SubscriptionStatus::PastDue) {
             throw new SaaSException('Subscription not renewable in current status.', 'subscription_renew_invalid', 422);
         }
+        $this->assertBillable($subscription);
         $interval = $subscription->billing_interval ?? BillingInterval::Monthly;
         $start = $subscription->current_period_end && $subscription->current_period_end->isFuture()
             ? $subscription->current_period_end->copy()
@@ -276,6 +277,7 @@ final class SubscriptionLifecycleService
      */
     public function requestPlanChange(SaasSubscription $subscription, int $toPlanId, User $actor, array $data = []): SaasPlanChangeRequest
     {
+        $this->assertBillable($subscription);
         $toVersion = $this->plans->requireActiveCurrentVersion($toPlanId);
         $changeType = $this->priceChangeDirection($subscription, $toVersion);
         $requested = (string) ($data['change_type'] ?? $changeType);
@@ -447,6 +449,18 @@ final class SubscriptionLifecycleService
         });
     }
 
+    /** Complimentary access is never renewed, invoiced or re-priced. */
+    public function assertBillable(SaasSubscription $subscription): void
+    {
+        if ($subscription->is_complimentary) {
+            throw new SaaSException(
+                'This is complimentary access. Convert it to a paid plan before billing it.',
+                'subscription_complimentary',
+                422,
+            );
+        }
+    }
+
     /**
      * @param  list<string>|null  $allowStatuses  if set, existing open statuses outside this list still block
      */
@@ -470,7 +484,7 @@ final class SubscriptionLifecycleService
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function recordEvent(
+    public function recordEvent(
         SaasSubscription $sub,
         string $type,
         ?string $from,

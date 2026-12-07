@@ -550,3 +550,9 @@
 - **Date:** 6 December 2026
 - **Decision:** Trip cards, lists, the driver home, details and trip pickers lead with the route; the trip code is small and muted. The route is built from the parent trip's loads in recorded order (`tripPlaces`), shown in full up to six places and as first → … → last beyond that, with a "Round trip" mark when it ends where it began. Trip details show the ordered timeline. Places come from the existing Location Master (no new table): `LocationSelect` lists recently used places first, searches name, city and state, and lets a user with `masters.manage` add a missing place without leaving the form. Duplicates are refused by name, city and state ignoring case and spacing. Hindi and Gujarati names are searchable only as typed; there are no translated name columns.
 - **Status:** Implemented. Release-quality issues recorded, not suppressed: 26 PHPStan errors in platform and SaaS files, and `composer lint` failing repository-wide on files outside this work.
+
+## ADR-074 — Complimentary and lifetime free access
+
+- **Date:** 7 December 2026
+- **Decision:** Free access is a marked row in `saas_subscriptions` with its own feature and limit snapshot, enforced by the existing `EntitlementService`; there is no second subscription system. A grant without a commercial plan is labelled by an archived system plan `COMPLIMENTARY`. Granting closes any open trial, paid or pending subscription. "All features" is every active, built catalog feature at the time of granting, excluding the non-production synthetic FASTag sync; features released later are added with Manage Features and Limits. Converting to paid issues an invoice and, without a received payment reference, waits in `pending_payment` like any assigned plan (no grace period). Unpaid invoices of a replaced subscription are kept unchanged.
+- **Status:** Implemented in API, Super Admin and the mobile subscription screen.

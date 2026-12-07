@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.31
+  version: 0.23.32
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -980,6 +980,11 @@ paths:
           in: query
           required: false
           schema: { type: string, enum: [trial, active, suspended, expired] }
+        - name: access
+          in: query
+          required: false
+          description: "How the company gets access now. `complimentary` includes lifetime; `lifetime` is free access without an end date; `suspended` covers a suspended company or subscription."
+          schema: { type: string, enum: [paid, trial, complimentary, lifetime, expired, suspended] }
       responses:
         '200':
           description: Paginated companies
@@ -1292,6 +1297,11 @@ paths:
         - name: status
           in: query
           schema: { type: string }
+        - name: access
+          in: query
+          required: false
+          description: "How the company gets access now. `complimentary` includes lifetime; `lifetime` is free access without an end date; `suspended` covers a suspended company or subscription."
+          schema: { type: string, enum: [paid, trial, complimentary, lifetime, expired, suspended] }
       responses:
         '200':
           description: One current subscription row per company, with counts independent of the page
@@ -7672,6 +7682,141 @@ paths:
         '401': { description: Unauthenticated, content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '403': { description: "Permission, entitlement or tenant context denied", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
         '422': { description: "Validation, conflict or blocked business rule", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+  /platform/saas/companies/{company}/complimentary:
+    get:
+      tags: [PlatformSaaS]
+      operationId: getPlatformSaasCompanyComplimentary
+      summary: "Free access history and options"
+      description: "Every complimentary subscription of the company with its events, the features a grant may include, and the number of unpaid invoices. Support may read."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Overview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryOverviewResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompanyComplimentary
+      summary: "Grant free access"
+      description: "Super admin. Creates an active complimentary subscription with no price or billing cycle and closes any open trial, paid or pending subscription. History, invoices and payments are kept. Send exactly one of lifetime, expires_on or duration_days. Features: all_features, else feature_codes, else the plan_id version features. Planned features are refused. A limit of null is unlimited."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplimentaryGrantRequest' }
+      responses:
+        '201':
+          description: Granted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryActionResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+        '409': { description: "complimentary_already_active or complimentary_not_active", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule" }
+    patch:
+      tags: [PlatformSaaS]
+      operationId: patchPlatformSaasCompanyComplimentary
+      summary: "Change free features and limits"
+      description: "Super admin. Replaces the feature list and the limits sent. Existing records are kept when a limit drops below usage."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplimentaryEntitlementsRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryActionResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+        '409': { description: "complimentary_already_active or complimentary_not_active", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule" }
+  /platform/saas/companies/{company}/complimentary/extend:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompanyComplimentaryExtend
+      summary: "Extend free access"
+      description: "Super admin. A later end date, more days, or lifetime. Restarts an expired grant. complimentary_already_lifetime when there is no end date."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplimentaryExtendRequest' }
+      responses:
+        '200':
+          description: Extended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryActionResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+        '409': { description: "complimentary_already_active or complimentary_not_active", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule" }
+  /platform/saas/companies/{company}/complimentary/revoke:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompanyComplimentaryRevoke
+      summary: "Revoke free access"
+      description: "Super admin. Ends the access now. The company can read its data but creates nothing until it has a trial or plan."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplimentaryReasonRequest' }
+      responses:
+        '200':
+          description: Revoked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryActionResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+        '409': { description: "complimentary_already_active or complimentary_not_active", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule" }
+  /platform/saas/companies/{company}/complimentary/convert-to-paid:
+    post:
+      tags: [PlatformSaaS]
+      operationId: postPlatformSaasCompanyComplimentaryConvert
+      summary: "Convert free access to a paid plan"
+      description: "Super admin. Closes the free access, opens the paid plan and issues its invoice. With payment_reference the payment is recorded and the plan starts at once; without it the subscription is pending_payment and operational access pauses until payment is recorded. No payment gateway is used."
+      security: [{ sanctumCookie: [] }]
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComplimentaryConvertRequest' }
+      responses:
+        '200':
+          description: Converted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplimentaryActionResponse' }
+        '403': { description: "Platform session, MFA or super_admin role required", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '404': { description: Company not found }
+        '409': { description: "complimentary_already_active or complimentary_not_active", content: { application/json: { schema: { $ref: '#/components/schemas/ApiError' } } } }
+        '422': { description: "Validation, saas_feature_not_operational, saas_feature_unknown, or a blocked business rule" }
   /platform/saas/companies/{company}/trial:
     post:
       tags: [PlatformSaaS]
@@ -10276,6 +10421,8 @@ components:
         id: { type: integer }
         company_id: { type: integer }
         status: { type: string }
+        is_complimentary: { type: boolean }
+        complimentary_reason: { type: [string, "null"] }
         billing_interval: { type: [string, "null"] }
         currency: { type: string }
         price_snapshot: { $ref: '#/components/schemas/NullableDecimalString' }
@@ -10325,6 +10472,8 @@ components:
         limits: { $ref: '#/components/schemas/PlatformUsageLimits' }
         usage: { $ref: '#/components/schemas/PlatformUsageCounts' }
         expires_at: { type: [string, "null"], format: date-time }
+        access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
+        is_complimentary: { type: boolean }
         deny_code: { type: [string, "null"] }
         deny_message: { type: [string, "null"] }
         policies:
@@ -10355,7 +10504,139 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/PlatformSubscription'
                 - type: 'null'
+            access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
             entitlements: { $ref: '#/components/schemas/PlatformEntitlementSnapshot' }
+    SubscriptionAccessType:
+      type: string
+      description: "paid, trial, complimentary (free with an end date), lifetime (free without one), expired, suspended, pending_payment, past_due, cancelled or none."
+      enum: [paid, trial, complimentary, lifetime, expired, suspended, pending_payment, past_due, cancelled, none]
+    ComplimentaryReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    ComplimentaryLimitsInput:
+      type: object
+      description: "A number, or null for unlimited. A resource left out keeps the plan or current value."
+      properties:
+        vehicles: { type: [integer, "null"], minimum: 0 }
+        drivers: { type: [integer, "null"], minimum: 0 }
+        users: { type: [integer, "null"], minimum: 1 }
+        storage_bytes: { type: [integer, "null"], minimum: 0 }
+    ComplimentaryExtendRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        lifetime: { type: boolean }
+        expires_on: { type: [string, "null"], format: date, description: "Last day of access in the company timezone, up to 2037-12-31." }
+        duration_days: { type: [integer, "null"], minimum: 1, maximum: 3650 }
+    ComplimentaryEntitlementsRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        all_features: { type: boolean }
+        feature_codes: { type: array, items: { type: string } }
+        limits: { $ref: '#/components/schemas/ComplimentaryLimitsInput' }
+    ComplimentaryGrantRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        plan_id: { type: [integer, "null"], description: "Optional active plan to take features and limits from." }
+        all_features: { type: boolean }
+        feature_codes: { type: array, items: { type: string } }
+        limits: { $ref: '#/components/schemas/ComplimentaryLimitsInput' }
+        lifetime: { type: boolean }
+        expires_on: { type: [string, "null"], format: date }
+        duration_days: { type: [integer, "null"], minimum: 1, maximum: 3650 }
+    ComplimentaryConvertRequest:
+      type: object
+      required: [reason, plan_id, billing_interval]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        plan_id: { type: integer }
+        billing_interval: { type: string, enum: [monthly, yearly] }
+        payment_reference: { type: [string, "null"], maxLength: 120 }
+    ComplimentaryActionResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [subscription, access_type, entitlements]
+          properties:
+            subscription: { $ref: '#/components/schemas/PlatformSubscription' }
+            access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
+            entitlements: { $ref: '#/components/schemas/PlatformEntitlementSnapshot' }
+            invoice:
+              type: object
+              description: Only on convert-to-paid.
+              properties:
+                id: { type: integer }
+                invoice_number: { type: string }
+                total: { type: string }
+                status: { type: string }
+    ComplimentaryOverviewResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          required: [company, access_type, current_is_complimentary, history, approved_features, unpaid_invoices]
+          properties:
+            current_is_complimentary: { type: boolean, description: "The newest subscription is free access, so history[0] is the current one." }
+            company:
+              type: object
+              required: [id, name, status]
+              properties:
+                id: { type: integer }
+                name: { type: string }
+                status: { type: string }
+            access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
+            unpaid_invoices: { type: integer }
+            approved_features:
+              type: array
+              items:
+                type: object
+                required: [code, name, in_all]
+                properties:
+                  code: { type: string }
+                  name: { type: string }
+                  module_group: { type: [string, "null"] }
+                  in_all: { type: boolean }
+            history:
+              type: array
+              items:
+                type: object
+                required: [subscription_id, status, access_type, lifetime, feature_codes, events]
+                properties:
+                  subscription_id: { type: integer }
+                  status: { type: string }
+                  access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
+                  lifetime: { type: boolean }
+                  plan_name: { type: [string, "null"] }
+                  reason: { type: [string, "null"] }
+                  started_at: { type: [string, "null"], format: date-time }
+                  ends_at: { type: [string, "null"], format: date-time }
+                  feature_codes: { type: array, items: { type: string } }
+                  limits: { $ref: '#/components/schemas/PlatformUsageLimits' }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, event_type, occurred_at]
+                      properties:
+                        id: { type: integer }
+                        event_type: { type: string }
+                        from_status: { type: [string, "null"] }
+                        to_status: { type: [string, "null"] }
+                        reason: { type: [string, "null"] }
+                        actor_name: { type: [string, "null"] }
+                        occurred_at: { type: string, format: date-time }
     PlatformUsageResponse:
       type: object
       required: [success, data]
@@ -10706,6 +10987,8 @@ components:
         trial_ends_at: { type: [string, "null"], format: date-time }
         current_period_end: { type: [string, "null"], format: date-time }
         renewal_available: { type: boolean, const: false }
+        access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
+        is_complimentary: { type: boolean }
     PlatformSubscriptionDirectoryResponse:
       type: object
       required: [success, data, meta]
@@ -10740,6 +11023,7 @@ components:
         plan_version_id: { type: [integer, "null"] }
         period_end: { type: [string, "null"], format: date-time }
         trial_ends_at: { type: [string, "null"], format: date-time }
+        access_type: { $ref: '#/components/schemas/SubscriptionAccessType' }
     CompanySummaryListResponse:
       type: object
       required: [success, data]
