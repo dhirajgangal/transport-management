@@ -7,7 +7,12 @@ function checkSession(path: string, status: number, generation: number) {
       path !== '/api/v1/auth/platform/login' && path !== '/api/v1/auth/platform/logout') expireSession()
 }
 
-const base = import.meta.env.VITE_API_BASE_URL ?? ''
+export function apiOrigin(raw: string | undefined): string {
+  return (raw ?? '').trim().replace(/\/+$/, '').replace(/\/api(\/v1)?$/, '')
+}
+
+// An origin only: request paths already carry /api/v1 and /sanctum. A pasted ".../api/v1" is trimmed.
+const base = apiOrigin(import.meta.env.VITE_API_BASE_URL)
 
 export function apiUrl(path: string): string {
   return `${base}${path.startsWith('/') ? path : `/${path}`}`
