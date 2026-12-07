@@ -1,281 +1,243 @@
-import { useQuery } from '@tanstack/react-query'
-import { Bell, CalendarRange, ChevronLeft, ChevronRight, MoreHorizontal, Search, SlidersHorizontal } from 'lucide-react'
-import { notificationUnread } from '@/api/inbox'
+import { ChevronLeft, ChevronRight, Search, X, type LucideIcon } from 'lucide-react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Badge, Button, TextField } from '@/components/ui'
+import { Button, cardStyles, ErrorState, IconButton, LoadingState, Select, TextField } from '@/components/ui'
 import { cn } from '@/lib/cn'
 
-export function SectionEyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[10px] font-extrabold tracking-[0.16em] text-primary uppercase">{children}</p>
-}
+/* ------------------------------------------------------------ Page header */
 
-export function PlatformPageHeader({
-  eyebrow,
-  title,
-  subtitle,
-  designGu,
-  description,
-  actions,
-}: {
-  eyebrow: string
+export function PageHeader({ title, subtitle, description, badge, actions }: {
   title: string
   subtitle?: string
-  designGu?: string
   description?: string
+  badge?: ReactNode
   actions?: ReactNode
 }) {
-  const { i18n } = useTranslation()
-  const gujaratiLine = designGu && i18n.language.startsWith('en') ? designGu : null
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <SectionEyebrow>{eyebrow}</SectionEyebrow>
-        <h1 className="page-title mt-1">{title}</h1>
-        {gujaratiLine ? <p lang="gu" className="mt-1 text-[13px] text-[var(--muted)]">{gujaratiLine}</p> : null}
-        {subtitle ? <p className="mt-1 text-sm text-[var(--muted)]">{subtitle}</p> : null}
-        {description ? <p className="mt-1 max-w-3xl text-sm text-[var(--muted)]">{description}</p> : null}
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1 basis-72">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h1 className="text-title font-bold text-balance break-words">{title}</h1>
+          {badge}
+        </div>
+        {subtitle ? <p className="text-sm font-medium">{subtitle}</p> : null}
+        {description ? <p className="mt-0.5 max-w-3xl text-sm text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   )
 }
 
-export function PageActionBar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2">{children}</div>
+/** A capability the product does not offer yet, stated rather than drawn as a dead button. */
+export function DeferredNote({ label, reason }: { label: string; reason: string }) {
+  return (
+    <p className="inline-flex max-w-sm items-center gap-1.5 text-xs text-muted">
+      <span className="font-semibold">{label}:</span>
+      <span>{reason}</span>
+    </p>
+  )
 }
 
-export function CompactKpiCard({
-  label,
-  value,
-  hint,
-  testId,
-  icon,
-}: {
+/** The save and cancel row of a long form. It stays in reach while the form scrolls. */
+export function FormActions({ children }: { children: ReactNode }) {
+  return <div className="sticky bottom-0 z-10 -mx-3 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/95 px-3 py-3 md:-mx-5 md:px-5">{children}</div>
+}
+
+/* --------------------------------------------------------------- Metrics */
+
+export function StatGrid({ children, columns = 4, className }: { children: ReactNode; columns?: 3 | 4 | 5 | 6; className?: string }) {
+  const wide = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-3 xl:grid-cols-5', 6: 'md:grid-cols-3 xl:grid-cols-6' }
+  return <div className={cn('mb-4 grid grid-cols-2 gap-3', wide[columns], className)}>{children}</div>
+}
+
+const accents = {
+  info: 'bg-info-soft text-info',
+  ok: 'bg-success-soft text-success',
+  warn: 'bg-warning-soft text-warning',
+  bad: 'bg-danger-soft text-danger',
+  neutral: 'bg-hover text-muted',
+}
+
+/** `emphasis` is for the two or three figures a screen leads with. */
+export function StatCard({ label, value, hint, testId, icon: Icon, to, tone = 'neutral', emphasis }: {
   label: string
   value: ReactNode
-  hint: string
+  hint?: ReactNode
   testId?: string
-  icon?: ReactNode
+  icon?: LucideIcon
+  to?: string
+  tone?: keyof typeof accents
+  emphasis?: boolean
 }) {
-  return (
-    <article className="flex min-h-[108px] items-start justify-between gap-3 rounded-[15px] border border-[var(--line)] bg-[var(--surface)] px-[18px] py-4 shadow-[0_3px_12px_#142c4a08]">
-      <div className="min-w-0">
-        <p className="text-[12px] font-semibold text-[var(--muted)]">{label}</p>
-        <div className="mt-2 text-[26px] leading-[1.1] font-bold tracking-[-0.9px]" data-testid={testId}>{value}</div>
-        <p className="mt-2 text-[11px] text-[var(--muted)]">{hint}</p>
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className={cn('min-w-0 font-medium text-muted', emphasis ? 'text-sm' : 'text-xs')}>{label}</p>
+        {Icon ? (
+          <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-control', emphasis ? 'size-10' : 'size-7', accents[tone])}>
+            <Icon className={emphasis ? 'size-5' : 'size-3.5'} />
+          </span>
+        ) : null}
       </div>
-      {icon ? <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[#e8f1fc] text-primary dark:bg-[#23405f]">{icon}</span> : null}
-    </article>
+      <div className={cn('font-bold break-words tabular-nums', emphasis ? 'mt-1 text-metric sm:text-hero' : 'mt-1.5 text-metric')} data-testid={testId}>{value}</div>
+      {hint ? <p className={cn('mt-auto pt-1.5 text-2xs text-muted', !emphasis && 'max-sm:hidden')}>{hint}</p> : null}
+    </>
   )
+  const className = cn(cardStyles, 'flex h-full flex-col', emphasis ? 'px-4 py-3 sm:px-5 sm:py-4' : 'px-4 py-3')
+  return to
+    ? <Link to={to} className={cn(className, 'transition-[border-color,box-shadow,translate] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-raised')}>{body}</Link>
+    : <article className={className}>{body}</article>
 }
 
-export function KpiGrid({ children }: { children: ReactNode }) {
-  return <div className="mb-4 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">{children}</div>
-}
-
-export function DashboardChartCard({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
+/**
+ * The key facts of one record in a single divided card. Detail pages use this; the large stat
+ * cards are for dashboards and lists.
+ */
+export function SummaryStrip({ items }: { items: Array<{ label: string; value: ReactNode; hint?: ReactNode; testId?: string }> }) {
   return (
-    <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_3px_12px_#142c4a08]">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4 pb-2">
-        <h2 className="min-w-0 text-[16px] font-bold tracking-[-0.25px] text-balance">{title}</h2>
-        {aside ? <p className="max-w-full text-xs text-[var(--muted)]">{aside}</p> : null}
-      </header>
-      <div className="px-5 pb-4">{children}</div>
-    </section>
+    <dl className={cn(cardStyles, 'grid grid-cols-2 gap-px overflow-hidden bg-line lg:grid-cols-4')}>
+      {items.map((item) => (
+        <div key={item.label} className="min-w-0 bg-surface px-4 py-2.5">
+          <dt className="text-2xs font-medium text-muted">{item.label}</dt>
+          <dd className="mt-0.5 text-lg leading-snug font-semibold break-words tabular-nums" data-testid={item.testId}>{item.value}</dd>
+          {item.hint ? <dd className="text-2xs text-muted">{item.hint}</dd> : null}
+        </div>
+      ))}
+    </dl>
   )
 }
 
-export function DataTableCard({
-  title,
-  note,
-  toolbar,
-  footer,
-  children,
-}: {
-  title: string
+export function UnavailableState({ label }: { label: string }) {
+  return <span className="text-sm font-medium text-muted">{label}</span>
+}
+
+/* ---------------------------------------------------------------- Tables */
+
+/**
+ * The card around a table: heading, filter bar, loading, error, horizontally scrolling body and
+ * pagination, in that order, on every list screen.
+ */
+export function DataTable({ title, note, action, toolbar, footer, loading, error, onRetry, className, id, children }: {
+  title?: string
   note?: string
+  action?: ReactNode
   toolbar?: ReactNode
   footer?: ReactNode
+  loading?: boolean
+  error?: string | null
+  onRetry?: () => void
+  className?: string
+  id?: string
   children: ReactNode
 }) {
+  const { t } = useTranslation()
   return (
-    <section className="min-w-0 max-w-full rounded-[15px] border border-[var(--line)] bg-[var(--surface)] shadow-[0_3px_12px_#142c4a08]">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-5 pt-4">
-        <h2 className="min-w-0 text-[16px] font-bold tracking-[-0.25px]">{title}</h2>
-        {note ? <p className="max-w-full text-xs text-[var(--muted)]">{note}</p> : null}
-      </header>
-      {toolbar ? <div className="px-5 py-3">{toolbar}</div> : null}
+    <section id={id} className={cn(cardStyles, 'max-w-full overflow-hidden', className)}>
+      {title ? (
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">{title}</h2>
+            {note ? <p className="text-xs text-muted">{note}</p> : null}
+          </div>
+          {action}
+        </header>
+      ) : null}
+      {toolbar ? <div className={cn('px-4 pb-3', !title && 'pt-3')}>{toolbar}</div> : null}
+      {loading ? <LoadingState label={t('common.loading')} className="border-t border-line" /> : null}
+      {error ? <div className="border-t border-line p-4"><ErrorState message={error} onRetry={onRetry} retryLabel={t('common.retry')} /></div> : null}
       <div className="table-scroll">{children}</div>
-      {footer ? <footer className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm text-[var(--muted)]">{footer}</footer> : null}
+      {footer ? <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-2 text-xs text-muted">{footer}</footer> : null}
     </section>
   )
 }
 
-export function TableToolbar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2">{children}</div>
+/** On a phone the search takes a full row and the selects share the next. `onClear` shows while a filter is set. */
+export function FilterBar({ children, hint, onClear }: { children: ReactNode; hint?: ReactNode; onClear?: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div>
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+        {children}
+        {onClear ? <Button type="button" tone="ghost" size="sm" onClick={onClear}><X aria-hidden="true" className="size-3.5" />{t('lists.clearFilters')}</Button> : null}
+      </div>
+      {hint ? <p className="mt-1.5 text-2xs text-muted">{hint}</p> : null}
+    </div>
+  )
 }
 
-export function SearchField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+export function SearchInput({ label, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return (
-    <label className="relative block w-full max-w-xs">
-      <Search aria-hidden="true" size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" />
-      <TextField aria-label={label} placeholder={label} className="h-10 rounded-full bg-[#f7fafd] pr-3 pl-9 dark:bg-[#13283f]" {...props} />
+    <label className={cn('relative col-span-2 block w-full sm:max-w-xs', className)}>
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted" />
+      <TextField type="search" aria-label={label} placeholder={label} className="pl-9" {...props} />
     </label>
   )
 }
 
-export function StatusFilter({
-  label,
-  value,
-  onChange,
-  options,
-}: {
+export function FilterSelect({ label, value, onChange, options }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: Array<{ value: string; label: string }>
 }) {
   return (
-    <select
-      aria-label={label}
-      className="h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-sm"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
-      ))}
-    </select>
+    <Select aria-label={label} wrapperClassName="w-full sm:w-44" value={value} onChange={(event) => onChange(event.target.value)}>
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </Select>
   )
 }
 
-export function DeferredNote({ label, reason }: { label: string; reason: string }) {
+const avatarTones = ['bg-info-soft text-info', 'bg-success-soft text-success', 'bg-warning-soft text-warning', 'bg-hover text-ink']
+
+/** A record's initials, name and reference. The same name always gets the same colour. */
+export function Identity({ name, detail, to }: { name: string; detail?: ReactNode; to: string }) {
+  const letters = name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]?.toUpperCase() ?? '').join('')
+  const tone = avatarTones[[...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % avatarTones.length]
   return (
-    <p className="inline-flex max-w-sm items-center gap-2 text-[13px] text-[var(--muted)]">
-      <span className="font-semibold text-[var(--ink)]">{label}</span>
-      <span>{reason}</span>
-    </p>
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span aria-hidden="true" className={cn('grid size-8 shrink-0 place-items-center rounded-control text-2xs font-bold', tone)}>{letters}</span>
+      <span className="min-w-0">
+        <Link className={cn(rowTitle, 'block truncate')} to={to}>{name}</Link>
+        {detail ? <span className="block truncate text-2xs text-muted">{detail}</span> : null}
+      </span>
+    </span>
   )
 }
 
-export function DateRangeFilter({ label, reason }: { label: string; reason: string }) {
+/** The single destination of a table row. */
+export function RowLink({ label, to }: { label: string; to: string }) {
   return (
-    <button type="button" disabled title={reason} className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-sm text-[var(--muted)] opacity-70">
-      <CalendarRange aria-hidden="true" size={14} />
-      {label}
-    </button>
-  )
-}
-
-export function StatusPill({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'ok' | 'warn' | 'bad' }) {
-  const dot = { neutral: 'bg-[#94a3b8]', ok: 'bg-[#059669]', warn: 'bg-[#d97706]', bad: 'bg-[#dc2626]' }
-  return (
-    <Badge tone={tone}>
-      <span className={cn('mr-1 inline-block h-1.5 w-1.5 rounded-full', dot[tone])} />
-      {children}
-    </Badge>
-  )
-}
-
-export function TableRowActions({ label, to }: { label: string; to: string }) {
-  return (
-    <Link to={to} aria-label={label} className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--muted)] hover:bg-black/5">
-      <MoreHorizontal size={16} />
+    <Link to={to} aria-label={label} className="inline-flex size-8 items-center justify-center rounded-control text-muted hover:bg-hover hover:text-ink">
+      <ChevronRight aria-hidden="true" className="size-4" />
     </Link>
   )
 }
 
-export function TablePagination({
-  page,
-  pages,
-  previousLabel,
-  nextLabel,
-  summary,
-  onPrevious,
-  onNext,
-}: {
+export function Pagination({ page, pages, summary, onPrevious, onNext }: {
   page: number
   pages: number
-  previousLabel: string
-  nextLabel: string
   summary: string
   onPrevious: () => void
   onNext: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <>
       <span>{summary}</span>
-      <span className="flex items-center gap-2">
-        <Button tone="ghost" type="button" disabled={page <= 1} aria-label={previousLabel} onClick={onPrevious}>
-          <ChevronLeft size={16} />
-        </Button>
-        <span className="grid h-8 min-w-8 place-items-center rounded-[8px] bg-primary px-2 text-sm font-semibold text-white">{page}</span>
-        <Button tone="ghost" type="button" disabled={page >= pages} aria-label={nextLabel} onClick={onNext}>
-          <ChevronRight size={16} />
-        </Button>
+      <span className="ml-auto flex items-center gap-1">
+        <IconButton label={t('common.previous')} disabled={page <= 1} onClick={onPrevious} className="size-control-sm">
+          <ChevronLeft aria-hidden="true" className="size-4" />
+        </IconButton>
+        <span aria-current="page" className="min-w-14 text-center font-semibold text-ink tabular-nums">{page} / {pages}</span>
+        <IconButton label={t('common.next')} disabled={page >= pages} onClick={onNext} className="size-control-sm">
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </IconButton>
       </span>
     </>
   )
 }
 
-export function PageFooter({ mark }: { mark: string }) {
-  return <p className="mt-4 text-xs text-[var(--muted)]">{mark}</p>
-}
-
-export function DetailSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_3px_12px_#142c4a08]">
-      <h2 className="mb-3 text-base font-semibold">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-export function FormSection({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_3px_12px_#142c4a08]">
-      {title ? <h2 className="mb-3 text-base font-semibold">{title}</h2> : null}
-      {children}
-    </section>
-  )
-}
-
-export function UnavailableState({ label }: { label: string }) {
-  return <span className="text-[15px] font-medium text-[var(--muted)]">{label}</span>
-}
-
-export function ShellFooter({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="mt-4 border-t border-white/10 pt-4 text-xs">
-      <p className="font-semibold text-white">{title}</p>
-      <p className="mt-1 text-[#a3bddc]">{body}</p>
-    </div>
-  )
-}
-
-export function NavChevron() {
-  return <ChevronRight aria-hidden="true" size={14} className="ml-auto shrink-0 opacity-70" />
-}
-
-export function NotificationBell() {
-  const { t } = useTranslation()
-  const unread = useQuery({ queryKey: ['platform-notification-count'], queryFn: ({ signal }) => notificationUnread(signal) })
-  const count = unread.data?.data.unread_count ?? 0
-  return (
-    <Link to="/notifications" aria-label={t('notifications.title')} className="relative grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] text-[var(--ink)]">
-      <Bell size={15} />
-      {count > 0 ? <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#1264E8] px-1 text-[10px] text-white">{count}</span> : null}
-    </Link>
-  )
-}
-
-export function FilterButton({ label, reason }: { label: string; reason: string }) {
-  return (
-    <button type="button" disabled title={reason} className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-sm text-[var(--muted)] opacity-70">
-      <SlidersHorizontal aria-hidden="true" size={14} />
-      {label}
-    </button>
-  )
-}
+/** The styling of a record's main link inside a table cell. */
+export const rowTitle = 'font-semibold text-ink hover:text-link hover:underline'
+export const textLink = 'font-semibold text-link hover:underline'

@@ -248,3 +248,65 @@ Live captures, isolated API, synthetic data, Google Fonts blocked. Evidence: `do
 | Step-up dialog, platform users menu | No V2.1 reference; shared dialog styling. | NO REFERENCE |
 
 Roles and profile were captured in Hindi and Gujarati; the new strings need human language review. Roles, profile and users have no horizontal page overflow at 390 px.
+
+## Super Admin redesign · 7 December 2026
+
+Owner-requested redesign of every implemented Super Admin screen on one shared token and component system. Uncommitted, awaiting visual approval.
+
+Evidence (git-ignored, `super-admin/visual-review/redesign/`): `live/` (every signed-in route at 1440, 1280, 768 and 390, light and dark), `live-hi/` and `live-gu/` (1440 and 390, light), `live-public/` (signed-out pages), `live-flows/` (free-access workflow dialogs), `macos-candidates/` (the 14 baseline screens, mocked data), plus the earlier mocked `before/`, `after/` and `after-interactions/`. The `live*` captures use the local Laravel API and QA data; email addresses, phone numbers and IP addresses are blanked in the pictures.
+
+Verified against the local API with the QA platform accounts: all signed-in routes; grant, extend, feature and limit change, revoke and convert to paid on `QA-BROWSER-ACCESS` only (left on lifetime free access as it started; one unpaid QA invoice was issued by the convert step); the support role is read-only in the interface and refused by the server.
+
+Compared by eye with the V2.1 light PNGs (18 screens) and part of the dark set. Corrected from that comparison: the blue active navigation item, the sidebar gradient and the blue sign-in panel.
+
+Remaining intentional departures from V2.1 and the frozen design:
+
+- Regrouped navigation; Profile in the profile menu; collapsible sidebar.
+- Breadcrumbs replace the page eyebrow; page title 29 to 22 px; card radius 15 to 12 px; sticky 56 px header; compact stat and report cards.
+- No header search; no truck or shield art in empty and blocked states.
+- Dashboard shows bar and share charts from API figures instead of the line and donut illustrations.
+- Disabled Date range and Filters buttons removed; feature edit and ticket create are dialogs; settings policies shown as badges.
+- Subscription actions grouped; cancelling a subscription asks for confirmation; success toasts.
+- On phones and narrow tablet columns table rows are cards.
+
+The 14 approved light baselines are `-win32`; none was written, updated or approved. On macOS those 14 Playwright tests fail for want of a baseline. Status: PARTIAL, human approval needed.
+
+Hindi and Gujarati strings are complete (no missing or untranslated keys by script) but need a native speaker's review. Text the API sends (notification titles, plan and feature names) stays in English.
+
+### Premium refinement · 7 December 2026
+
+Owner feedback on the exported screenshots. Departures added on purpose:
+
+- No Gujarati title line beside English titles; only the selected language is shown.
+- Planned and blocked screens moved into a collapsed "Coming soon" sidebar section.
+- Dashboard: three leading metrics and six supporting ones; line, ring, column and ranked-bar charts with tooltips.
+- Rupee amounts show as ₹ with Indian grouping; digits are not rounded.
+- Company and subscription lists: initials, separate company status and subscription access, one expiry column.
+- Subscription detail: access banner, tabs, and only the actions that fit the state.
+- Unavailable-export notes, the sign-in "Remember me" and "Forgot password" controls removed.
+
+Verified against the local Laravel API on the same day, with the QA platform admin activated for the run and deactivated after it:
+
+- Dashboard figures, charts and both lists match the API responses.
+- Free access grant, extend, features and limits, convert and revoke ran on `QA-BROWSER-ACCESS` only; it ends as lifetime free access with 22 features and no limits. Converting left one more unpaid QA invoice.
+- Fixed from live data: the pending-payment banner read "No subscription"; invoice and plan-change controls showed without a subscription; revoked free access offered only Suspend; tables were cut off at 1280px.
+- All 35 screens checked at 1440, 1280, 768 and 390px, light and dark.
+- Hindi and Gujarati: consistent terms for subscription, invoice, access, free, plan, user, session and authenticator; renewal help text, plan list note and one wrong Gujarati word corrected. A native speaker has not reviewed them.
+
+Checks: typecheck, lint, 69 unit tests, build, 13 browser tests. The 14 baseline tests fail on macOS for want of a baseline; no baseline is approved.
+
+Finding, not changed (backend): `PlatformAnalyticsService::currentSubscriptions()` does not exclude soft-deleted companies. No company is soft-deleted locally and the API offers no delete, so counts are correct today.
+
+### Owner approval and final refinements · 7 December 2026
+
+The owner approved the redesign from the 495-screenshot set and asked for these refinements, now made:
+
+- Gujarati uses everyday business terms; known feature names and groups show in Hindi and Gujarati. Feature codes and administrator-renamed features are unchanged. No native speaker has reviewed either language.
+- Usage reads as used against a limit, including zero and unlimited. Company status is labelled apart from subscription access.
+- A past or too-early free access end date shows an error on the field. A server refusal scrolls into view.
+- Long dialogs and sticky action bars checked at 390px wide, 844, 667 and 568px high.
+- Screenshots recaptured only after data had loaded.
+
+Baselines: the 14 macOS light renders were reviewed one by one and accepted, as `docs/ui-baseline-manifest.json` records. The dashboard baseline test now supplies figures, so it covers the approved dashboard rather than its unavailable state. The Windows renders are superseded and still need new approved renders.
+
+Checks: typecheck, lint, 71 unit tests, build, 27 browser tests.

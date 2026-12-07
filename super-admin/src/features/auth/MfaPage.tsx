@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router'
 import { confirmMfa, logout, recoverMfa, setupMfa, verifyMfa } from '@/api/session'
 import { AuthPanel } from '@/features/auth/AuthPanel'
-import { Button, ErrorState, FieldError, Skeleton, TextField } from '@/components/ui'
+import { Button, ErrorState, Field, FieldError, Skeleton, TextField } from '@/components/ui'
 import { AuthenticatorSetup, TotpField } from '@/features/auth/AuthenticatorSetup'
 import { RecoveryCodes } from '@/features/auth/RecoveryCodes'
 import { useSession } from '@/features/auth/session'
@@ -57,7 +57,7 @@ function MfaForm() {
     onError: fail,
   })
 
-  const eyebrow = <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">{t('auth.secureEyebrow')}</p>
+  const eyebrow = <p className="text-2xs font-semibold tracking-[0.14em] text-link uppercase">{t('auth.secureEyebrow')}</p>
   // Codes come first: nothing may navigate away before they are acknowledged.
   if (codes) {
     return (
@@ -76,7 +76,7 @@ function MfaForm() {
 
   const ready = recovering ? code.trim().length >= 16 : code.length === 6
   const busy = verify.isPending || confirm.isPending
-  const link = 'mt-6 text-sm font-semibold text-primary'
+  const link = 'mt-6 text-sm font-semibold text-link hover:underline'
 
   return (
     <AuthPanel>
@@ -91,16 +91,15 @@ function MfaForm() {
         }}
       >
         {eyebrow}
-        <h1 className="page-title mt-2 text-[var(--ink)]">{t('auth.mfaTitle')}</h1>
-        <p className="mt-2 text-sm text-[var(--muted)]">{setupNeeded ? t('auth.mfaSetupRequired') : recovering ? t('security.recoverHelp') : t('auth.mfaHelp')}</p>
+        <h1 className="mt-1.5 text-title font-bold">{t('auth.mfaTitle')}</h1>
+        <p className="mt-1 text-sm text-muted">{setupNeeded ? t('auth.mfaSetupRequired') : recovering ? t('security.recoverHelp') : t('auth.mfaHelp')}</p>
         {pending ? <AuthenticatorSetup key={pending.secret} secret={pending.secret} uri={pending.otpauth_url} /> : null}
         {setupNeeded && !pending ? null : recovering ? (
-          <label className="mt-6 block text-sm font-medium">
-            {t('security.recoveryCode')}
-            <TextField className="mt-2 py-3" autoComplete="one-time-code" value={code} onChange={(event) => type(event.target.value)} />
-          </label>
+          <Field label={t('security.recoveryCode')} className="mt-4">
+            <TextField className="h-control-lg" autoComplete="one-time-code" value={code} onChange={(event) => type(event.target.value)} />
+          </Field>
         ) : (
-          <TotpField label={t('security.sixDigit')} value={code} onChange={type} />
+          <TotpField label={pending ? t('security.sixDigit') : t('security.codeLabel')} value={code} onChange={type} />
         )}
         <div role="alert"><FieldError>{error ?? undefined}</FieldError></div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -109,7 +108,7 @@ function MfaForm() {
           ) : (
             <Button type="submit" disabled={!ready || busy}>{t('auth.mfaSubmit')}</Button>
           )}
-          {pending ? <Button type="button" tone="ghost" disabled={setup.isPending} onClick={() => setup.mutate()}>{t('security.newKey')}</Button> : null}
+          {pending ? <Button type="button" tone="secondary" disabled={setup.isPending} onClick={() => setup.mutate()}>{t('security.newKey')}</Button> : null}
         </div>
       </form>
       {!setupNeeded && !pending ? (

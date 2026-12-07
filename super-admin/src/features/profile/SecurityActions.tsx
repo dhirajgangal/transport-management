@@ -2,8 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { changePassword, confirmMfa, recoveryStatus, regenerateRecoveryCodes, setupMfa, type StepUp } from '@/api/session'
-import { DetailSection } from '@/components/platform'
-import { Button, FieldError, TextField } from '@/components/ui'
+import { Alert, Button, Card, Field, FieldError, TextField } from '@/components/ui'
 import { AuthenticatorSetup, TotpField } from '@/features/auth/AuthenticatorSetup'
 import { RecoveryCodes } from '@/features/auth/RecoveryCodes'
 import { StepUpDialog } from '@/features/auth/StepUpDialog'
@@ -27,16 +26,16 @@ export function PasswordForm({ onClose }: { onClose: () => void }) {
   const different = confirmation !== '' && confirmation !== password
   const ready = current !== '' && password.length >= PLATFORM_PASSWORD_MINIMUM && confirmation === password
   const field = (label: string, value: string, set: (next: string) => void, autoComplete: string) => (
-    <label className="block text-sm font-medium">{label}
-      <TextField className="mt-2" type="password" autoComplete={autoComplete} value={value} onChange={(event) => set(event.target.value)} />
-    </label>
+    <Field label={label} required>
+      <TextField type="password" autoComplete={autoComplete} value={value} onChange={(event) => set(event.target.value)} />
+    </Field>
   )
   return (
-    <DetailSection title={t('security.changePassword')}>
+    <Card title={t('security.changePassword')}>
       {change.isSuccess ? (
         <>
-          <p role="status" className="text-sm">{t('security.passwordChanged')}</p>
-          <Button type="button" tone="ghost" className="mt-3" onClick={onClose}>{t('security.close')}</Button>
+          <Alert tone="ok">{t('security.passwordChanged')}</Alert>
+          <Button type="button" tone="secondary" className="mt-3" onClick={onClose}>{t('security.close')}</Button>
         </>
       ) : (
         <form className="grid max-w-md gap-3" noValidate onSubmit={(event) => { event.preventDefault(); if (!ready || busy.current) return; busy.current = true; change.mutate() }}>
@@ -46,12 +45,12 @@ export function PasswordForm({ onClose }: { onClose: () => void }) {
           {field(t('team.accept.confirm'), confirmation, setConfirmation, 'new-password')}
           <FieldError>{different ? t('team.accept.mismatch') : change.isError ? errorText(change.error) : undefined}</FieldError>
           <div className="flex gap-2">
-            <Button type="submit" disabled={!ready || change.isPending}>{t('security.changePassword')}</Button>
+            <Button type="submit" loading={change.isPending} disabled={!ready}>{t('security.changePassword')}</Button>
             <Button type="button" tone="ghost" onClick={onClose}>{t('saas.cancel')}</Button>
           </div>
         </form>
       )}
-    </DetailSection>
+    </Card>
   )
 }
 
@@ -72,17 +71,17 @@ export function AuthenticatorActions() {
   const close = () => { setAsking(null); regenerate.reset(); start.reset() }
 
   return (
-    <DetailSection title={t('security.recoveryTitle')}>
+    <Card title={t('security.recoveryTitle')}>
       <p className="text-sm" data-testid="recovery-status">
         {status.isError ? t('common.unavailable') : status.data ? t('security.remaining', { count: status.data.remaining, total: 10 }) : t('common.loading')}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" onClick={() => setAsking('codes')}>{t('security.regenerate')}</Button>
-        <Button type="button" tone="ghost" className="border border-[var(--line)]" onClick={() => setAsking('replace')}>{t('security.replace')}</Button>
+        <Button type="button" tone="secondary" onClick={() => setAsking('replace')}>{t('security.replace')}</Button>
       </div>
       {pending ? (
         <form className="max-w-md" noValidate onSubmit={(event) => { event.preventDefault(); if (code.length === 6 && !confirm.isPending) confirm.mutate() }}>
-          <p className="mt-4 text-sm text-[var(--muted)]">{t('security.replaceHelp')}</p>
+          <p className="mt-4 text-sm text-muted">{t('security.replaceHelp')}</p>
           <AuthenticatorSetup key={pending.secret} secret={pending.secret} uri={pending.otpauth_url} />
           <TotpField label={t('security.newCode')} value={code} onChange={(next) => { setCode(next); confirm.reset() }} />
           <FieldError>{confirm.isError ? errorText(confirm.error) : undefined}</FieldError>
@@ -96,6 +95,6 @@ export function AuthenticatorActions() {
       {asking === 'replace' ? (
         <StepUpDialog title={t('security.replace')} body={t('security.replaceBody')} codeLabel={t('security.codeOrRecovery')} confirmLabel={t('saas.confirm')} pending={start.isPending} error={start.isError ? errorText(start.error) : undefined} onSubmit={(stepUp) => start.mutate(stepUp)} onClose={close} />
       ) : null}
-    </DetailSection>
+    </Card>
   )
 }

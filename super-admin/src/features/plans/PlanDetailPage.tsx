@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
 import { createPlanVersion, listFeatures, listPlans, updatePlan } from '@/api/saas'
-import { PlatformPageHeader } from '@/components/platform'
-import { ErrorState, Skeleton } from '@/components/ui'
+import { PageHeader } from '@/components/platform'
+import { ErrorState, LoadingState } from '@/components/ui'
 import { draftFromVersion, emptyVersionDraft, versionMatches, versionPayload } from '@/features/plans/entitlements'
 import { PlanForm, type PlanFormValues } from '@/features/plans/PlanForm'
+import { useCrumbName } from '@/components/shell/crumbName'
 
 export function PlanDetailPage() {
   const { t } = useTranslation()
@@ -21,6 +22,7 @@ export function PlanDetailPage() {
   const plans = useQuery({ queryKey: ['saas-plans'], queryFn: ({ signal }) => listPlans(signal) })
   const features = useQuery({ queryKey: ['saas-features'], queryFn: ({ signal }) => listFeatures(signal) })
   const plan = plans.data?.data.plans.find((row) => row.id === planId)
+  useCrumbName(plan?.name)
   const mutation = useMutation({
     onSettled: () => { busy.current = false },
     mutationFn: async (values: PlanFormValues) => {
@@ -39,7 +41,7 @@ export function PlanDetailPage() {
     },
   })
 
-  if (plans.isLoading || features.isLoading) return <Skeleton className="h-40" />
+  if (plans.isLoading || features.isLoading) return <LoadingState label={t('common.loading')} />
   if (plans.isError || features.isError || !features.data) {
     const error = plans.error ?? features.error
     return (
@@ -64,11 +66,9 @@ export function PlanDetailPage() {
 
   return (
     <div>
-      <PlatformPageHeader
-        eyebrow={t('plans.eyebrow')}
+      <PageHeader
         title={t('plans.editorLabel')}
         subtitle={`${plan.name} · ${plan.code}`}
-        designGu="પ્લાન બનાવો"
         description={t('plans.editorHelp')}
       />
       <ReadOnlyNotice />

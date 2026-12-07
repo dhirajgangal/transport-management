@@ -111,6 +111,7 @@ const features = [
 async function signedIn(page: Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
+  await page.route('**/api/v1/platform/audit-events**', (route) => route.fulfill({ json: { success: true, data: { audit_events: [] }, meta: { page: 1, per_page: 25, total: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
   await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
   await page.route('**/api/v1/health', (route) =>
@@ -258,6 +259,7 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   expect(navScroll.overflowY).toBe('auto')
   expect(navScroll.scrollbarWidth).toBe('thin')
   await shot(page, 'dashboard-light.png')
+  await page.getByRole('button', { name: 'Coming soon' }).click()
   const fleet = page.getByRole('link', { name: 'Fleet & trip analytics' })
   // Whether this label overflows depends on the platform's font, so narrow it before checking the tooltip.
   const fleetClipped = await fleet.locator('[data-nav-label]').evaluate((element: HTMLElement) => {
@@ -266,9 +268,9 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   })
   expect(fleetClipped).toBe(true)
   await fleet.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('Fleet & trip analytics')
+  await expect(page.getByRole('tooltip')).toContainText('Fleet & trip analytics')
   await fleet.focus()
-  await expect(page.getByRole('tooltip')).toHaveText('Fleet & trip analytics')
+  await expect(page.getByRole('tooltip')).toContainText('Fleet & trip analytics')
   await page.getByRole('button', { name: 'Menu' }).focus()
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await page.getByRole('button', { name: 'Menu' }).click()
@@ -429,16 +431,19 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
   await page.getByTestId('theme-switch').selectOption('light')
 
   await page.goto('/blocked/fastag-providers')
-  await expect(page.getByRole('button', { name: 'Blocked' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Go to overview' })).toBeVisible()
+  await expect(page.locator('main').getByRole('button', { name: /blocked|later phase/i })).toHaveCount(0)
   await shot(page, 'blocked-light.png')
   await page.goto('/later/subscriptions')
-  await expect(page.getByRole('button', { name: 'Later phase' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Go to overview' })).toBeVisible()
+  await expect(page.locator('main').getByRole('button', { name: /blocked|later phase/i })).toHaveCount(0)
   await shot(page, 'deferred-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await expect(page.locator('html')).toHaveClass(/dark/)
   await shot(page, 'deferred-dark.png')
   await page.goto('/blocked/fastag-providers')
-  await expect(page.getByRole('button', { name: 'Blocked' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Go to overview' })).toBeVisible()
+  await expect(page.locator('main').getByRole('button', { name: /blocked|later phase/i })).toHaveCount(0)
   await shot(page, 'blocked-dark.png')
   await page.goto('/missing-phase-8a-2')
   await expect(page.getByRole('heading', { name: 'This page does not exist.' })).toBeVisible()
@@ -454,7 +459,8 @@ test('phase 8A.2 reference comparison shots', async ({ page }) => {
     scrollWidth: element.scrollWidth,
     clientWidth: element.clientWidth,
   }))
-  expect(tableScroll.scrollWidth).toBeGreaterThan(tableScroll.clientWidth)
+  // Rows are cards on a phone, so the table does not scroll sideways.
+  expect(tableScroll.scrollWidth).toBeLessThanOrEqual(tableScroll.clientWidth + 1)
   await shot(page, 'companies-mobile.png')
   for (const width of [390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -504,6 +510,21 @@ test('approved light baseline login-light', async ({ page }) => {
   await expect(page).toHaveScreenshot('login-light.png', { animations: 'disabled', caret: 'hide' })
 })
 
+// The dashboard baseline shows the approved page with figures. Other tests keep the unavailable state.
+const dashboardFigures = {
+  success: true,
+  data: {
+    period: { from: '2026-06-01', to: '2026-11-26', timezone: 'Asia/Kolkata' },
+    companies: { total: 6, active: 4, trial: 1, suspended: 1, expired: 0, new_in_period: 6 },
+    subscriptions: { entity: 'current_subscription', active: 3, trial: 1, expired: 0, suspended: 1, past_due: 0, pending_payment: 0, cancelled: 0, none: 0, complimentary: 1, lifetime: 1 },
+    upcoming_period_expirations: { within_days: 30, count: 1, rows: [{ company_id: 7, company_name: 'Foundation Transport', subscription_id: 3, plan_name: 'Starter sample', kind: 'period_expiry', ends_at: '2026-12-06T00:00:00Z', automatic_renewal: false }] },
+    automatic_renewals: { available: false },
+    growth: { basis: 'current_subscriptions_started_at', available: true, has_activity: true, points: [{ month: '2026-08', count: 1 }, { month: '2026-09', count: 2 }, { month: '2026-10', count: 1 }, { month: '2026-11', count: 2 }] },
+    revenue: { definition: 'snapshot', excluded_unpriced_active: 0, contracted_mrr: [{ currency: 'INR', amount: '599.50' }], verified_payments: [{ currency: 'INR', amount: '25.00' }], failed_payments: [], synthetic_payments: [], pending_invoices: [], outstanding_invoices: [] },
+    runtime: { live_gateway_enabled: false, automatic_renewal_charges_enabled: false, test_provider: 'test' },
+  },
+}
+
 const baselineCandidates: Array<{ name: string; path: string; heading: string; signedInPage: boolean; prepare?: 'create-preview' | 'detail-filled' }> = [
   { name: 'mfa-light', path: '/mfa', heading: 'Two-step verification', signedInPage: false },
   { name: 'access-denied-light', path: '/access-denied', heading: 'You do not have platform access.', signedInPage: false },
@@ -526,6 +547,7 @@ for (const candidate of baselineCandidates) {
     await page.setViewportSize({ width: 1440, height: 900 })
     if (candidate.signedInPage) await signedIn(page)
     if (candidate.path === '/mfa') await awaitingMfa(page)
+    if (candidate.name === 'dashboard-light') await page.route('**/api/v1/platform/dashboard**', (route) => route.fulfill({ json: dashboardFigures }))
     await page.goto(candidate.path)
     await expect(page.getByRole('heading', { level: 1, name: candidate.heading })).toBeVisible()
     if (candidate.prepare === 'create-preview') {

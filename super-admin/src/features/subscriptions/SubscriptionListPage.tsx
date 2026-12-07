@@ -1,25 +1,26 @@
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { listSubscriptionDirectory, type SubscriptionDirectoryRow } from '@/api/platform'
 import {
-  CompactKpiCard,
-  DataTableCard,
-  KpiGrid,
-  PlatformPageHeader,
-  SearchField,
-  StatusFilter,
-  StatusPill,
-  TablePagination,
-  TableRowActions,
-  TableToolbar,
-  DeferredNote,
+  DataTable,
+  FilterBar,
+  FilterSelect,
+  Identity,
+  PageHeader,
+  Pagination,
+  RowLink,
+  SearchInput,
+  StatCard,
+  StatGrid,
   UnavailableState,
 } from '@/components/platform'
-import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { Button, EmptyState, StatusBadge } from '@/components/ui'
 import { ApiRequestError } from '@/api/errors'
-import { formatKolkata } from '@/lib/datetime'
+import { accessDate } from '@/features/subscriptions/accessDate'
+import { formatMoney } from '@/lib/decimal'
 import { ACCESS_FILTERS } from '@/api/complimentary'
 import { AccessBadge } from '@/features/subscriptions/AccessBadge'
 
@@ -39,12 +40,6 @@ const SUBSCRIPTION_STATUSES = [
 function companyTone(status: SubscriptionDirectoryRow['company_status']): 'ok' | 'warn' | 'bad' {
   if (status === 'active') return 'ok'
   if (status === 'suspended' || status === 'expired') return 'bad'
-  return 'warn'
-}
-
-function subscriptionTone(status: string): 'ok' | 'warn' | 'bad' {
-  if (status === 'active') return 'ok'
-  if (status === 'suspended' || status === 'expired' || status === 'cancelled' || status === 'past_due' || status === 'trial_expired') return 'bad'
   return 'warn'
 }
 
@@ -74,21 +69,18 @@ export function SubscriptionListPage() {
 
   return (
     <div>
-      <PlatformPageHeader
-        eyebrow={t('saas.eyebrow')}
+      <PageHeader
         title={t('saas.listTitle')}
-        designGu={t('saas.listGu')}
         description={t('saas.listHelp')}
         actions={(
           <>
-            <Button asChild><Link to="/subscriptions/new">{t('saas.create')}</Link></Button>
-            <DeferredNote label={t('saas.export')} reason={t('saas.exportOff')} />
+            <Button asChild><Link to="/subscriptions/new"><Plus aria-hidden="true" className="size-4" />{t('saas.create')}</Link></Button>
           </>
         )}
       />
-      <KpiGrid>
+      <StatGrid>
         {cards.map(([key, value]) => (
-          <CompactKpiCard
+          <StatCard
             key={key}
             label={t(`saas.${key}`)}
             value={typeof value === 'number' ? value : <UnavailableState label={t('common.unavailable')} />}
@@ -96,14 +88,17 @@ export function SubscriptionListPage() {
             testId={`subscription-total-${key}`}
           />
         ))}
-      </KpiGrid>
-      <DataTableCard
+      </StatGrid>
+      <DataTable
         title={t('saas.listTitle')}
         note={t('saas.recordsNote')}
+        loading={directory.isLoading}
+        error={directory.isError ? (directory.error instanceof ApiRequestError ? directory.error.message : t('common.error')) : null}
+        onRetry={() => void directory.refetch()}
         toolbar={(
-          <TableToolbar>
-            <SearchField label={t('saas.searchRecords')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} />
-            <StatusFilter
+          <FilterBar hint={t('saas.pageFilter')} onClear={filter || status !== 'all' || access !== 'all' ? () => { setFilter(''); setStatus('all'); setAccess('all'); setPage(1) } : undefined}>
+            <SearchInput label={t('saas.searchRecords')} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }} />
+            <FilterSelect
               label={t('saas.columnStatus')}
               value={status}
               onChange={(value) => { setStatus(value as (typeof SUBSCRIPTION_STATUSES)[number]); setPage(1) }}
@@ -112,7 +107,7 @@ export function SubscriptionListPage() {
                 label: value === 'all' ? t('plans.allStatuses') : value === 'none' ? t('saas.noSubscription') : t(`saas.subStatus.${value}`),
               }))}
             />
-            <StatusFilter
+            <FilterSelect
               label={t('freeAccess.filter')}
               value={access}
               onChange={(value) => { setAccess(value); setPage(1) }}
@@ -121,70 +116,57 @@ export function SubscriptionListPage() {
                 ...ACCESS_FILTERS.map((value) => ({ value, label: t(`freeAccess.access.${value}`) })),
               ]}
             />
-          </TableToolbar>
+          </FilterBar>
         )}
         footer={(
-          <TablePagination
+          <Pagination
             page={page}
             pages={pages}
-            previousLabel={t('common.previous')}
-            nextLabel={t('common.next')}
             summary={t('companies.showing', { from, to, total })}
             onPrevious={() => setPage((current) => Math.max(1, current - 1))}
             onNext={() => setPage((current) => Math.min(pages, current + 1))}
           />
         )}
       >
-        <p className="px-5 pb-2 text-xs text-[var(--muted)]">{t('saas.pageFilter')}</p>
-        {directory.isLoading ? <Skeleton className="m-5 h-40" /> : null}
-        {directory.isError ? (
-          <div className="p-5">
-            <ErrorState
-              message={directory.error instanceof ApiRequestError ? directory.error.message : t('common.error')}
-              onRetry={() => void directory.refetch()}
-              retryLabel={t('common.retry')}
-            />
-          </div>
-        ) : null}
-        {directory.data ? (
+        {directory.data && rows.length > 0 ? (
           <table className="data-table">
             <thead>
               <tr>
-                <th>{t('saas.columnSubscription')}</th>
                 <th>{t('saas.columnCompany')}</th>
-                <th>{t('freeAccess.filter')}</th>
-                <th>{t('saas.columnCompanyStatus')}</th>
+                <th>{t('lists.companyStatus')}</th>
+                <th>{t('lists.access')}</th>
                 <th>{t('saas.columnPlan')}</th>
-                <th>{t('saas.columnPeriod')}</th>
-                <th>{t('saas.columnRenewal')}</th>
-                <th>{t('saas.columnStatus')}</th>
-                <th><span className="sr-only">{t('saas.open')}</span></th>
+                <th>{t('lists.expiry')}</th>
+                <th className="actions"><span className="sr-only">{t('saas.open')}</span></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
-                const period = formatKolkata(row.current_period_end ?? row.trial_ends_at, i18n.language)
+                const date = accessDate(t, i18n.language, { access_type: row.access_type, period_end: row.current_period_end, trial_ends_at: row.trial_ends_at, renews: row.renewal_available })
+                const subStatus = row.subscription_status ? t(`saas.subStatus.${row.subscription_status}`, { defaultValue: row.subscription_status }) : null
+                const price = row.price_snapshot && !row.is_complimentary && row.subscription_id ? formatMoney(row.price_snapshot, row.currency) : null
                 return (
                   <tr key={row.company_id}>
-                    <td>{row.subscription_id ?? <UnavailableState label={t('saas.noSubscription')} />}</td>
-                    <td><Link className="font-semibold text-[var(--ink)] hover:text-primary" to={`/subscriptions/${row.company_id}`}>{row.company_name}</Link></td>
-                    <td>{row.access_type ? <AccessBadge type={row.access_type} /> : <UnavailableState label={t('common.unavailable')} />}</td>
-                    <td><StatusPill tone={companyTone(row.company_status)}>{t(`status.${row.company_status}`)}</StatusPill></td>
-                    <td>{row.plan_name ? `${row.plan_name}${row.plan_version ? ` v${row.plan_version}` : ''}` : <UnavailableState label={t('saas.noSubscription')} />}</td>
-                    <td>{row.access_type === 'lifetime' ? t('freeAccess.never') : period ?? <UnavailableState label={t('common.unavailable')} />}</td>
-                    <td title={t('saas.renewalOff')}>{row.renewal_available ? period : <UnavailableState label={t('saas.renewalOff')} />}</td>
+                    <td className="card-title"><Identity name={row.company_name} detail={row.subscription_id ? `${row.company_code} · #${row.subscription_id}` : row.company_code} to={`/subscriptions/${row.company_id}`} /></td>
+                    <td><StatusBadge tone={companyTone(row.company_status)}>{t(`status.${row.company_status}`)}</StatusBadge></td>
                     <td>
-                      {row.subscription_status ? <StatusPill tone={subscriptionTone(row.subscription_status)}>{t(`saas.subStatus.${row.subscription_status}`, { defaultValue: row.subscription_status })}</StatusPill> : <UnavailableState label={t('saas.noSubscription')} />}
+                      {row.access_type ? <AccessBadge type={row.access_type} /> : <UnavailableState label={t('common.unavailable')} />}
+                      {subStatus ? <span className="mt-0.5 block text-2xs text-muted">{subStatus}</span> : null}
                     </td>
-                    <td><TableRowActions label={t('saas.open')} to={`/subscriptions/${row.company_id}`} /></td>
+                    <td>
+                      {row.plan_name ? `${row.plan_name}${row.plan_version ? ` v${row.plan_version}` : ''}` : <span className="text-muted">—</span>}
+                      {price ? <span className="block text-2xs text-muted tabular-nums">{price}</span> : null}
+                    </td>
+                    <td>{date ?? <span className="text-muted">—</span>}</td>
+                    <td className="actions"><RowLink label={t('saas.open')} to={`/subscriptions/${row.company_id}`} /></td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
         ) : null}
-        {directory.data && rows.length === 0 ? <p className="px-5 py-6 text-sm text-[var(--muted)]">{t('saas.empty')}</p> : null}
-      </DataTableCard>
+        {directory.data && rows.length === 0 ? <div className="border-t border-line"><EmptyState compact title={t('saas.empty')} /></div> : null}
+      </DataTable>
     </div>
   )
 }

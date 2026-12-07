@@ -3,12 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiRequestError } from '@/api/errors'
 import { platformSettings, savePlatformSettings, type PlatformSettings } from '@/api/platform'
-import { PlatformPageHeader } from '@/components/platform'
-import { Button, ErrorState, Skeleton, TextField } from '@/components/ui'
+import { PageHeader } from '@/components/platform'
+import { ReadOnlyNotice, useCanManagePlatform } from '@/features/auth/permissions'
+import { Alert, Badge, Button, Card, DescriptionList, DescriptionRow, ErrorState, Field, LoadingState, TextField } from '@/components/ui'
 
 export function SettingsPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const canManage = useCanManagePlatform()
   const [notice, setNotice] = useState('')
   const settings = useQuery({ queryKey: ['platform-settings'], queryFn: ({ signal }) => platformSettings(signal) })
   const save = useMutation({
@@ -22,17 +24,19 @@ export function SettingsPage() {
 
   return (
     <div>
-      <PlatformPageHeader eyebrow={t('platformSettings.eyebrow')} title={t('platformSettings.title')} designGu={t('platformSettings.subtitle')} description={t('platformSettings.lead')} />
-      {settings.isLoading ? <Skeleton className="h-40" /> : null}
+      <PageHeader title={t('platformSettings.title')} description={t('platformSettings.lead')} />
+      <ReadOnlyNotice />
+      {settings.isLoading ? <LoadingState label={t('common.loading')} /> : null}
       {settings.isError ? <ErrorState message={settings.error instanceof ApiRequestError ? settings.error.message : t('common.error')} onRetry={() => void settings.refetch()} retryLabel={t('common.retry')} /> : null}
-      {notice ? <p className="mb-3 text-[13px] text-[#059669]">{notice}</p> : null}
-      {save.isError ? <p className="mb-3 text-[13px] text-[#BE123C]">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</p> : null}
+      {notice ? <Alert tone="ok" className="mb-3">{notice}</Alert> : null}
+      {save.isError ? <Alert tone="bad" className="mb-3">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</Alert> : null}
       {current ? (
         <form
           key={`${current.default_currency}-${current.default_timezone}-${current.reminder_days.join(',')}`}
-          className="grid gap-3.5 xl:grid-cols-2"
+          className="grid items-start gap-3 xl:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
+            if (!canManage) return
             const form = new FormData(event.currentTarget)
             const reminder_days = String(form.get('reminder_days') ?? '').split(',').map((part) => Number(part.trim())).filter((day) => day > 0)
             void save.mutate({
@@ -47,29 +51,25 @@ export function SettingsPage() {
             })
           }}
         >
-          <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4">
-            <h2 className="mb-3 text-[16px] font-bold">{t('platformSettings.platform')}</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-[13px]">{t('platformSettings.currency')}<TextField value="INR" readOnly /></label>
-              <label className="block text-[13px]">{t('platformSettings.timezone')}<TextField name="default_timezone" defaultValue={current.default_timezone} required /></label>
-              <label className="block text-[13px] sm:col-span-2">
-                {t('platformSettings.reminders')}
-                <TextField name="reminder_days" defaultValue={current.reminder_days.join(', ')} required />
-                <span className="mt-1 block text-[12px] text-[var(--muted)]">{t('platformSettings.remindersHint')}</span>
-              </label>
+          <Card title={t('platformSettings.platform')}>
+            <div className="grid items-start gap-3 sm:grid-cols-2">
+              <Field label={t('platformSettings.currency')}><TextField value="INR" readOnly /></Field>
+              <Field label={t('platformSettings.timezone')} required><TextField name="default_timezone" defaultValue={current.default_timezone} required disabled={!canManage} /></Field>
+              <Field label={t('platformSettings.reminders')} required help={t('platformSettings.remindersHint')} className="sm:col-span-2">
+                <TextField name="reminder_days" defaultValue={current.reminder_days.join(', ')} required disabled={!canManage} />
+              </Field>
             </div>
-          </section>
-          <section className="rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-4">
-            <h2 className="mb-3 text-[16px] font-bold">{t('platformSettings.policies')}</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+          </Card>
+          <Card title={t('platformSettings.policies')}>
+            <DescriptionList>
               {(['gateway', 'proration', 'renewal', 'grace', 'repeatTrial'] as const).map((key) => (
-                <label key={key} className="block text-[13px]">{t(`platformSettings.${key}`)}<TextField value={t('platformSettings.off')} readOnly /></label>
+                <DescriptionRow key={key} label={t(`platformSettings.${key}`)}><Badge>{t('platformSettings.off')}</Badge></DescriptionRow>
               ))}
-            </div>
-          </section>
+            </DescriptionList>
+          </Card>
           <div className="flex justify-end gap-2 xl:col-span-2">
             <Button type="button" tone="ghost" onClick={() => void settings.refetch()}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+            <Button type="submit" loading={save.isPending} disabled={!canManage}>{t('common.save')}</Button>
           </div>
         </form>
       ) : null}

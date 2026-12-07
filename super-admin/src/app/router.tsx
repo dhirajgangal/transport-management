@@ -1,13 +1,14 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { AcceptInvitationPage } from '@/features/auth/AcceptInvitationPage'
 import { createBrowserRouter } from 'react-router'
 import { RequirePlatform } from '@/app/RequirePlatform'
 import { AppShell } from '@/components/shell/AppShell'
-import { Skeleton } from '@/components/ui'
-import { LoginPage } from '@/features/auth/LoginPage'
-import { MfaPage } from '@/features/auth/MfaPage'
+import { LoadingState } from '@/components/ui'
 import { AccessDeniedPage, BlockedPage, DeferredPage, NotFoundPage } from '@/features/system/SystemPages'
 
+// The sign-in pages are split too: they carry the form libraries a signed-in visit may never need.
+const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((module) => ({ default: module.LoginPage })))
+const MfaPage = lazy(() => import('@/features/auth/MfaPage').then((module) => ({ default: module.MfaPage })))
+const AcceptInvitationPage = lazy(() => import('@/features/auth/AcceptInvitationPage').then((module) => ({ default: module.AcceptInvitationPage })))
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const PlatformUsersPage = lazy(() => import('@/features/users/PlatformUsersPage').then((module) => ({ default: module.PlatformUsersPage })))
 const RolesPage = lazy(() => import('@/features/users/RolesPage').then((module) => ({ default: module.RolesPage })))
@@ -36,14 +37,14 @@ const TicketDetailPage = lazy(() => import('@/features/support/TicketDetailPage'
 const AuditLogPage = lazy(() => import('@/features/audit/AuditLogPage').then((module) => ({ default: module.AuditLogPage })))
 const AuditEventPage = lazy(() => import('@/features/audit/AuditEventPage').then((module) => ({ default: module.AuditEventPage })))
 function Page({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Skeleton className="m-4 h-40" />}>{children}</Suspense>
+  return <Suspense fallback={<LoadingState />}>{children}</Suspense>
 }
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/mfa', element: <MfaPage /> },
+  { path: '/login', element: <Page><LoginPage /></Page> },
+  { path: '/mfa', element: <Page><MfaPage /></Page> },
   { path: '/access-denied', element: <AccessDeniedPage /> },
-  { path: '/accept-invitation', element: <AcceptInvitationPage /> },
+  { path: '/accept-invitation', element: <Page><AcceptInvitationPage /></Page> },
   {
     path: '/',
     element: <RequirePlatform />,

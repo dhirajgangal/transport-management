@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
 import { createPlan, listFeatures, updatePlan } from '@/api/saas'
-import { PlatformPageHeader } from '@/components/platform'
-import { ErrorState, Skeleton } from '@/components/ui'
+import { PageHeader } from '@/components/platform'
+import { ErrorState, LoadingState } from '@/components/ui'
 import { versionPayload } from '@/features/plans/entitlements'
 import { blankPlanForm, PlanForm, type PlanFormValues } from '@/features/plans/PlanForm'
 
@@ -38,7 +38,7 @@ export function PlanCreatePage() {
   })
   const apiError = mutation.error instanceof ApiRequestError ? mutation.error : null
 
-  if (features.isLoading) return <Skeleton className="h-40" />
+  if (features.isLoading) return <LoadingState label={t('common.loading')} />
   if (features.isError || !features.data) {
     return (
       <ErrorState
@@ -51,10 +51,8 @@ export function PlanCreatePage() {
 
   return (
     <div>
-      <PlatformPageHeader
-        eyebrow={t('plans.eyebrow')}
+      <PageHeader
         title={t('plans.editorLabel')}
-        designGu="પ્લાન બનાવો"
         description={t('plans.editorHelp')}
       />
       <ReadOnlyNotice />

@@ -8,8 +8,8 @@ import { z } from 'zod'
 import { createCompany } from '@/api/companies'
 import { listPlans } from '@/api/saas'
 import { ApiRequestError } from '@/api/errors'
-import { FormSection, PlatformPageHeader } from '@/components/platform'
-import { Button, FieldError, TextField } from '@/components/ui'
+import { PageHeader, FormActions } from '@/components/platform'
+import { Alert, Button, Card, Field, FieldError, Select, TextField } from '@/components/ui'
 import { PlanPicker } from '@/features/companies/PlanPicker'
 
 const schema = z.object({
@@ -90,90 +90,66 @@ export function CompanyCreatePage() {
   const error = mutation.error instanceof ApiRequestError ? mutation.error : null
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit((values) => { if (canManage) mutation.mutate(values) })} noValidate>
-      <PlatformPageHeader
-        eyebrow={t('companies.eyebrow')}
+    <form className="space-y-3" onSubmit={form.handleSubmit((values) => { if (canManage) mutation.mutate(values) })} noValidate>
+      <PageHeader
         title={t('companies.createTitle')}
-        designGu={t('companies.createSubtitle')}
         description={t('companies.createHelp')}
       />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FormSection title={t('companies.identity')}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              {t('companies.name')}
-              <TextField className="mt-1" {...form.register('company_name')} />
-              <FieldError>{form.formState.errors.company_name?.message ?? error?.fieldErrors.company_name?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.legalName')}
-              <TextField className="mt-1" {...form.register('legal_name')} />
-              <FieldError>{error?.fieldErrors.legal_name?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.code')}
-              <TextField className="mt-1" {...form.register('company_code')} />
-              <FieldError>{form.formState.errors.company_code?.message ?? error?.fieldErrors.company_code?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.locale')}
-              <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" {...form.register('locale')}>
+      <ReadOnlyNotice />
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Card title={t('companies.identity')}>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field label={t('companies.name')} required error={form.formState.errors.company_name?.message ?? error?.fieldErrors.company_name?.[0]}>
+              <TextField required {...form.register('company_name')} />
+            </Field>
+            <Field label={t('companies.legalName')} error={error?.fieldErrors.legal_name?.[0]}>
+              <TextField {...form.register('legal_name')} />
+            </Field>
+            <Field label={t('companies.code')} required error={form.formState.errors.company_code?.message ?? error?.fieldErrors.company_code?.[0]}>
+              <TextField required {...form.register('company_code')} />
+            </Field>
+            <Field label={t('companies.locale')}>
+              <Select {...form.register('locale')}>
                 <option value="en">English</option>
                 <option value="hi">हिन्दी</option>
                 <option value="gu">ગુજરાતી</option>
-              </select>
-            </label>
-            <label className="block text-sm">
-              {t('companies.timezone')}
-              <TextField className="mt-1" {...form.register('timezone')} />
-              <FieldError>{error?.fieldErrors.timezone?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.contactEmail')}
-              <TextField className="mt-1" type="email" {...form.register('contact_email')} />
-              <FieldError>{form.formState.errors.contact_email?.message ?? error?.fieldErrors.contact_email?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.contactMobile')}
-              <TextField className="mt-1" {...form.register('contact_mobile')} />
-              <FieldError>{error?.fieldErrors.contact_mobile?.[0]}</FieldError>
-            </label>
+              </Select>
+            </Field>
+            <Field label={t('companies.timezone')} error={error?.fieldErrors.timezone?.[0]}>
+              <TextField {...form.register('timezone')} />
+            </Field>
+            <Field label={t('companies.contactEmail')} error={form.formState.errors.contact_email?.message ?? error?.fieldErrors.contact_email?.[0]}>
+              <TextField type="email" {...form.register('contact_email')} />
+            </Field>
+            <Field label={t('companies.contactMobile')} error={error?.fieldErrors.contact_mobile?.[0]}>
+              <TextField {...form.register('contact_mobile')} />
+            </Field>
           </div>
-        </FormSection>
-        <FormSection title={t('companies.ownerSection')}>
-          <p className="mb-3 text-sm text-[var(--muted)]">{t('companies.ownerHelp')}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm">
-              {t('companies.ownerName')}
-              <TextField className="mt-1" {...form.register('owner_name')} />
-              <FieldError>{form.formState.errors.owner_name?.message ?? error?.fieldErrors.owner_name?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.ownerEmail')}
-              <TextField className="mt-1" type="email" {...form.register('owner_email')} />
-              <FieldError>{form.formState.errors.owner_email?.message ?? error?.fieldErrors.owner_email?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.ownerMobile')}
-              <TextField className="mt-1" {...form.register('owner_mobile')} />
-              <FieldError>{form.formState.errors.owner_mobile?.message ?? error?.fieldErrors.owner_mobile?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm">
-              {t('companies.password')}
-              <TextField className="mt-1" type="password" autoComplete="new-password" {...form.register('password')} />
-              <FieldError>{form.formState.errors.password?.message ?? error?.fieldErrors.password?.[0]}</FieldError>
-            </label>
-            <label className="block text-sm sm:col-span-2">
-              {t('companies.startMode')}
-              <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" {...form.register('start_mode')}>
+        </Card>
+        <Card title={t('companies.ownerSection')} note={t('companies.ownerHelp')}>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field label={t('companies.ownerName')} required error={form.formState.errors.owner_name?.message ?? error?.fieldErrors.owner_name?.[0]}>
+              <TextField required {...form.register('owner_name')} />
+            </Field>
+            <Field label={t('companies.ownerEmail')} required error={form.formState.errors.owner_email?.message ?? error?.fieldErrors.owner_email?.[0]}>
+              <TextField type="email" required {...form.register('owner_email')} />
+            </Field>
+            <Field label={t('companies.ownerMobile')} required error={form.formState.errors.owner_mobile?.message ?? error?.fieldErrors.owner_mobile?.[0]}>
+              <TextField required {...form.register('owner_mobile')} />
+            </Field>
+            <Field label={t('companies.password')} required error={form.formState.errors.password?.message ?? error?.fieldErrors.password?.[0]}>
+              <TextField type="password" autoComplete="new-password" required {...form.register('password')} />
+            </Field>
+            <Field label={t('companies.startMode')} className="sm:col-span-2">
+              <Select {...form.register('start_mode')}>
                 <option value="none">{t('companies.startNone')}</option>
                 <option value="trial">{t('companies.startTrial')}</option>
                 <option value="paid">{t('companies.startPaid')}</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
             {startMode !== 'none' ? (
               <div className="sm:col-span-2">
-                <span className="text-sm">{t('companies.planColumn')}</span>
+                <span className="mb-1.5 block text-xs font-semibold">{t('companies.planColumn')}<span aria-hidden="true" className="required-mark" /></span>
                 <PlanPicker
                   plans={plans.data?.data.plans ?? []}
                   value={form.watch('plan_id') ?? ''}
@@ -184,23 +160,21 @@ export function CompanyCreatePage() {
               </div>
             ) : null}
             {startMode === 'paid' ? (
-              <label className="block text-sm sm:col-span-2">
-                {t('companies.billingCycle')}
-                <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" {...form.register('billing_interval')}>
+              <Field label={t('companies.billingCycle')} className="sm:col-span-2">
+                <Select {...form.register('billing_interval')}>
                   <option value="monthly">{t('companies.monthly')}</option>
                   <option value="yearly">{t('companies.yearly')}</option>
-                </select>
-              </label>
+                </Select>
+              </Field>
             ) : null}
           </div>
-        </FormSection>
+        </Card>
       </div>
-      {error && Object.keys(error.fieldErrors).length === 0 ? <FieldError>{error.message}</FieldError> : null}
-      <ReadOnlyNotice />
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      {error && Object.keys(error.fieldErrors).length === 0 ? <Alert tone="bad">{error.message}</Alert> : null}
+      <FormActions>
         <Button tone="ghost" asChild><Link to="/companies">{t('common.cancel')}</Link></Button>
-        <Button type="submit" disabled={mutation.isPending || !canManage}>{mutation.isPending ? t('companies.saving') : t('companies.createAction')}</Button>
-      </div>
+        <Button type="submit" loading={mutation.isPending} disabled={!canManage}>{mutation.isPending ? t('companies.saving') : t('companies.createAction')}</Button>
+      </FormActions>
     </form>
   )
 }

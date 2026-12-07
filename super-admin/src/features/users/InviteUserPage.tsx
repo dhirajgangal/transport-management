@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
 import { createInvitation, listInvitations, type PlatformRoleName } from '@/api/platformUsers'
-import { FormSection, PlatformPageHeader } from '@/components/platform'
-import { Button, FieldError, TextField } from '@/components/ui'
+import { PageHeader, FormActions } from '@/components/platform'
+import { Alert, Button, Card, Field, Select, TextField } from '@/components/ui'
 import { DeliveryNotice, SuperAdminOnly, useErrorText } from '@/features/users/shared'
 
 export function InviteUserPage() {
@@ -35,11 +35,10 @@ function InviteForm() {
   })
   const fields = mutation.error instanceof ApiRequestError ? mutation.error.fieldErrors : {}
   const ready = name.trim() !== '' && email.trim() !== '' && delivery?.available === true
-  const label = 'block text-[13px] font-medium'
 
   return (
     <form
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
         if (!ready || busy.current) return
@@ -48,46 +47,44 @@ function InviteForm() {
       }}
       noValidate
     >
-      <PlatformPageHeader eyebrow={t('team.eyebrow')} title={t('team.inviteTitle')} designGu={t('team.inviteGu')} description={t('team.inviteHelp')} />
+      <PageHeader title={t('team.inviteTitle')} description={t('team.inviteHelp')} />
       <DeliveryNotice delivery={delivery} />
-      {mutation.isError ? <p role="alert" className="rounded-[12px] border border-danger/40 bg-[var(--surface)] px-4 py-3 text-sm">{errorText(mutation.error)}</p> : null}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FormSection title={t('team.identity')}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className={label}>{t('team.name')}
-              <TextField className="mt-2" name="name" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
-              <FieldError>{fields.name?.[0]}</FieldError>
-            </label>
-            <label className={label}>{t('team.email')}
-              <TextField className="mt-2" name="email" type="email" maxLength={255} value={email} onChange={(event) => setEmail(event.target.value)} />
-              <FieldError>{fields.email?.[0]}</FieldError>
-            </label>
-            <label className={label}>{t('team.role')}
-              <select className="mt-1 h-10 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 text-[13px]" name="platform_role" value={role} onChange={(event) => setRole(event.target.value as PlatformRoleName)}>
+      {mutation.isError ? <Alert tone="bad">{errorText(mutation.error)}</Alert> : null}
+      <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+        <Card title={t('team.identity')}>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field label={t('team.name')} required error={fields.name?.[0]}>
+              <TextField name="name" required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Field label={t('team.email')} required error={fields.email?.[0]}>
+              <TextField name="email" type="email" required maxLength={255} value={email} onChange={(event) => setEmail(event.target.value)} />
+            </Field>
+            <Field label={t('team.role')}>
+              <Select name="platform_role" value={role} onChange={(event) => setRole(event.target.value as PlatformRoleName)}>
                 <option value="support">{t('roles.support')}</option>
                 <option value="super_admin">{t('roles.super_admin')}</option>
-              </select>
-            </label>
-            <label className={label}>{t('team.mfaRequirement')}
-              <TextField className="mt-2" readOnly value={t('team.required')} />
-            </label>
+              </Select>
+            </Field>
+            <Field label={t('team.mfaRequirement')}>
+              <TextField readOnly value={t('team.required')} />
+            </Field>
           </div>
-        </FormSection>
-        <FormSection title={t('team.invitation')}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className={label}>{t('team.expiry')}
-              <TextField className="mt-2" readOnly value={invitations.data ? t('team.hours', { count: invitations.data.data.expires_after_hours }) : t('common.loading')} />
-            </label>
-            <label className={label}>{t('team.message')}
-              <TextField className="mt-2" readOnly value={t('team.messageValue')} />
-            </label>
+        </Card>
+        <Card title={t('team.invitation')}>
+          <div className="grid gap-3">
+            <Field label={t('team.expiry')}>
+              <TextField readOnly value={invitations.data ? t('team.hours', { count: invitations.data.data.expires_after_hours }) : t('common.loading')} />
+            </Field>
+            <Field label={t('team.message')}>
+              <TextField readOnly value={t('team.messageValue')} />
+            </Field>
           </div>
-        </FormSection>
+        </Card>
       </div>
-      <div className="flex justify-end gap-2">
-        <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users">{t('saas.cancel')}</Link></Button>
-        <Button type="submit" disabled={!ready || mutation.isPending}>{t('team.send')}</Button>
-      </div>
+      <FormActions>
+        <Button asChild tone="ghost"><Link to="/users">{t('saas.cancel')}</Link></Button>
+        <Button type="submit" loading={mutation.isPending} disabled={!ready}>{t('team.send')}</Button>
+      </FormActions>
     </form>
   )
 }

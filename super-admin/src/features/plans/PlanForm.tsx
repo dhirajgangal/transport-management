@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import type { FieldErrors } from '@/api/errors'
 import type { SaasFeature, SaasPlanVersion } from '@/api/types'
 import { DecimalValue } from '@/components/DecimalValue'
-import { Badge, Button, Card, FieldError, TextField } from '@/components/ui'
+import { DataTable, FormActions } from '@/components/platform'
+import { Alert, Button, Card, EmptyState, Field, Select, StatusBadge, TextField } from '@/components/ui'
 import { FeatureMatrix } from '@/features/plans/FeatureMatrix'
 import {
   emptyVersionDraft,
@@ -13,8 +14,6 @@ import {
   type VersionDraft,
 } from '@/features/plans/entitlements'
 import { formatKolkata } from '@/lib/datetime'
-
-const fieldClass = 'w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-sm text-[var(--ink)]'
 
 export type PlanFormValues = {
   name: string
@@ -102,85 +101,68 @@ export function PlanForm({
   const storageLabel = values.draft.storage_unit === 'bytes' ? t('plans.storageBytes') : t('plans.storageGb')
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <p className="rounded-[12px] border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3 text-sm text-[var(--ink)]">{t('plans.migrationNote')}</p>
-      {saved ? <p role="status" className="rounded-[12px] border border-[#059669] bg-[#ecfdf5] px-4 py-3 text-sm text-[#065f46]">{t('plans.saved')}</p> : null}
-      {apiMessage || Object.keys(local).length > 0 ? (
-        <div role="alert" className="rounded-[12px] border border-[var(--danger)] px-4 py-3 text-sm text-[var(--danger)]">
-          {apiMessage ?? t('plans.sectionErrors')}
-        </div>
-      ) : null}
-      <fieldset disabled={disabled} className="m-0 min-w-0 space-y-4 border-0 p-0">
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card title={t('plans.basics')}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">
-              {t('plans.name')}
-              <TextField aria-label={t('plans.name')} value={values.name} onChange={(event) => update({ name: event.target.value })} />
-              <FieldError>{message('name')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.code')}
-              <TextField aria-label={t('plans.code')} value={values.code} disabled={codeLocked} onChange={(event) => update({ code: event.target.value })} />
-              <span className="text-xs text-[var(--muted)]">{codeLocked ? t('plans.codeLocked') : null}</span>
-              <FieldError>{message('code')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.monthly')}
+    <form className="space-y-3" onSubmit={onSubmit} noValidate>
+      <Alert tone="info">{t('plans.migrationNote')}</Alert>
+      {saved ? <Alert tone="ok">{t('plans.saved')}</Alert> : null}
+      {apiMessage || Object.keys(local).length > 0 ? <Alert tone="bad">{apiMessage ?? t('plans.sectionErrors')}</Alert> : null}
+      <nav aria-label={t('formNav.label')} className="flex flex-wrap gap-1">
+        {([['plan-basics', t('plans.basics')], ['plan-limits', t('plans.limits')], ['plan-features', t('plans.entitlements')], ...(versions ? [['plan-history', t('plans.history')]] : [])] as Array<[string, string]>).map(([id, label]) => (
+          <Button key={id} type="button" size="sm" tone="secondary" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{label}</Button>
+        ))}
+      </nav>
+      <fieldset disabled={disabled} className="m-0 min-w-0 space-y-3 border-0 p-0">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <div id="plan-basics" className="scroll-mt-16"><Card title={t('plans.basics')}>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <Field label={t('plans.name')} required error={message('name')}>
+              <TextField aria-label={t('plans.name')} required value={values.name} onChange={(event) => update({ name: event.target.value })} />
+            </Field>
+            <Field label={t('plans.code')} required help={codeLocked ? t('plans.codeLocked') : null} error={message('code')}>
+              <TextField aria-label={t('plans.code')} required value={values.code} disabled={codeLocked} onChange={(event) => update({ code: event.target.value })} />
+            </Field>
+            <Field label={t('plans.monthly')} error={message('price_monthly')}>
               <TextField inputMode="decimal" aria-label={t('plans.monthly')} value={values.draft.price_monthly} onChange={(event) => update({}, { price_monthly: event.target.value })} />
-              <FieldError>{message('price_monthly')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.yearly')}
+            </Field>
+            <Field label={t('plans.yearly')} error={message('price_yearly')}>
               <TextField inputMode="decimal" aria-label={t('plans.yearly')} value={values.draft.price_yearly} onChange={(event) => update({}, { price_yearly: event.target.value })} />
-              <FieldError>{message('price_yearly')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.currency')}
+            </Field>
+            <Field label={t('plans.currency')} error={message('currency')}>
               <TextField aria-label={t('plans.currency')} maxLength={3} value={values.draft.currency} onChange={(event) => update({}, { currency: event.target.value })} />
-              <FieldError>{message('currency')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.availability')}
-              <select className={fieldClass} aria-label={t('plans.availability')} value={values.status} onChange={(event) => update({ status: event.target.value as 'active' | 'archived' })}>
+            </Field>
+            <Field label={t('plans.availability')}>
+              <Select aria-label={t('plans.availability')} value={values.status} onChange={(event) => update({ status: event.target.value as 'active' | 'archived' })}>
                 <option value="active">{t('status.active')}</option>
                 <option value="archived">{t('plans.archived')}</option>
-              </select>
-            </label>
-            <label className="text-sm sm:col-span-2">
-              {t('plans.description')}
+              </Select>
+            </Field>
+            <Field label={t('plans.description')} className="sm:col-span-2">
               <TextField aria-label={t('plans.description')} value={values.description} onChange={(event) => update({ description: event.target.value })} />
-            </label>
+            </Field>
           </div>
-        </Card>
-        <Card title={t('plans.limits')}>
-          <div className="grid gap-3 sm:grid-cols-2">
+        </Card></div>
+        <div id="plan-limits" className="scroll-mt-16"><Card title={t('plans.limits')}>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
             <Limit label={t('plans.vehicles')} field="limit_vehicles" values={values.draft} message={message('limit_vehicles')} onChange={(value) => update({}, { limit_vehicles: value })} />
             <Limit label={t('plans.members')} field="limit_users" values={values.draft} message={message('limit_users')} onChange={(value) => update({}, { limit_users: value })} />
             <Limit label={t('plans.limit_drivers')} field="limit_drivers" values={values.draft} message={message('limit_drivers')} onChange={(value) => update({}, { limit_drivers: value })} />
-            <label className="text-sm">
-              {storageLabel}
+            <Field label={storageLabel} help={t('plans.storageHint')} error={message('limit_storage_bytes')}>
               <TextField inputMode="numeric" aria-label={storageLabel} placeholder={t('plans.unlimited')} value={values.draft.limit_storage_bytes} onChange={(event) => update({}, { limit_storage_bytes: event.target.value })} />
-              <span className="text-xs text-[var(--muted)]">{t('plans.storageHint')}</span>
-              <FieldError>{message('limit_storage_bytes')}</FieldError>
-            </label>
-            <label className="text-sm">
-              {t('plans.trialEnabled')}
-              <select className={fieldClass} aria-label={t('plans.trialEnabled')} value={values.draft.trial_enabled ? 'yes' : 'no'} onChange={(event) => update({}, { trial_enabled: event.target.value === 'yes' })}>
+            </Field>
+            <Field label={t('plans.trialEnabled')}>
+              <Select aria-label={t('plans.trialEnabled')} value={values.draft.trial_enabled ? 'yes' : 'no'} onChange={(event) => update({}, { trial_enabled: event.target.value === 'yes' })}>
                 <option value="no">{t('plans.trialNo')}</option>
                 <option value="yes">{t('plans.trialYes')}</option>
-              </select>
-            </label>
-            <label className="text-sm">
-              {t('plans.trialDays')}
-              <TextField inputMode="numeric" aria-label={t('plans.trialDays')} disabled={!values.draft.trial_enabled} value={values.draft.trial_days} onChange={(event) => update({}, { trial_days: event.target.value })} />
-              <span className="text-xs text-[var(--muted)]">{t('plans.trialHint')}</span>
-              <FieldError>{message('trial_days')}</FieldError>
-            </label>
+              </Select>
+            </Field>
+            {values.draft.trial_enabled ? (
+              <Field label={t('plans.trialDays')} required help={t('plans.trialHint')} error={message('trial_days')}>
+                <TextField inputMode="numeric" aria-label={t('plans.trialDays')} required value={values.draft.trial_days} onChange={(event) => update({}, { trial_days: event.target.value })} />
+              </Field>
+            ) : null}
           </div>
-        </Card>
+        </Card></div>
       </div>
-      <Card title={t('plans.entitlements')}>
+      <div id="plan-features" className="scroll-mt-16"><Card title={t('plans.entitlements')}>
         <FeatureMatrix
           features={features}
           selected={values.draft.feature_codes}
@@ -191,46 +173,46 @@ export function PlanForm({
             update({}, { feature_codes })
           }}
         />
-      </Card>
+      </Card></div>
       </fieldset>
       {versions ? (
-        <Card title={t('plans.history')}>
-          <p className="mb-3 text-sm text-[var(--muted)]">{t('plans.historyNote')}</p>
-          <div className="overflow-x-auto" data-testid="version-history">
-            <table className="w-full min-w-[36rem] text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="p-2">{t('plans.version')}</th>
-                  <th className="p-2">{t('plans.monthly')}</th>
-                  <th className="p-2">{t('plans.yearly')}</th>
-                  <th className="p-2">{t('plans.effective')}</th>
-                  <th className="p-2">{t('plans.status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...versions].sort((a, b) => b.version_number - a.version_number).map((version) => (
-                  <tr key={version.id} className="border-t border-[var(--line)]">
-                    <td className="p-2">{version.version_number}</td>
-                    <td className="p-2"><DecimalValue value={version.price_monthly} currency={version.currency} /></td>
-                    <td className="p-2"><DecimalValue value={version.price_yearly} currency={version.currency} /></td>
-                    <td className="p-2">{formatKolkata(version.effective_from, i18n.language) ?? t('common.unknown')}</td>
-                    <td className="p-2"><Badge tone={version.is_current ? 'ok' : 'neutral'}>{version.is_current ? t('plans.current') : t('plans.historical')}</Badge></td>
+        <DataTable id="plan-history" className="scroll-mt-16" title={t('plans.history')} note={t('plans.historyNote')}>
+          <div data-testid="version-history">
+            {versions.length > 0 ? (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('plans.version')}</th>
+                    <th className="num">{t('plans.monthly')}</th>
+                    <th className="num">{t('plans.yearly')}</th>
+                    <th>{t('plans.effective')}</th>
+                    <th>{t('plans.status')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {[...versions].sort((a, b) => b.version_number - a.version_number).map((version) => (
+                    <tr key={version.id}>
+                      <td>{version.version_number}</td>
+                      <td className="num"><DecimalValue value={version.price_monthly} currency={version.currency} /></td>
+                      <td className="num"><DecimalValue value={version.price_yearly} currency={version.currency} /></td>
+                      <td className="nowrap">{formatKolkata(version.effective_from, i18n.language) ?? t('common.unknown')}</td>
+                      <td><StatusBadge tone={version.is_current ? 'ok' : 'neutral'}>{version.is_current ? t('plans.current') : t('plans.historical')}</StatusBadge></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <div className="border-t border-line"><EmptyState compact title={t('plans.noVersion')} /></div>}
           </div>
-          {versions.length === 0 ? <p className="text-sm">{t('plans.noVersion')}</p> : null}
-        </Card>
+        </DataTable>
       ) : null}
-      <div className="flex justify-end gap-2">
-        <Button tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]" asChild>
+      <FormActions>
+        <Button tone="ghost" asChild>
           <Link to="/plans">{t('common.cancel')}</Link>
         </Button>
-        <Button type="submit" data-testid="save-plan" disabled={pending || disabled}>
+        <Button type="submit" data-testid="save-plan" loading={pending} disabled={disabled}>
           {pending ? t('plans.saving') : t('plans.savePlan')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   )
 }
@@ -250,11 +232,9 @@ function Limit({
 }) {
   const { t } = useTranslation()
   return (
-    <label className="text-sm">
-      {label}
-              <TextField id={field} inputMode="numeric" aria-label={label} placeholder={t('plans.unlimited')} value={values[field]} onChange={(event) => onChange(event.target.value)} />
-      {message ? <FieldError>{message}</FieldError> : null}
-    </label>
+    <Field label={label} error={message}>
+      <TextField id={field} inputMode="numeric" aria-label={label} placeholder={t('plans.unlimited')} value={values[field]} onChange={(event) => onChange(event.target.value)} />
+    </Field>
   )
 }
 

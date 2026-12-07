@@ -6,8 +6,8 @@ import { ApiRequestError } from '@/api/errors'
 import { listCompanies } from '@/api/companies'
 import { assignSubscription, startTrial } from '@/api/platform'
 import { listPlans } from '@/api/saas'
-import { PlatformPageHeader } from '@/components/platform'
-import { Button, Card, TextField } from '@/components/ui'
+import { PageHeader } from '@/components/platform'
+import { Alert, Button, Card, DescriptionList, DescriptionRow, Field, Select, TextField } from '@/components/ui'
 import { PlanPicker } from '@/features/companies/PlanPicker'
 
 export function SubscriptionCreatePage() {
@@ -51,15 +51,13 @@ export function SubscriptionCreatePage() {
 
   return (
     <div>
-      <PlatformPageHeader
-        eyebrow={t('saas.eyebrow')}
+      <PageHeader
         title={t('saas.createTitle')}
-        designGu={t('saas.createGu')}
         description={t('saas.createHelp')}
       />
-      {error ? <p role="alert" className="mb-4 rounded-[12px] border border-danger/40 bg-[var(--surface)] px-4 py-3 text-[13px]">{error}</p> : null}
+      {error ? <Alert tone="bad" className="mb-3">{error}</Alert> : null}
       <form
-        className="grid gap-4 lg:grid-cols-2"
+        className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]"
         onSubmit={(event) => {
           event.preventDefault()
           if (!companyId || !planId) return
@@ -68,64 +66,59 @@ export function SubscriptionCreatePage() {
       >
         <Card title={t('saas.listTitle')}>
           <div className="grid gap-3">
-            <label className="block text-[12px] font-semibold">
-              {t('saas.columnCompany')}
-              <TextField className="mt-1" value={companyQuery} placeholder={t('saas.searchCompanies')} aria-label={t('saas.searchCompanies')} onChange={(event) => setCompanyQuery(event.target.value)} />
-              <select
-                className="mt-2 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px]"
-                value={companyId}
-                aria-label={t('saas.columnCompany')}
-                onChange={(event) => {
-                  const next = event.target.value
-                  const row = options.find((company) => String(company.id) === next)
-                  setCompanyId(next)
-                  setPickedLabel(row ? `${row.name}${row.code ? ` (${row.code})` : ''}` : '')
-                }}
-              >
-                <option value="">{t('saas.noCompany')}</option>
-                {options.map((company) => (
-                  <option key={company.id} value={String(company.id)}>
-                    {company.name}{company.code ? ` (${company.code})` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-[12px] font-semibold">
-              {t('saas.columnPlan')}
-              <div className="mt-1"><PlanPicker plans={plans.data?.data.plans ?? []} value={planId} onChange={setPlanId} /></div>
-            </label>
-            <label className="block text-[12px] font-semibold">
-              {t('saas.startMode')}
-              <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px]" value={mode} onChange={(event) => setMode(event.target.value as 'trial' | 'paid')}>
-                <option value="trial">{t('saas.startTrial')}</option>
-                <option value="paid">{t('saas.paidAssign')}</option>
-              </select>
-            </label>
-            {mode === 'paid' ? (
-              <label className="block text-[12px] font-semibold">
-                {t('saas.billingCycle')}
-                <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px]" value={interval} onChange={(event) => setInterval(event.target.value as 'monthly' | 'yearly')}>
-                  <option value="monthly">{t('companies.monthly')}</option>
-                  <option value="yearly">{t('companies.yearly')}</option>
-                </select>
-              </label>
-            ) : null}
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold">{t('saas.columnCompany')}<span aria-hidden="true" className="required-mark" /></span>
+              <div className="grid gap-2">
+                <TextField value={companyQuery} placeholder={t('saas.searchCompanies')} aria-label={t('saas.searchCompanies')} onChange={(event) => setCompanyQuery(event.target.value)} />
+                <Select
+                  value={companyId}
+                  aria-label={t('saas.columnCompany')}
+                  onChange={(event) => {
+                    const next = event.target.value
+                    const row = options.find((company) => String(company.id) === next)
+                    setCompanyId(next)
+                    setPickedLabel(row ? `${row.name}${row.code ? ` (${row.code})` : ''}` : '')
+                  }}
+                >
+                  <option value="">{t('saas.noCompany')}</option>
+                  {options.map((company) => (
+                    <option key={company.id} value={String(company.id)}>
+                      {company.name}{company.code ? ` (${company.code})` : ''}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold">{t('saas.columnPlan')}<span aria-hidden="true" className="required-mark" /></span>
+              <PlanPicker plans={plans.data?.data.plans ?? []} value={planId} onChange={setPlanId} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t('saas.startMode')}>
+                <Select value={mode} onChange={(event) => setMode(event.target.value as 'trial' | 'paid')}>
+                  <option value="trial">{t('saas.startTrial')}</option>
+                  <option value="paid">{t('saas.paidAssign')}</option>
+                </Select>
+              </Field>
+              {mode === 'paid' ? (
+                <Field label={t('saas.billingCycle')}>
+                  <Select value={interval} onChange={(event) => setInterval(event.target.value as 'monthly' | 'yearly')}>
+                    <option value="monthly">{t('companies.monthly')}</option>
+                    <option value="yearly">{t('companies.yearly')}</option>
+                  </Select>
+                </Field>
+              ) : null}
+            </div>
           </div>
         </Card>
         <Card title={t('saas.billingTitle')}>
-          <dl className="divide-y divide-[var(--line)] text-[13px]">
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-[var(--muted)]">{t('saas.currency')}</dt>
-              <dd>{version?.currency ?? t('common.unavailable')}</dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-[var(--muted)]">{t('saas.planAmount')}</dt>
-              <dd>{mode === 'trial' ? t('companies.trialPrice') : shownPrice ? `${shownPrice} ${version?.currency ?? ''}` : t('common.unavailable')}</dd>
-            </div>
-          </dl>
+          <DescriptionList>
+            <DescriptionRow label={t('saas.currency')}>{version?.currency ?? t('common.unavailable')}</DescriptionRow>
+            <DescriptionRow label={t('saas.planAmount')}>{mode === 'trial' ? t('companies.trialPrice') : shownPrice ? `${shownPrice} ${version?.currency ?? ''}` : t('common.unavailable')}</DescriptionRow>
+          </DescriptionList>
           <div className="mt-4 flex justify-end gap-2">
             <Button asChild tone="ghost"><Link to="/subscriptions">{t('saas.cancel')}</Link></Button>
-            <Button type="submit" disabled={save.isPending || !companyId || !planId}>{t('saas.create')}</Button>
+            <Button type="submit" loading={save.isPending} disabled={!companyId || !planId}>{t('saas.create')}</Button>
           </div>
         </Card>
       </form>

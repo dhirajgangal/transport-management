@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { MB, limitText, parseLimits } from '@/features/subscriptions/freeAccessForm'
 import { seedPlatformSession } from '@/test/session'
+import { en } from '@/i18n/locales/en'
 
 afterEach(() => {
   cleanup()
@@ -61,7 +62,8 @@ it('grants lifetime access with every approved feature and unlimited resources, 
 
 it('offers the actions that fit running temporary access and shows its history', async () => {
   mount({ ...base, access_type: 'complimentary', current_is_complimentary: true, history: [record] })
-  expect(await screen.findByTestId('free-access-grant')).toBeDisabled()
+  expect(await screen.findByTestId('free-access-revoke')).toBeEnabled()
+  expect(screen.queryByTestId('free-access-grant')).toBeNull()
   for (const action of ['extend', 'manage', 'convert', 'revoke']) expect(screen.getByTestId(`free-access-${action}`)).toBeEnabled()
   expect(screen.getByTestId('free-access-history')).toHaveTextContent('Pilot')
   expect(screen.getByTestId('free-access-history')).toHaveTextContent('Asha')
@@ -69,11 +71,12 @@ it('offers the actions that fit running temporary access and shows its history',
 
 it('cannot extend lifetime access, and gives support staff no actions', async () => {
   mount({ ...base, access_type: 'lifetime', current_is_complimentary: true, history: [{ ...record, lifetime: true, ends_at: null }] })
-  expect(await screen.findByTestId('free-access-extend')).toBeDisabled()
-  expect(screen.getByTestId('free-access-revoke')).toBeEnabled()
+  expect(await screen.findByTestId('free-access-revoke')).toBeEnabled()
+  expect(screen.queryByTestId('free-access-extend')).toBeNull()
   cleanup()
   mount({ ...base, access_type: 'none', current_is_complimentary: false, history: [] }, 'support')
-  expect(await screen.findByTestId('free-access-grant')).toBeDisabled()
+  expect(await screen.findByText(en.freeAccess.summaryNone)).toBeVisible()
+  expect(screen.queryByTestId('free-access-grant')).toBeNull()
 })
 
 it('reads blank limits as unlimited and refuses what the server would refuse', () => {
@@ -82,4 +85,19 @@ it('reads blank limits as unlimited and refuses what the server would refuse', (
   expect(parseLimits({ ...limitText(null), users: '0' })).toBeNull()
   expect(parseLimits({ ...limitText(null), vehicles: '-1' })).toBeNull()
   expect(limitText({ vehicles: 0, storage_bytes: MB })).toMatchObject({ vehicles: '0', drivers: '', storage_bytes: '1' })
+})
+
+it('shows a past end date as a field error and sends nothing', async () => {
+  const calls = mount({ ...base, access_type: 'none', current_is_complimentary: false, history: [] })
+  fireEvent.click(await screen.findByTestId('free-access-grant'))
+  fireEvent.change(screen.getByTestId('free-access-duration'), { target: { value: 'date' } })
+  fireEvent.change(screen.getByTestId('free-access-reason'), { target: { value: 'Pilot' } })
+  fireEvent.change(screen.getByTestId('free-access-date'), { target: { value: '2020-01-01' } })
+  expect(screen.getByText(en.freeAccess.pastDate)).toBeVisible()
+  expect(screen.getByTestId('free-access-date')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByTestId('free-access-confirm')).toBeDisabled()
+  fireEvent.change(screen.getByTestId('free-access-date'), { target: { value: '2037-01-01' } })
+  expect(screen.queryByText(en.freeAccess.pastDate)).toBeNull()
+  expect(screen.getByTestId('free-access-confirm')).toBeEnabled()
+  expect(calls.some((call) => call.method === 'POST')).toBe(false)
 })

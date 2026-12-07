@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { listRoles, type CapabilityAccess } from '@/api/platformUsers'
-import { DataTableCard, PlatformPageHeader } from '@/components/platform'
-import { Button, ErrorState, Skeleton } from '@/components/ui'
+import { DataTable, PageHeader } from '@/components/platform'
+import { Alert, Button } from '@/components/ui'
 import { SuperAdminOnly, useErrorText } from '@/features/users/shared'
 
 export function RolesPage() {
@@ -20,18 +20,14 @@ function Roles() {
     : t(`security.access.${access}`)
 
   return (
-    <div className="space-y-4">
-      <PlatformPageHeader
-        eyebrow={t('team.eyebrow')}
+    <div className="space-y-3">
+      <PageHeader
         title={t('security.rolesTitle')}
-        designGu={t('security.rolesGu')}
         description={t('security.rolesHelp')}
-        actions={<Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users">{t('team.usersTitle')}</Link></Button>}
+        actions={<Button asChild tone="secondary"><Link to="/users">{t('team.usersTitle')}</Link></Button>}
       />
-      <p className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--muted)]">{t('security.rolesFixed')}</p>
-      <DataTableCard title={t('security.rolesTitle')}>
-        {roles.isLoading ? <Skeleton className="m-5 h-40" /> : null}
-        {roles.isError ? <div className="p-5"><ErrorState message={errorText(roles.error)} retryLabel={t('common.retry')} onRetry={() => void roles.refetch()} /></div> : null}
+      <Alert tone="neutral">{t('security.rolesFixed')}</Alert>
+      <DataTable title={t('security.rolesTitle')} loading={roles.isLoading} error={roles.isError ? errorText(roles.error) : null} onRetry={() => void roles.refetch()}>
         {roles.data ? (
           <table className="data-table">
             <thead><tr>
@@ -48,7 +44,7 @@ function Roles() {
             </tbody>
           </table>
         ) : null}
-      </DataTableCard>
+      </DataTable>
     </div>
   )
 }

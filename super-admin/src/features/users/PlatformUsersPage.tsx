@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -5,10 +6,11 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { changeInvitation, changeRole, listInvitations, listPlatformUsers, resetUserMfa, setPlatformUserActive, type InvitationRow, type PlatformUserRow } from '@/api/platformUsers'
 import type { StepUp } from '@/api/session'
 import { StepUpDialog } from '@/features/auth/StepUpDialog'
-import { DataTableCard, DeferredNote, PlatformPageHeader, SearchField, StatusFilter, StatusPill, TablePagination, TableToolbar } from '@/components/platform'
-import { Button, ConfirmDialog, ErrorState, Skeleton } from '@/components/ui'
+import { ConfirmDialog, RowMenu } from '@/components/overlays'
+import { DataTable, FilterBar, FilterSelect, PageHeader, Pagination, SearchInput } from '@/components/platform'
+import { Alert, Button, EmptyState, StatusBadge } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
-import { DeliveryNotice, RowMenu, SuperAdminOnly, useErrorText } from '@/features/users/shared'
+import { DeliveryNotice, SuperAdminOnly, useErrorText } from '@/features/users/shared'
 import { formatKolkata } from '@/lib/datetime'
 
 type Pending =
@@ -76,45 +78,42 @@ function Users() {
   const usersMeta = users.data?.meta
   const inviteMeta = invitations.data?.meta
   const pager = (current: number, pages: number, total: number, set: (page: number) => void) => (
-    <TablePagination page={current} pages={pages} previousLabel={t('common.previous')} nextLabel={t('common.next')} summary={t('team.total', { total })} onPrevious={() => set(current - 1)} onNext={() => set(current + 1)} />
+    <Pagination page={current} pages={pages} summary={t('team.total', { total })} onPrevious={() => set(current - 1)} onNext={() => set(current + 1)} />
   )
 
   return (
-    <div className="space-y-4">
-      <PlatformPageHeader
-        eyebrow={t('team.eyebrow')}
+    <div className="space-y-3">
+      <PageHeader
         title={t('team.usersTitle')}
-        designGu={t('team.usersGu')}
         description={t('team.usersHelp')}
         actions={(
           <>
-            <Button asChild><Link to="/users/invite">{t('team.invite')}</Link></Button>
-            <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users/roles">{t('security.rolesTitle')}</Link></Button>
-            <Button asChild tone="ghost" className="border border-[var(--line)] bg-[var(--surface)]"><Link to="/users/sessions">{t('team.sessionsTitle')}</Link></Button>
-            <DeferredNote label={t('common.export')} reason={t('team.exportOff')} />
+            <Button asChild tone="secondary"><Link to="/users/roles">{t('security.rolesTitle')}</Link></Button>
+            <Button asChild tone="secondary"><Link to="/users/sessions">{t('team.sessionsTitle')}</Link></Button>
+            <Button asChild><Link to="/users/invite"><Plus aria-hidden="true" className="size-4" />{t('team.invite')}</Link></Button>
           </>
         )}
       />
-      {sent ? <p role="status" className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm">{t('team.invited', { email: sent })}</p> : null}
-      {failure ? <p role="alert" className="rounded-[12px] border border-danger/40 bg-[var(--surface)] px-4 py-3 text-sm">{failure}</p> : null}
-      <DataTableCard
+      {sent ? <Alert tone="ok">{t('team.invited', { email: sent })}</Alert> : null}
+      {failure ? <Alert tone="bad">{failure}</Alert> : null}
+      <DataTable
         title={t('team.usersTitle')}
+        loading={users.isLoading}
+        error={users.isError ? errorText(users.error) : null}
+        onRetry={() => void users.refetch()}
         toolbar={(
-          <TableToolbar>
-            <SearchField label={t('team.search')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} />
-            <StatusFilter label={t('team.statusFilter')} value={status} onChange={(value) => { setStatus(value); setPage(1) }} options={[{ value: 'all', label: t('plans.allStatuses') }, { value: 'active', label: t('team.active') }, { value: 'inactive', label: t('team.inactive') }]} />
-            <StatusFilter label={t('team.role')} value={role} onChange={(value) => { setRole(value); setPage(1) }} options={[{ value: 'all', label: t('team.allRoles') }, { value: 'super_admin', label: t('roles.super_admin') }, { value: 'support', label: t('roles.support') }]} />
-            <DeferredNote label={t('common.dateRange')} reason={t('team.filtersOff')} />
-          </TableToolbar>
+          <FilterBar>
+            <SearchInput label={t('team.search')} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} />
+            <FilterSelect label={t('team.statusFilter')} value={status} onChange={(value) => { setStatus(value); setPage(1) }} options={[{ value: 'all', label: t('plans.allStatuses') }, { value: 'active', label: t('team.active') }, { value: 'inactive', label: t('team.inactive') }]} />
+            <FilterSelect label={t('team.role')} value={role} onChange={(value) => { setRole(value); setPage(1) }} options={[{ value: 'all', label: t('team.allRoles') }, { value: 'super_admin', label: t('roles.super_admin') }, { value: 'support', label: t('roles.support') }]} />
+          </FilterBar>
         )}
         footer={usersMeta ? pager(usersMeta.current_page, usersMeta.last_page, usersMeta.total, setPage) : undefined}
       >
-        {users.isLoading ? <Skeleton className="m-5 h-32" /> : null}
-        {users.isError ? <div className="p-5"><ErrorState message={errorText(users.error)} retryLabel={t('common.retry')} onRetry={() => void users.refetch()} /></div> : null}
         {users.data ? (
           <table className="data-table">
             <thead><tr>
-              <th>{t('team.name')}</th><th>{t('team.email')}</th><th>{t('team.role')}</th><th>{t('team.mfa')}</th><th>{t('team.lastActive')}</th><th>{t('team.status')}</th><th><span className="sr-only">{t('team.actions')}</span></th>
+              <th>{t('team.name')}</th><th>{t('team.email')}</th><th>{t('team.role')}</th><th>{t('team.mfa')}</th><th>{t('team.lastActive')}</th><th>{t('team.status')}</th><th className="actions"><span className="sr-only">{t('team.actions')}</span></th>
             </tr></thead>
             <tbody>
               {users.data.data.users.map((user) => (
@@ -123,13 +122,13 @@ function Users() {
                   <td>{user.email}</td>
                   <td>{roleLabel(user.platform_role)}</td>
                   <td>{user.mfa_enabled ? t('team.mfaOn') : t('team.mfaOff')}</td>
-                  <td>{when(user.last_seen_at ?? user.last_login_at)}</td>
-                  <td><StatusPill tone={user.status === 'active' ? 'ok' : 'bad'}>{user.status === 'active' ? t('team.active') : t('team.inactive')}</StatusPill></td>
-                  <td>
+                  <td className="nowrap">{when(user.last_seen_at ?? user.last_login_at)}</td>
+                  <td><StatusBadge tone={user.status === 'active' ? 'ok' : 'bad'}>{user.status === 'active' ? t('team.active') : t('team.inactive')}</StatusBadge></td>
+                  <td className="actions">
                     <RowMenu label={t('team.actionsFor', { name: user.name })} items={[
                       { label: t('team.viewSessions'), onSelect: () => void navigate(`/users/sessions?user=${user.id}`) },
                       user.status === 'active'
-                        ? { label: t('team.deactivate'), disabled: user.id === session.data?.user.id, onSelect: () => choose({ kind: 'deactivate', user }) }
+                        ? { label: t('team.deactivate'), danger: true, disabled: user.id === session.data?.user.id, onSelect: () => choose({ kind: 'deactivate', user }) }
                         : { label: t('team.activate'), onSelect: () => choose({ kind: 'activate', user }) },
                       user.platform_role === 'super_admin'
                         ? { label: t('security.makeSupport'), disabled: user.id === session.data?.user.id, onSelect: () => choose({ kind: 'makeSupport', user }) }
@@ -142,17 +141,15 @@ function Users() {
             </tbody>
           </table>
         ) : null}
-        {users.data && users.data.data.users.length === 0 ? <p className="px-5 py-6 text-sm text-[var(--muted)]">{t('saas.noMatches')}</p> : null}
-      </DataTableCard>
+        {users.data && users.data.data.users.length === 0 ? <EmptyState compact title={t('saas.noMatches')} /> : null}
+      </DataTable>
 
       <DeliveryNotice delivery={invitations.data?.data.delivery} />
-      <DataTableCard title={t('team.invitationsTitle')} note={t('team.invitationsNote')} footer={inviteMeta ? pager(inviteMeta.current_page, inviteMeta.last_page, inviteMeta.total, setInvitePage) : undefined}>
-        {invitations.isLoading ? <Skeleton className="m-5 h-24" /> : null}
-        {invitations.isError ? <div className="p-5"><ErrorState message={errorText(invitations.error)} retryLabel={t('common.retry')} onRetry={() => void invitations.refetch()} /></div> : null}
+      <DataTable title={t('team.invitationsTitle')} note={t('team.invitationsNote')} loading={invitations.isLoading} error={invitations.isError ? errorText(invitations.error) : null} onRetry={() => void invitations.refetch()} footer={inviteMeta ? pager(inviteMeta.current_page, inviteMeta.last_page, inviteMeta.total, setInvitePage) : undefined}>
         {invitations.data ? (
           <table className="data-table">
             <thead><tr>
-              <th>{t('team.name')}</th><th>{t('team.email')}</th><th>{t('team.role')}</th><th>{t('team.expires')}</th><th>{t('team.status')}</th><th><span className="sr-only">{t('team.actions')}</span></th>
+              <th>{t('team.name')}</th><th>{t('team.email')}</th><th>{t('team.role')}</th><th>{t('team.expires')}</th><th>{t('team.status')}</th><th className="actions"><span className="sr-only">{t('team.actions')}</span></th>
             </tr></thead>
             <tbody>
               {invitations.data.data.invitations.map((invitation) => (
@@ -160,13 +157,13 @@ function Users() {
                   <td className="font-semibold">{invitation.name}</td>
                   <td>{invitation.email}</td>
                   <td>{roleLabel(invitation.platform_role)}</td>
-                  <td>{when(invitation.expires_at)}</td>
-                  <td><StatusPill tone={invitation.state === 'accepted' ? 'ok' : invitation.state === 'pending' ? 'warn' : 'bad'}>{t(`team.state.${invitation.state}`)}</StatusPill></td>
-                  <td>
+                  <td className="nowrap">{when(invitation.expires_at)}</td>
+                  <td><StatusBadge tone={invitation.state === 'accepted' ? 'ok' : invitation.state === 'pending' ? 'warn' : 'bad'}>{t(`team.state.${invitation.state}`)}</StatusBadge></td>
+                  <td className="actions">
                     {invitation.state === 'pending' || invitation.state === 'expired' ? (
                       <RowMenu label={t('team.actionsFor', { name: invitation.email })} items={[
                         { label: t('team.resend'), onSelect: () => choose({ kind: 'resend', invitation }) },
-                        { label: t('team.revokeInvite'), onSelect: () => choose({ kind: 'revoke', invitation }) },
+                        { label: t('team.revokeInvite'), danger: true, onSelect: () => choose({ kind: 'revoke', invitation }) },
                       ]} />
                     ) : null}
                   </td>
@@ -175,8 +172,8 @@ function Users() {
             </tbody>
           </table>
         ) : null}
-        {invitations.data && invitations.data.data.invitations.length === 0 ? <p className="px-5 py-6 text-sm text-[var(--muted)]">{t('team.noInvitations')}</p> : null}
-      </DataTableCard>
+        {invitations.data && invitations.data.data.invitations.length === 0 ? <EmptyState compact title={t('team.noInvitations')} /> : null}
+      </DataTable>
 
       {resetting ? (
         <StepUpDialog
@@ -192,6 +189,7 @@ function Users() {
       <ConfirmDialog
         open={pending !== null}
         pending={mutation.isPending}
+        danger={pending?.kind === 'deactivate' || pending?.kind === 'revoke'}
         title={pending ? t(`team.confirm.${pending.kind}.title`, { name: confirmName }) : ''}
         body={pending ? t(`team.confirm.${pending.kind}.body`, { name: confirmName }) : ''}
         confirmLabel={t('saas.confirm')}

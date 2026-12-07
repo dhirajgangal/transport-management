@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SaasPlan } from '@/api/types'
-import { TextField } from '@/components/ui'
+import { Select, TextField } from '@/components/ui'
 
 export function PlanPicker({
   plans,
@@ -34,8 +34,8 @@ export function PlanPicker({
         aria-label={t('companies.searchPlans')}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <select
-        className="w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-sm"
+      <Select
+        aria-label={t('companies.planColumn')}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
@@ -51,7 +51,7 @@ export function PlanPicker({
             </option>
           )
         })}
-      </select>
+      </Select>
     </div>
   )
 }

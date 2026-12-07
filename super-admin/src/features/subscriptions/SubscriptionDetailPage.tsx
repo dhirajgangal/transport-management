@@ -26,16 +26,22 @@ import {
 } from '@/api/platform'
 import { listFeatures, listPlans } from '@/api/saas'
 import { DecimalValue } from '@/components/DecimalValue'
-import { CompactKpiCard, DataTableCard, KpiGrid, PlatformPageHeader, StatusPill, UnavailableState } from '@/components/platform'
-import { Button, Card, ConfirmDialog, ErrorState, FieldError, Skeleton } from '@/components/ui'
+import { ConfirmDialog } from '@/components/overlays'
+import { DataTable, PageHeader, SummaryStrip, textLink, UnavailableState } from '@/components/platform'
+import { toast } from '@/components/toast'
+import { Alert, Button, Card, DescriptionList, DescriptionRow, EmptyState, ErrorState, Field, FieldError, LoadingState, Select, StatusBadge, TextField } from '@/components/ui'
 import { PlanPicker } from '@/features/companies/PlanPicker'
+import { formatBytes } from '@/lib/bytes'
 import { UsageMeter } from '@/features/subscriptions/UsageMeter'
-import { AccessBadge } from '@/features/subscriptions/AccessBadge'
 import { EntitlementList } from '@/features/subscriptions/EntitlementList'
 import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { toCents } from '@/features/billing/amounts'
 import { parseTrialExtension, TRIAL_EXTENSION_MAX_DAYS } from '@/features/subscriptions/limits'
 import { formatKolkata } from '@/lib/datetime'
+import { Tabs } from '@/components/Tabs'
+import { AccessBanner } from '@/features/subscriptions/AccessBanner'
+import { accessDate } from '@/features/subscriptions/accessDate'
+import { codeLabel } from '@/i18n/codes'
 
 type Action = 'extend' | 'suspend' | 'reactivate' | 'apply' | 'enforce' | null
 
@@ -60,6 +66,7 @@ export function SubscriptionDetailPage() {
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly')
   const [reference, setReference] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const subscription = useQuery({
     queryKey: ['platform-subscription', companyId],
     queryFn: ({ signal }) => showSubscription(companyId, signal),
@@ -127,6 +134,7 @@ export function SubscriptionDetailPage() {
     onSuccess: () => {
       setNotice(null)
       setAction(null)
+      toast(t('saas.actionDone'))
       refresh()
     },
     onError: (error) => {
@@ -154,15 +162,22 @@ export function SubscriptionDetailPage() {
         : undefined
       if (change?.id) setRequestId(String(change.id))
       setNotice(null)
+      setConfirmCancel(false)
+      toast(t('saas.actionDone'))
       refresh()
     },
-    onError: (error) => setNotice(error instanceof ApiRequestError ? error.message : t('common.error')),
+    onError: (error) => {
+      setConfirmCancel(false)
+      setNotice(error instanceof ApiRequestError ? error.message : t('common.error'))
+    },
   })
 
   const when = (value: string | null | undefined) => formatKolkata(value, i18n.language) ?? t('common.unavailable')
   const trialOpen = row?.status === 'trial_active' || row?.status === 'trial_expired'
-  // Free access is never renewed, invoiced or re-priced; the server refuses these too.
-  const free = row?.is_complimentary === true
+  // A free record is never renewed, invoiced or re-priced; the server refuses these too.
+  const freeRecord = row?.is_complimentary === true
+  // Once free access has ended the company needs a trial or plan, so those controls return.
+  const free = freeRecord && (row.status === 'active' || row.status === 'suspended')
   const accessType = subscription.data?.data.access_type
   const pending = mutation.isPending
   const canManage = useCanManagePlatform()
@@ -173,25 +188,24 @@ export function SubscriptionDetailPage() {
     return <ErrorState message={t('common.error')} retryLabel={t('common.retry')} />
   }
 
+  const group = 'border-t border-line pt-3 first:border-t-0 first:pt-0'
+  const groupTitle = 'mb-2 text-sm font-semibold'
+
   return (
-    <div className="space-y-4">
-      <PlatformPageHeader
-        eyebrow={t('saas.eyebrow')}
+    <div className="space-y-3">
+      <PageHeader
         title={row ? `${t('saas.detailTitle')} ${row.id}` : t('saas.detailTitle')}
-        designGu={t('saas.detailGu')}
         subtitle={row?.plan ? `${row.plan.name}${row.plan_version ? ` · v${row.plan_version.version_number}` : ''}` : undefined}
         actions={(
-          <Button
-            type="button"
-            disabled={!canManage || !row || free || pending || billingOps.isPending || (row.status !== 'active' && row.status !== 'past_due')}
-            title={free ? t('freeAccess.notBillable') : row && (row.status === 'active' || row.status === 'past_due') ? undefined : t('saas.renewalOff')}
-            onClick={() => billingOps.mutate('renew')}
-          >
-            {t('saas.manageRenewal')}
-          </Button>
+          <>
+            {company ? <Button asChild tone="ghost"><Link to={`/companies/${companyId}`}>{t('saas.openCompany')}</Link></Button> : null}
+            {canManage && row && !freeRecord && (row.status === 'active' || row.status === 'past_due') ? (
+              <Button type="button" disabled={pending || billingOps.isPending} onClick={() => billingOps.mutate('renew')}>{t('saas.manageRenewal')}</Button>
+            ) : null}
+          </>
         )}
       />
-      {subscription.isLoading ? <Skeleton className="h-40" /> : null}
+      {subscription.isLoading ? <LoadingState label={t('common.loading')} /> : null}
       {subscription.isError ? (
         <ErrorState
           message={subscription.error instanceof ApiRequestError ? subscription.error.message : t('common.error')}
@@ -199,19 +213,141 @@ export function SubscriptionDetailPage() {
           retryLabel={t('common.retry')}
         />
       ) : null}
-      {notice ? <p role="alert" className="rounded-[12px] border border-danger/40 bg-[var(--surface)] px-4 py-3 text-sm">{notice}</p> : null}
+      {notice ? <Alert tone="bad">{notice}</Alert> : null}
       {subscription.data ? (
         <>
-          <KpiGrid>
-            <CompactKpiCard label={t('saas.price')} value={free ? t('freeAccess.free') : <DecimalValue value={row?.price_snapshot} currency={row?.currency} />} hint={free ? t('freeAccess.notBillable') : t('saas.priceHint')} />
-            <CompactKpiCard label={t('saas.status')} value={row ? <span className="flex flex-wrap items-center gap-2"><StatusPill tone={tone(row.status)}>{t(`saas.subStatus.${row.status}`, { defaultValue: row.status })}</StatusPill>{accessType ? <AccessBadge type={accessType} /> : null}</span> : <UnavailableState label={t('saas.noSubscription')} />} hint={company ? enforcementLabel(company.subscription_enforcement) : t('common.unavailable')} />
-            <CompactKpiCard label={t('saas.renewal')} value={accessType === 'lifetime' ? t('freeAccess.never') : row?.current_period_end ? when(row.current_period_end) : <UnavailableState label={t('common.unavailable')} />} hint={free ? t('freeAccess.notBillable') : t('saas.renewalHint')} />
-            <CompactKpiCard label={t('saas.balance')} value={<UnavailableState label={t('common.unavailable')} />} hint={t('saas.balanceHint')} testId="balance-unavailable" />
-          </KpiGrid>
+          {accessType ? (
+            <AccessBanner
+              type={accessType}
+              detail={[
+                accessDate(t, i18n.language, { access_type: accessType, period_end: row?.current_period_end, trial_ends_at: row?.trial_ends_at }),
+                free ? t('freeAccess.notBillable') : null,
+              ].filter(Boolean).join(' · ') || (row ? t(`saas.subStatus.${row.status}`, { defaultValue: row.status }) : t('saas.noSubscription'))}
+            />
+          ) : null}
+          <SummaryStrip
+            items={[
+              { label: t('saas.columnPlan'), value: row?.plan ? `${row.plan.name}${row.plan_version ? ` · v${row.plan_version.version_number}` : ''}` : <UnavailableState label={t('saas.noSubscription')} /> },
+              { label: t('saas.price'), value: free ? t('freeAccess.free') : <DecimalValue value={row?.price_snapshot} currency={row?.currency} />, hint: free ? undefined : t('saas.priceHint') },
+              { label: t('saas.columnStatus'), value: row ? <StatusBadge tone={tone(row.status)}>{t(`saas.subStatus.${row.status}`, { defaultValue: row.status })}</StatusBadge> : <UnavailableState label={t('saas.noSubscription')} />, hint: company ? `${t('saas.enforcement')}: ${enforcementLabel(company.subscription_enforcement)}` : t('common.unavailable') },
+              { label: t('lists.expiry'), value: accessType === 'lifetime' ? t('freeAccess.never') : row?.current_period_end ? when(row.current_period_end) : <UnavailableState label={t('common.unavailable')} /> },
+            ]}
+          />
+          <Tabs
+            label={t('saas.detailTitle')}
+            tabs={[
+              { id: 'overview', label: t('tabs.overview'), content: (
+                <>
           <FreeAccessPanel companyId={companyId} />
-          <div className="grid gap-4 lg:grid-cols-2">
+
+          <section>
+            <h2 className="mb-2 text-base font-semibold">{t('saas.usage')}</h2>
+            {usage.isLoading ? <LoadingState rows={2} label={t('common.loading')} className="p-0" /> : null}
+            {usage.data ? (
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <UsageMeter testId="usage-vehicles" label={t('saas.vehicles')} used={usage.data.data.usage.vehicles} limit={usage.data.data.limits.vehicles} />
+                <UsageMeter testId="usage-drivers" label={t('saas.drivers')} used={usage.data.data.usage.drivers} limit={usage.data.data.limits.drivers} />
+                <UsageMeter testId="usage-users" label={t('saas.users')} used={usage.data.data.usage.users} limit={usage.data.data.limits.users} />
+                <UsageMeter testId="usage-storage" label={t('saas.storage')} format={formatBytes} used={usage.data.data.usage.storage_bytes} limit={usage.data.data.limits.storage_bytes} />
+              </div>
+            ) : null}
+          </section>
+          <Card title={t('saas.entitlements')}>
+            <EntitlementList held={entitlements?.feature_codes ?? []} enforced={entitlements?.mode !== 'compatibility_open'} catalog={features.isSuccess ? features.data.data.features : null} />
+            <p className="mt-3 text-xs text-muted">{t('saas.policiesNote')}</p>
+            <p className="mt-1 text-xs text-muted">{t('saas.pendingOps')}</p>
+          </Card>
+                </>
+              ) },
+              { id: 'manage', label: t('tabs.manage'), content: (
+                <>
+          <Card title={t('saas.actions')}>
+            <ReadOnlyNotice />
+            {free ? <Alert tone="info" className="mb-3">{t('tabs.freeManage')}</Alert> : null}
+            <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2 xl:grid-cols-3">
+              {free ? null : <section className="space-y-3">
+                <h3 className={groupTitle}>{t('saas.groupPlan')}</h3>
+                {canManage ? (
+                  <>
+                    <div>
+                      <span className="mb-1.5 block text-xs font-semibold">{t('saas.columnPlan')}</span>
+                      <PlanPicker plans={plans.data?.data.plans ?? []} value={planId} onChange={setPlanId} disabled={!canManage || billingOps.isPending} />
+                    </div>
+                    <Field label={t('saas.billingCycle')}>
+                      <Select value={billingInterval} onChange={(event) => setBillingInterval(event.target.value as 'monthly' | 'yearly')}>
+                        <option value="monthly">{t('companies.monthly')}</option>
+                        <option value="yearly">{t('companies.yearly')}</option>
+                      </Select>
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" tone="secondary" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('trial')}>{t('saas.startTrial')}</Button>
+                      <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('assign')}>{trialOpen ? t('saas.convertPaid') : t('saas.assignPlan')}</Button>
+                      {row && !freeRecord ? <Button type="button" tone="secondary" disabled={billingOps.isPending || changeDirection === null} title={priceDelta === 0 ? t('saas.samePrice') : t('saas.priceClass')} onClick={() => { if (changeDirection) billingOps.mutate(changeDirection) }}>{changeDirection === 'downgrade' ? t('saas.downgrade') : t('saas.upgrade')}</Button> : null}
+                    </div>
+                  </>
+                ) : null}
+                {row && !freeRecord ? <div className={group}>
+                  <Field label={t('saas.requestId')} help={requestId ? t('saas.pendingChange', { id: requestId }) : t('saas.requestHint')}>
+                    <TextField data-testid="plan-change-id" inputMode="numeric" value={requestId} onChange={(event) => setRequestId(event.target.value)} />
+                  </Field>
+                  <Button type="button" tone="secondary" className="mt-2" data-testid="apply-plan-change" disabled={!canManage || !requestId.trim() || pending} onClick={() => setAction('apply')}>{t('saas.apply')}</Button>
+                </div> : null}
+              </section>}
+              {freeRecord || !canManage || !row ? null : <section className="space-y-3">
+                <h3 className={groupTitle}>{t('saas.opsTitle')}</h3>
+                {canManage ? (
+                  <>
+                    <div>
+                      <Button type="button" tone="secondary" disabled={billingOps.isPending} onClick={() => billingOps.mutate('invoice')}>{t('saas.issueInvoice')}</Button>
+                    </div>
+                    {latest?.status === 'issued' ? <div className={group + ' !border-t !pt-3'}>
+                      <Field label={t('saas.paymentReference')}>
+                        <TextField value={reference} onChange={(event) => setReference(event.target.value)} />
+                      </Field>
+                      <Button type="button" tone="secondary" className="mt-2" disabled={billingOps.isPending || reference.trim() === ''} onClick={() => billingOps.mutate('pay')}>{t('saas.manualPay')}</Button>
+                    </div> : null}
+                  </>
+                ) : null}
+                <p className="text-xs text-muted">{t('saas.gatewayOff')}</p>
+              </section>}
+              <section className="space-y-3">
+                <h3 className={groupTitle}>{t('saas.groupLifecycle')}</h3>
+                {canManage && row && trialOpen ? <div>
+                  <label className="block text-xs font-semibold" htmlFor="extend-days">{t('saas.extraDays')}</label>
+                  <div className="mt-1.5 flex gap-2">
+                    <TextField
+                      id="extend-days"
+                      className="w-24"
+                      data-testid="extend-days"
+                      inputMode="numeric"
+                      value={extraDays}
+                      aria-invalid={extraDaysInvalid}
+                      aria-describedby="extend-days-error"
+                      onChange={(event) => setExtraDays(event.target.value)}
+                    />
+                    <Button type="button" tone="secondary" data-testid="extend-trial" disabled={extraDaysInvalid || pending} onClick={() => setAction('extend')}>{t('saas.extend')}</Button>
+                  </div>
+                  <span id="extend-days-error"><FieldError>{extraDaysInvalid ? t('saas.extraDaysInvalid', { max: TRIAL_EXTENSION_MAX_DAYS }) : undefined}</FieldError></span>
+                </div> : null}
+                <div className={group + ' !border-t !pt-3 flex flex-wrap gap-2'}>
+                  {canManage && row?.status === 'suspended' ? <Button type="button" tone="secondary" data-testid="reactivate-subscription" disabled={pending} onClick={() => setAction('reactivate')}>{t('saas.reactivate')}</Button> : null}
+                  {canManage && company && !company.subscription_enforcement ? <Button type="button" tone="secondary" data-testid="enable-enforcement" disabled={pending} onClick={() => setAction('enforce')}>{t('saas.enforce')}</Button> : null}
+                </div>
+                <div className={group + ' !border-t !pt-3 flex flex-wrap gap-2'}>
+                  {canManage && row && row.status !== 'suspended' && row.status !== 'cancelled' ? <Button type="button" tone="dangerOutline" data-testid="suspend-subscription" disabled={pending} onClick={() => setAction('suspend')}>{t('saas.suspend')}</Button> : null}
+                  {canManage && row && !freeRecord && row.status !== 'cancelled' ? <Button type="button" tone="dangerOutline" data-testid="cancel-subscription" disabled={billingOps.isPending} onClick={() => setConfirmCancel(true)}>{t('saas.cancelSub')}</Button> : null}
+                </div>
+              </section>
+            </div>
+          </Card>
+
+                </>
+              ) },
+              { id: 'billing', label: t('tabs.billing'), content: (
+                <>
+          <div className="grid items-start gap-3 lg:grid-cols-2">
             <Card title={t('saas.terms')}>
-              <dl className="divide-y divide-[var(--line)] text-sm">
+              <DescriptionList>
                 <Term label={t('saas.cycle')} value={row?.billing_interval === 'monthly' || row?.billing_interval === 'yearly' ? t(`companies.${row.billing_interval}`) : row?.billing_interval ?? null} />
                 <Term label={t('saas.version')} value={row?.plan_version ? String(row.plan_version.version_number) : null} />
                 <Term label={t('saas.currency')} value={row?.currency ?? null} />
@@ -223,148 +359,57 @@ export function SubscriptionDetailPage() {
                 <Term label={t('companies.vehicles')} value={entitlements ? (entitlements.limits.vehicles === null ? t('saas.unlimited') : String(entitlements.limits.vehicles)) : null} />
                 <Term label={t('saas.payment')} value={latest ? t(latest.status === 'paid' ? 'saas.paid' : 'saas.issued') : null} />
                 <Term label={t('saas.renewalMethod')} value={null} title={t('saas.renewalOff')} />
-              </dl>
+              </DescriptionList>
             </Card>
-            <Card title={t('saas.latestInvoice')}>
-              <dl className="divide-y divide-[var(--line)] text-sm">
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.invoice')}</dt>
-                  <dd>{latest ? <Link className="font-semibold text-primary" to={`/subscriptions/${companyId}/invoices/${latest.id}`}>{latest.invoice_number}</Link> : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.amount')}</dt>
-                  <dd>{latest ? <DecimalValue value={latest.total} currency={latest.currency} /> : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.dueOn')}</dt>
-                  <dd>{latest?.due_at ? when(latest.due_at) : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.paidOn')}</dt>
-                  <dd>{latest?.paid_at ? when(latest.paid_at) : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.payment')}</dt>
-                  <dd>{latestPayment ? `${latestPayment.status}${latestPayment.provider_reference ? ` · ${latestPayment.provider_reference}` : ''}` : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[var(--muted)]">{t('saas.enforcement')}</dt>
-                  <dd data-testid="enforcement-state">{company ? enforcementLabel(company.subscription_enforcement) : <UnavailableState label={t('common.unavailable')} />}</dd>
-                </div>
-              </dl>
-              <Link className="mt-3 inline-block text-sm font-semibold text-primary" to={`/subscriptions/${companyId}/billing`}>{t('saas.billingTitle')}</Link>
+            <Card title={t('saas.latestInvoice')} action={<Link className={`${textLink} text-xs`} to={`/subscriptions/${companyId}/billing`}>{t('saas.billingTitle')}</Link>}>
+              <DescriptionList>
+                <DescriptionRow label={t('saas.invoice')}>{latest ? <Link className={textLink} to={`/subscriptions/${companyId}/invoices/${latest.id}`}>{latest.invoice_number}</Link> : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+                <DescriptionRow label={t('saas.amount')}>{latest ? <DecimalValue value={latest.total} currency={latest.currency} /> : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+                <DescriptionRow label={t('saas.dueOn')}>{latest?.due_at ? when(latest.due_at) : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+                <DescriptionRow label={t('saas.paidOn')}>{latest?.paid_at ? when(latest.paid_at) : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+                <DescriptionRow label={t('saas.payment')}>{latestPayment ? `${codeLabel(latestPayment.status, i18n.language)}${latestPayment.provider_reference ? ` · ${latestPayment.provider_reference}` : ''}` : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+                <DescriptionRow label={t('saas.enforcement')} testId="enforcement-state">{company ? enforcementLabel(company.subscription_enforcement) : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+              </DescriptionList>
             </Card>
           </div>
-          <section>
-            <h2 className="mb-3 text-[16px] font-bold tracking-[-0.25px]">{t('saas.usage')}</h2>
-            {usage.isLoading ? <Skeleton className="h-24" /> : null}
-            {usage.data ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <UsageMeter testId="usage-vehicles" label={t('saas.vehicles')} used={usage.data.data.usage.vehicles} limit={usage.data.data.limits.vehicles} />
-                <UsageMeter testId="usage-drivers" label={t('saas.drivers')} used={usage.data.data.usage.drivers} limit={usage.data.data.limits.drivers} />
-                <UsageMeter testId="usage-users" label={t('saas.users')} used={usage.data.data.usage.users} limit={usage.data.data.limits.users} />
-                <UsageMeter testId="usage-storage" label={t('saas.storage')} used={usage.data.data.usage.storage_bytes} limit={usage.data.data.limits.storage_bytes} />
-              </div>
-            ) : null}
-          </section>
-          <Card title={t('saas.entitlements')}>
-            <EntitlementList held={entitlements?.feature_codes ?? []} enforced={entitlements?.mode !== 'compatibility_open'} catalog={features.isSuccess ? features.data.data.features : null} />
-            <p className="mt-3 text-xs text-[var(--muted)]">{t('saas.policiesNote')}</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">{t('saas.pendingOps')}</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">{t('saas.gatewayOff')}</p>
-          </Card>
-          <DataTableCard title={t('saas.history')} note={t('saas.readOnly')}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('saas.columnAction')}</th>
-                  <th>{t('saas.status')}</th>
-                  <th>{t('saas.columnActor')}</th>
-                  <th>{t('saas.columnTime')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(events.data?.data.events ?? []).map((event) => (
-                  <tr key={event.id}>
-                    <td>{event.event_type}</td>
-                    <td>{[event.from_status, event.to_status].filter(Boolean).join(' → ') || t('common.unavailable')}</td>
-                    <td>{event.actor_user_id ?? t('common.unavailable')}</td>
-                    <td>{when(event.occurred_at)}</td>
+                </>
+              ) },
+              { id: 'history', label: t('tabs.history'), content: (
+                <>
+          <DataTable title={t('saas.history')} note={t('saas.readOnly')} loading={events.isLoading}>
+            {(events.data?.data.events ?? []).length > 0 ? (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('saas.columnAction')}</th>
+                    <th>{t('saas.status')}</th>
+                    <th>{t('saas.columnActor')}</th>
+                    <th>{t('saas.columnTime')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </DataTableCard>
-          <Card title={t('saas.actions')}>
-            <ReadOnlyNotice />
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="block text-sm">
-                {t('saas.extraDays')}
-                <input
-                  className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2"
-                  data-testid="extend-days"
-                  inputMode="numeric"
-                  value={extraDays}
-                  aria-invalid={extraDaysInvalid}
-                  aria-describedby="extend-days-error"
-                  onChange={(event) => setExtraDays(event.target.value)}
-                />
-                <span id="extend-days-error"><FieldError>{extraDaysInvalid ? t('saas.extraDaysInvalid', { max: TRIAL_EXTENSION_MAX_DAYS }) : undefined}</FieldError></span>
-              </label>
-              <label className="block text-[12px] font-semibold">
-                {t('saas.requestId')}
-                <input
-                  className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px] font-normal"
-                  data-testid="plan-change-id"
-                  inputMode="numeric"
-                  value={requestId}
-                  onChange={(event) => setRequestId(event.target.value)}
-                />
-                <span className="mt-1 block text-[11px] font-normal text-[var(--muted)]">{requestId ? t('saas.pendingChange', { id: requestId }) : t('saas.requestHint')}</span>
-              </label>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button type="button" data-testid="extend-trial" disabled={!canManage || !row || !trialOpen || extraDaysInvalid || pending} onClick={() => setAction('extend')}>{t('saas.extend')}</Button>
-              <Button type="button" data-testid="suspend-subscription" disabled={!canManage || !row || row.status === 'suspended' || pending} onClick={() => setAction('suspend')}>{t('saas.suspend')}</Button>
-              <Button type="button" data-testid="reactivate-subscription" disabled={!canManage || !row || row.status !== 'suspended' || pending} onClick={() => setAction('reactivate')}>{t('saas.reactivate')}</Button>
-              <Button type="button" data-testid="apply-plan-change" disabled={!canManage || !requestId.trim() || pending} onClick={() => setAction('apply')}>{t('saas.apply')}</Button>
-              <Button type="button" tone="ghost" data-testid="enable-enforcement" disabled={!canManage || !company || company.subscription_enforcement || pending} title={company?.subscription_enforcement ? t('saas.enforcementAlreadyOn') : undefined} onClick={() => setAction('enforce')}>{t('saas.enforce')}</Button>
-            </div>
-            {canManage ? (
-              <div className="mt-4 grid gap-3 border-t border-[var(--line)] pt-4">
-                <p className="text-sm font-semibold">{t('saas.opsTitle')}</p>
-                <label className="block text-[12px] font-semibold">
-                  {t('saas.columnPlan')}
-                  <div className="mt-1 font-normal"><PlanPicker plans={plans.data?.data.plans ?? []} value={planId} onChange={setPlanId} disabled={!canManage || billingOps.isPending} /></div>
-                </label>
-                <label className="block text-[12px] font-semibold">
-                  {t('saas.billingCycle')}
-                  <select className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2 text-[13px] font-normal" value={billingInterval} onChange={(event) => setBillingInterval(event.target.value as 'monthly' | 'yearly')}>
-                    <option value="monthly">{t('companies.monthly')}</option>
-                    <option value="yearly">{t('companies.yearly')}</option>
-                  </select>
-                </label>
-                <label className="block text-sm">
-                  {t('saas.paymentReference')}
-                  <input className="mt-1 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 py-2" value={reference} onChange={(event) => setReference(event.target.value)} />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('trial')}>{t('saas.startTrial')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !planId.trim()} onClick={() => billingOps.mutate('assign')}>{trialOpen ? t('saas.convertPaid') : t('saas.assignPlan')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !row || free || changeDirection === null} title={priceDelta === 0 ? t('saas.samePrice') : t('saas.priceClass')} onClick={() => { if (changeDirection) billingOps.mutate(changeDirection) }}>{changeDirection === 'downgrade' ? t('saas.downgrade') : t('saas.upgrade')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !row || free} onClick={() => billingOps.mutate('invoice')}>{t('saas.issueInvoice')}</Button>
-                  <Button type="button" disabled={billingOps.isPending || !latest || latest.status !== 'issued' || reference.trim() === ''} onClick={() => billingOps.mutate('pay')}>{t('saas.manualPay')}</Button>
-                  <Button type="button" tone="ghost" disabled={billingOps.isPending || !row || free || row.status === 'cancelled'} title={free ? t('freeAccess.useRevoke') : undefined} onClick={() => billingOps.mutate('cancel')}>{t('saas.cancelSub')}</Button>
-                </div>
-              </div>
-            ) : null}
-          </Card>
-          <p className="rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted)]">{t('saas.readOnly')}</p>
+                </thead>
+                <tbody>
+                  {(events.data?.data.events ?? []).map((event) => (
+                    <tr key={event.id}>
+                      <td className="font-medium">{codeLabel(event.event_type, i18n.language)}</td>
+                      <td>{[event.from_status, event.to_status].filter(Boolean).map((status) => codeLabel(status, i18n.language)).join(' → ') || t('common.unavailable')}</td>
+                      <td>{event.actor_user_id ?? t('common.unavailable')}</td>
+                      <td className="nowrap">{when(event.occurred_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : events.isLoading ? null : <div className="border-t border-line"><EmptyState compact title={t('common.empty')} /></div>}
+          </DataTable>
+                </>
+              ) },
+            ]}
+          />
         </>
       ) : null}
       <ConfirmDialog
         open={action !== null}
         pending={pending}
+        danger={action === 'suspend'}
         title={action ? t(`saas.confirm${action === 'extend' ? 'Extend' : action === 'suspend' ? 'Suspend' : action === 'reactivate' ? 'Reactivate' : action === 'apply' ? 'Apply' : 'Enforce'}Title`) : ''}
         body={action === 'apply'
           ? `${t('saas.confirmApplyBody')} ${t('saas.companyId')} ${companyId} · ${t('saas.requestId')} ${requestId.trim()}`
@@ -379,6 +424,21 @@ export function SubscriptionDetailPage() {
           mutation.mutate(action, { onSettled: () => { busy.current = false } })
         }}
       />
+      <ConfirmDialog
+        open={confirmCancel}
+        danger
+        pending={billingOps.isPending}
+        title={t('saas.confirmCancelTitle')}
+        body={t('saas.confirmCancelBody', { id: companyId })}
+        confirmLabel={t('saas.cancelSub')}
+        cancelLabel={t('saas.keepSubscription')}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          if (busy.current || !canManage) return
+          busy.current = true
+          billingOps.mutate('cancel', { onSettled: () => { busy.current = false } })
+        }}
+      />
     </div>
   )
 }
@@ -386,9 +446,8 @@ export function SubscriptionDetailPage() {
 function Term({ label, value, title }: { label: string; value: string | null; title?: string }) {
   const { t } = useTranslation()
   return (
-    <div className="flex justify-between gap-3 py-2" title={title}>
-      <dt className="text-[var(--muted)]">{label}</dt>
-      <dd>{value && value !== t('common.unavailable') ? value : <UnavailableState label={value ?? t('common.unavailable')} />}</dd>
-    </div>
+    <DescriptionRow label={label} title={title}>
+      {value && value !== t('common.unavailable') ? value : <UnavailableState label={value ?? t('common.unavailable')} />}
+    </DescriptionRow>
   )
 }

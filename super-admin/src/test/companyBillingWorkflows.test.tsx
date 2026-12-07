@@ -132,7 +132,7 @@ it('filters billing records and distinguishes an empty history from no matches',
   expect(screen.getByTestId('payments-empty')).toHaveTextContent('No payment attempts for this company.')
 })
 
-it('sends only whole trial extensions from 1 to 365 days and disables enforcement once it is on', async () => {
+it('sends only whole trial extensions from 1 to 365 days and offers no enforcement switch once it is on', async () => {
   const calls = stub((call) => {
     if (call.url.endsWith('/features')) return Response.json({ data: { features: [] } })
     if (call.url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
@@ -149,7 +149,8 @@ it('sends only whole trial extensions from 1 to 365 days and disables enforcemen
   mount(<SubscriptionDetailPage />, '/subscriptions/7', '/subscriptions/:companyId')
   const days = await screen.findByTestId('extend-days')
   const extend = screen.getByTestId('extend-trial')
-  expect(screen.getByTestId('enable-enforcement')).toBeDisabled()
+  fireEvent.click(screen.getByRole('tab', { name: 'Manage' }))
+  expect(screen.queryByTestId('enable-enforcement')).toBeNull()
   expect(screen.getByTestId('enforcement-state')).toHaveTextContent('On')
 
   for (const value of ['0', '366', '7.5', '10oops', '', '-3']) {
@@ -223,4 +224,37 @@ it('shows the invoice each payment belongs to, using the server association', as
   expect(await within(await screen.findByTestId('payment-invoice-9')).findByRole('link', { name: 'SAAS-INV-0001' })).toHaveAttribute('href', '/subscriptions/7/invoices/1')
   expect(within(screen.getByTestId('payment-invoice-10')).getByRole('link', { name: 'Invoice 55' })).toHaveAttribute('href', '/subscriptions/7/invoices/55')
   expect(screen.getByTestId('payment-invoice-11')).toHaveTextContent('Not linked to an invoice')
+})
+
+it('offers no invoice, payment or plan change controls to a company without a subscription', async () => {
+  stub((call) => {
+    if (call.url.endsWith('/features')) return Response.json({ data: { features: [] } })
+    if (call.url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
+    if (call.url.endsWith('/subscription')) return Response.json({ data: { company: { id: 7, subscription_enforcement: false, subscription_onboarded_at: null }, access_type: 'none', subscription: null, entitlements: { feature_codes: [], limits: {} } } })
+    if (call.url.endsWith('/usage')) return Response.json({ data: { usage: {}, limits: {} } })
+    if (call.url.endsWith('/billing')) return Response.json({ data: { invoices: [], payments: [] } })
+    return Response.json({ data: { events: [] } })
+  })
+  mount(<SubscriptionDetailPage />, '/subscriptions/7', '/subscriptions/:companyId')
+  expect(await screen.findByTestId('enable-enforcement')).toBeInTheDocument()
+  expect(screen.queryByText('Issue invoice')).toBeNull()
+  expect(screen.queryByTestId('apply-plan-change')).toBeNull()
+  expect(screen.queryByTestId('suspend-subscription')).toBeNull()
+})
+
+it('lets a company whose free access was revoked start a trial or take a plan again', async () => {
+  stub((call) => {
+    if (call.url.endsWith('/features')) return Response.json({ data: { features: [] } })
+    if (call.url.endsWith('/plans')) return Response.json({ data: { plans: [] } })
+    if (call.url.endsWith('/subscription')) return Response.json({ data: { company: { id: 7, subscription_enforcement: true, subscription_onboarded_at: null }, access_type: 'cancelled', subscription: { id: 31, status: 'cancelled', is_complimentary: true, plan: null, plan_version: null }, entitlements: { feature_codes: [], limits: {} } } })
+    if (call.url.endsWith('/usage')) return Response.json({ data: { usage: {}, limits: {} } })
+    if (call.url.endsWith('/billing')) return Response.json({ data: { invoices: [], payments: [] } })
+    return Response.json({ data: { events: [] } })
+  })
+  mount(<SubscriptionDetailPage />, '/subscriptions/7', '/subscriptions/:companyId')
+  expect(await screen.findByText('Start trial')).toBeInTheDocument()
+  expect(screen.getByText('Assign plan')).toBeInTheDocument()
+  expect(screen.queryByText('Issue invoice')).toBeNull()
+  expect(screen.queryByTestId('cancel-subscription')).toBeNull()
+  expect(screen.queryByTestId('suspend-subscription')).toBeNull()
 })

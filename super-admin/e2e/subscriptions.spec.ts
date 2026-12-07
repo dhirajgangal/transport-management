@@ -47,6 +47,7 @@ function subscriptionBody(status = 'trial_active') {
     success: true,
     data: {
       company: { id: 7, subscription_enforcement: false, subscription_onboarded_at: null },
+      access_type: status === 'trial_active' ? 'trial' : status === 'suspended' ? 'suspended' : 'paid',
       subscription: {
         id: 12,
         company_id: 7,
@@ -211,6 +212,7 @@ async function install(page: Page) {
     },
   }))
   await page.route('**/api/v1/platform/saas/companies/7/billing', (route) => route.fulfill({ json: billing }))
+  await page.route('**/api/v1/platform/companies/7', (route) => route.fulfill({ json: { success: true, data: { company } } }))
   await page.route('**/api/v1/platform/saas/plans', (route) => route.fulfill({ json: { success: true, data: { plans: [] } } }))
   await page.route('**/api/v1/platform/saas/features', (route) => route.fulfill({
     json: {
@@ -236,13 +238,16 @@ test('subscription directory keeps company status separate and does not invent t
   await install(page)
   await page.goto('/subscriptions')
   await expect(page.getByRole('heading', { level: 1, name: 'Subscriptions' })).toBeVisible()
-  await expect(page.getByText('સબ્સ્ક્રિપ્શન')).toBeVisible()
+  // Only the selected language is shown.
+  await expect(page.getByText('સબ્સ્ક્રિપ્શન')).toHaveCount(0)
   await expect(page.getByTestId('subscription-total-active')).toContainText('0')
   await expect(page.getByTestId('subscription-total-trial')).toContainText('1')
   await expect(page.getByRole('link', { name: 'Foundation Transport' })).toBeVisible()
   await expect(page.getByText('Trial', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Growth')).toBeVisible()
-  await expect(page.getByText('2499.50')).toHaveCount(0)
+  // The price appears once, on its own row, and never as a directory total.
+  await expect(page.getByText('₹2,499.50')).toHaveCount(1)
+  await expect(page.getByTestId('subscription-total-active')).not.toContainText('₹')
   await shot(page, 'subscriptions-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'subscriptions-dark.png')
@@ -257,7 +262,8 @@ test('subscription directory keeps company status separate and does not invent t
   await noDocumentOverflow(page)
   const table = page.locator('.table-scroll').first()
   const widths = await table.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }))
-  expect(widths.scrollWidth).toBeGreaterThan(widths.clientWidth)
+  // Rows are cards on a phone, so the table does not scroll sideways.
+  expect(widths.scrollWidth).toBeLessThanOrEqual(widths.clientWidth + 1)
   await shot(page, 'subscriptions-390.png')
 })
 
@@ -273,20 +279,24 @@ test('subscription detail shows the stored snapshot, limits, and guarded actions
   })
   await page.goto('/subscriptions/7')
   await expect(page.getByRole('heading', { level: 1, name: 'Subscription 12' })).toBeVisible()
-  await expect(page.getByText('v2')).toBeVisible()
-  await expect(page.getByText('INR 2499.50').first()).toBeVisible()
+  await expect(page.getByText('v2').first()).toBeVisible()
+  await expect(page.getByText('₹2,499.50').first()).toBeVisible()
   await expect(page.getByTestId('usage-drivers')).toContainText('Unlimited')
   await expect(page.getByTestId('usage-users')).toContainText('Unknown')
   await expect(page.getByTestId('usage-storage')).toContainText('Over limit')
   await expect(page.getByTestId('usage-vehicles')).toContainText('Within limit')
   await expect(page.getByTestId('entitlement-fastag.sync.synthetic')).toContainText('Test only · on')
-  await expect(page.getByTestId('balance-unavailable')).toContainText('Unavailable')
-  await expect(page.getByRole('button', { name: 'Renew', exact: true })).toBeDisabled()
+  await expect(page.getByTestId('access-banner')).toContainText('Trial')
+  // No balance is invented: the page has no balance figure at all.
+  await expect(page.getByText('Balance due')).toHaveCount(0)
+  // A trial is not renewed, so no renewal control is drawn.
+  await expect(page.getByRole('button', { name: 'Renew', exact: true })).toHaveCount(0)
   await shot(page, 'subscription-detail-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'subscription-detail-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
 
+  await page.getByRole('tab', { name: 'Manage' }).click()
   await page.getByTestId('extend-days').fill('9')
   await page.getByTestId('extend-trial').click()
   await page.getByRole('button', { name: 'Confirm' }).click()
@@ -317,7 +327,7 @@ test('subscription detail shows the stored snapshot, limits, and guarded actions
   }))
   await page.route('**/api/v1/platform/saas/companies/7/subscription', (route) => route.fulfill({ json: subscriptionBody('active') }))
   await page.reload()
-  await expect(page.getByTestId('reactivate-subscription')).toBeDisabled()
+  await expect(page.getByTestId('reactivate-subscription')).toHaveCount(0)
   await page.getByTestId('suspend-subscription').click()
   await page.getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByRole('alert')).toContainText('Trial extension only allowed for trial states.')
@@ -335,22 +345,22 @@ test('billing keeps decimal strings and labels synthetic payments', async ({ pag
   await install(page)
   await page.goto('/subscriptions/7/billing')
   await expect(page.getByRole('heading', { level: 1, name: 'SaaS invoices' })).toBeVisible()
-  await expect(page.getByTestId('invoice-total-18')).toContainText('2499.50')
-  await expect(page.getByTestId('payment-amount-3')).toContainText('2499.50')
+  await expect(page.getByTestId('invoice-total-18')).toContainText('₹2,499.50')
+  await expect(page.getByTestId('payment-amount-3')).toContainText('₹2,499.50')
   await expect(page.getByTestId('synthetic-payment')).toBeVisible()
   await expect(page.getByText('do-not-render-payload')).toHaveCount(0)
   await expect(page.getByText('do-not-render-token')).toHaveCount(0)
-  // Payments are recorded on an invoice, and the list has no export.
+  // Payments are recorded on an invoice, and the list offers no export.
+  await expect(page.getByRole('button', { name: /export/i })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
-  await expect(page.getByText('Export is not available.')).toBeVisible()
   await shot(page, 'billing-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'billing-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
   await page.getByRole('link', { name: 'SAAS-INV-0108' }).click()
-  await expect(page.getByTestId('invoice-total')).toContainText('2499.50')
-  await expect(page.getByText('INR 2400.00')).toBeVisible()
-  await expect(page.getByText('INR 99.50')).toBeVisible()
+  await expect(page.getByTestId('invoice-total')).toContainText('₹2,499.50')
+  await expect(page.getByText('₹2,400.00')).toBeVisible()
+  await expect(page.getByText('₹99.50')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Record payment' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Download invoice' })).toBeEnabled()
   await shot(page, 'invoice-detail-light.png')
@@ -372,12 +382,11 @@ test('audit log is read-only and redacts secrets', async ({ page }) => {
   await expect(page.getByText('do-not-render-secret')).toHaveCount(0)
   await expect(page.getByText('127.0.0.1')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Export/ })).toHaveCount(0)
-  await expect(page.getByText('Export is not available.')).toBeVisible()
   await shot(page, 'audit-light.png')
   await page.getByTestId('theme-switch').selectOption('dark')
   await shot(page, 'audit-dark.png')
   await page.getByTestId('theme-switch').selectOption('light')
-  await page.getByRole('link', { name: 'saas.subscription.trial_extended' }).click()
+  await page.getByRole('link', { name: 'Subscription: trial extended' }).click()
   await expect(page.getByTestId('audit-detail')).toContainText('[redacted]')
   await expect(page.getByText('This event cannot be edited or deleted.')).toBeVisible()
   await shot(page, 'audit-event-light.png')

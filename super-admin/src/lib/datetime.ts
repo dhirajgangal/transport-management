@@ -25,3 +25,9 @@ export function formatBusinessDate(value: string | null | undefined, locale: str
   const tag = locale === 'hi' || locale === 'gu' ? zones[locale] : zones.en
   return new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
 }
+
+/** The calendar day in Asia/Kolkata as YYYY-MM-DD, the form a date input uses. */
+export function businessDay(value: Date): string {
+  if (Number.isNaN(value.getTime())) return ''
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(value)
+}

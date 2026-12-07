@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiRequestError } from '@/api/errors'
 import { acceptInvitation, inspectInvitation } from '@/api/platformUsers'
-import { Button, FieldError, Skeleton, TextField } from '@/components/ui'
+import { Alert, Button, Field, FieldError, Skeleton, TextField } from '@/components/ui'
 import { AuthPanel } from '@/features/auth/AuthPanel'
 import { formatKolkata } from '@/lib/datetime'
 
@@ -39,25 +39,25 @@ export function AcceptInvitationPage() {
   const short = password !== '' && password.length < MINIMUM
   const different = confirmation !== '' && confirmation !== password
   const ready = password.length >= MINIMUM && confirmation === password
-  const signIn = <Link className="mt-6 inline-block font-semibold text-primary" to="/login">{t('team.accept.signIn')}</Link>
+  const signIn = <Link className="mt-4 inline-block text-sm font-semibold text-link hover:underline" to="/login">{t('team.accept.signIn')}</Link>
 
   return (
     <AuthPanel>
-      <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">{t('auth.secureEyebrow')}</p>
-      <h1 className="page-title mt-2 text-[var(--ink)]">{t('team.accept.title')}</h1>
+      <p className="text-2xs font-semibold tracking-[0.14em] text-link uppercase">{t('auth.secureEyebrow')}</p>
+      <h1 className="mt-1.5 text-title font-bold">{t('team.accept.title')}</h1>
       {accept.isSuccess ? (
         <>
-          <p role="status" className="mt-4 text-sm">{t('team.accept.done')}</p>
+          <Alert tone="ok" className="mt-4">{t('team.accept.done')}</Alert>
           {signIn}
         </>
       ) : token === '' ? (
         <>
-          <p role="alert" className="mt-4 text-sm">{t('errors.codes.invitation_invalid')}</p>
+          <Alert tone="bad" className="mt-4">{t('errors.codes.invitation_invalid')}</Alert>
           {signIn}
         </>
       ) : invitation.isError ? (
         <>
-          <p role="alert" className="mt-4 text-sm">{errorText(invitation.error)}</p>
+          <Alert tone="bad" className="mt-4">{errorText(invitation.error)}</Alert>
           {signIn}
         </>
       ) : !invitation.data ? (
@@ -72,22 +72,22 @@ export function AcceptInvitationPage() {
           }}
           noValidate
         >
-          <p className="mt-2 text-sm text-[var(--muted)]">{t('team.accept.help', { name: invitation.data.name, role: t(`roles.${invitation.data.platform_role}`) })}</p>
-          <p className="mt-1 text-sm text-[var(--muted)]">{t('team.expires')}: {formatKolkata(invitation.data.expires_at, i18n.language)}</p>
-          <label className="mt-6 block text-sm font-medium">{t('team.email')}
-            <TextField className="mt-2 py-3" readOnly autoComplete="username" value={invitation.data.email} />
-          </label>
-          <label className="mt-4 block text-sm font-medium">{t('team.accept.password')}
-            <TextField className="mt-2 py-3" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-          </label>
+          <p className="mt-2 text-sm text-muted">{t('team.accept.help', { name: invitation.data.name, role: t(`roles.${invitation.data.platform_role}`) })}</p>
+          <p className="mt-1 text-sm text-muted">{t('team.expires')}: {formatKolkata(invitation.data.expires_at, i18n.language)}</p>
+          <Field label={t('team.email')} className="mt-5">
+            <TextField className="h-control-lg" readOnly autoComplete="username" value={invitation.data.email} />
+          </Field>
+          <Field label={t('team.accept.password')} required className="mt-3">
+            <TextField className="h-control-lg" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          </Field>
           <FieldError>{short ? t('team.accept.short', { count: MINIMUM }) : undefined}</FieldError>
-          <label className="mt-4 block text-sm font-medium">{t('team.accept.confirm')}
-            <TextField className="mt-2 py-3" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
-          </label>
+          <Field label={t('team.accept.confirm')} required className="mt-3">
+            <TextField className="h-control-lg" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+          </Field>
           <FieldError>{different ? t('team.accept.mismatch') : undefined}</FieldError>
           {accept.isError ? <FieldError>{errorText(accept.error)}</FieldError> : null}
-          <p className="mt-3 text-sm text-[var(--muted)]">{t('team.accept.mfaNext')}</p>
-          <Button className="mt-6 h-11 w-full" type="submit" disabled={!ready || accept.isPending}>{t('team.accept.submit')}</Button>
+          <p className="mt-3 text-sm text-muted">{t('team.accept.mfaNext')}</p>
+          <Button className="mt-5 w-full" size="lg" type="submit" loading={accept.isPending} disabled={!ready}>{t('team.accept.submit')}</Button>
         </form>
       )}
     </AuthPanel>

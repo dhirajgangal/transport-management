@@ -24,6 +24,7 @@ async function signedIn(page: import('@playwright/test').Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
   await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
+  await page.route('**/api/v1/platform/audit-events**', (route) => route.fulfill({ json: { success: true, data: { audit_events: [] }, meta: { page: 1, per_page: 25, total: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) => route.fulfill({ json: session }))
   await page.route('**/api/v1/health', (route) =>
     route.fulfill({
@@ -111,8 +112,10 @@ test('protected shell, unavailable metrics, and blocked action', async ({ page }
   await page.screenshot({ path: 'e2e/screenshots/dashboard-light-desktop.png', fullPage: true })
   await page.getByTestId('theme-switch').selectOption('dark')
   await page.screenshot({ path: 'e2e/screenshots/dashboard-dark-desktop.png', fullPage: true })
+  await page.getByRole('button', { name: 'Coming soon' }).click()
   await page.getByRole('link', { name: 'FASTag providers' }).click()
-  await expect(page.getByRole('button', { name: 'Blocked' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Go to overview' })).toBeVisible()
+  await expect(page.locator('main').getByRole('button', { name: /blocked|later phase/i })).toHaveCount(0)
   await page.screenshot({ path: 'e2e/screenshots/blocked-fastag.png', fullPage: true })
 })
 
@@ -130,6 +133,7 @@ test('logged-out visit to companies returns to login', async ({ page }) => {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
   await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
+  await page.route('**/api/v1/platform/audit-events**', (route) => route.fulfill({ json: { success: true, data: { audit_events: [] }, meta: { page: 1, per_page: 25, total: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({ status: 401, json: { success: false, error: { code: 'unauthenticated', message: 'Authentication required.' } } }),
   )
@@ -141,6 +145,7 @@ test('non-platform session is access denied', async ({ page }) => {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: session.data.user } } }))
   await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
+  await page.route('**/api/v1/platform/audit-events**', (route) => route.fulfill({ json: { success: true, data: { audit_events: [] }, meta: { page: 1, per_page: 25, total: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({
       json: {

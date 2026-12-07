@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { decimalText } from '@/lib/decimal'
+import { decimalText, formatMoney } from '@/lib/decimal'
 
 export function DecimalValue({ value, currency }: { value: string | null | undefined; currency?: string | null }) {
   const { t } = useTranslation()
@@ -9,7 +9,7 @@ export function DecimalValue({ value, currency }: { value: string | null | undef
   }
   return (
     <span className="tabular-nums" data-testid="decimal-value">
-      {currency ? `${currency} ${shown.text}` : shown.text}
+      {formatMoney(shown.text, currency)}
     </span>
   )
 }

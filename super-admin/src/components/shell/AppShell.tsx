@@ -1,138 +1,102 @@
-import { useMutation } from '@tanstack/react-query'
-import { endSession } from '@/features/auth/sessionBoundary'
-import { useRef, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity,
   Bell,
   Building2,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
+  Clock3,
   CreditCard,
   FileBarChart,
   HeartPulse,
+  Languages,
   Layers,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
   Menu,
+  Monitor,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radio,
   Settings,
   Shield,
+  Sun,
   Truck,
-  UserRound,
   Users,
   Wallet,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useLocation } from 'react-router'
-import type { LucideIcon } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { notificationUnread } from '@/api/inbox'
 import { logout, updatePreferences } from '@/api/session'
-import { Button, ErrorState } from '@/components/ui'
-import { NotificationBell, PageFooter } from '@/components/platform'
-import { useUi, type LocaleChoice, type ThemeChoice } from '@/state/ui'
+import { Brand } from '@/components/Brand'
+import { Drawer, DropdownMenu } from '@/components/overlays'
+import { useCardTables } from '@/components/useCardTables'
+import { breadcrumbs, type Crumb } from '@/components/shell/breadcrumbs'
+import { useCrumbStore } from '@/components/shell/crumbName'
+import { ErrorState, IconButton } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
+import { endSession } from '@/features/auth/sessionBoundary'
 import { cn } from '@/lib/cn'
+import { useUi, type LocaleChoice, type ThemeChoice } from '@/state/ui'
 
-type NavItem = {
-  to: string
-  label: string
-  state: 'ready' | 'phase8' | 'blocked'
-}
+type NavItem = { to: string; label: string; icon: LucideIcon; status?: 'nav.later' | 'nav.blocked' }
 
 const groups: { label: string; items: NavItem[] }[] = [
   {
-    label: 'common.workspace',
+    label: 'nav.groupCustomers',
     items: [
-      { to: '/', label: 'nav.dashboard', state: 'ready' },
-      { to: '/companies', label: 'nav.companies', state: 'ready' },
-      { to: '/subscriptions', label: 'nav.subscriptions', state: 'ready' },
-      { to: '/plans', label: 'nav.plans', state: 'ready' },
-      { to: '/features', label: 'nav.features', state: 'ready' },
-      { to: '/billing', label: 'nav.billing', state: 'ready' },
+      { to: '/', label: 'nav.dashboard', icon: LayoutDashboard },
+      { to: '/companies', label: 'nav.companies', icon: Building2 },
+      { to: '/subscriptions', label: 'nav.subscriptions', icon: CreditCard },
     ],
   },
   {
-    label: 'common.governance',
+    label: 'nav.groupCommercial',
     items: [
-      { to: '/users', label: 'nav.usersRoles', state: 'ready' },
-      { to: '/profile', label: 'nav.profile', state: 'ready' },
-      { to: '/later/fleet-analytics', label: 'nav.fleetAnalytics', state: 'phase8' },
-      { to: '/blocked/integration-health', label: 'nav.integrationHealth', state: 'blocked' },
-      { to: '/reports', label: 'nav.reports', state: 'ready' },
+      { to: '/plans', label: 'nav.plans', icon: ClipboardList },
+      { to: '/features', label: 'nav.features', icon: Layers },
+      { to: '/billing', label: 'nav.billing', icon: Wallet },
     ],
   },
   {
-    label: 'common.service',
+    label: 'nav.groupService',
     items: [
-      { to: '/support', label: 'nav.supportAccess', state: 'ready' },
-      { to: '/notifications', label: 'nav.notifications', state: 'ready' },
-      { to: '/audit', label: 'nav.audit', state: 'ready' },
-      { to: '/settings', label: 'nav.settings', state: 'ready' },
-      { to: '/blocked/fastag-providers', label: 'nav.fastagProviders', state: 'blocked' },
-      { to: '/blocked/gps-retention', label: 'nav.gpsRetention', state: 'blocked' },
+      { to: '/reports', label: 'nav.reports', icon: FileBarChart },
+      { to: '/support', label: 'nav.supportAccess', icon: LifeBuoy },
+      { to: '/notifications', label: 'nav.notifications', icon: Bell },
+    ],
+  },
+  {
+    label: 'nav.groupAdministration',
+    items: [
+      { to: '/users', label: 'nav.usersRoles', icon: Users },
+      { to: '/audit', label: 'nav.audit', icon: Shield },
+      { to: '/settings', label: 'nav.settings', icon: Settings },
     ],
   },
 ]
 
-const icons: Record<string, LucideIcon> = {
-  '/': LayoutDashboard,
-  '/companies': Building2,
-  '/subscriptions': CreditCard,
-  '/later/subscriptions': CreditCard,
-  '/plans': ClipboardList,
-  '/features': Layers,
-  '/billing': Wallet,
-  '/blocked/payment-providers': Wallet,
-  '/users': Users,
-  '/later/users-roles': Users,
-  '/profile': UserRound,
-  '/later/fleet-analytics': Truck,
-  '/blocked/integration-health': HeartPulse,
-  '/reports': FileBarChart,
-  '/later/reports': FileBarChart,
-  '/support': LifeBuoy,
-  '/notifications': Bell,
-  '/audit': Shield,
-  '/later/audit': Shield,
-  '/settings': Settings,
-  '/blocked/fastag-providers': Radio,
-  '/blocked/gps-retention': Activity,
-}
+const comingSoon: NavItem[] = [
+  { to: '/later/fleet-analytics', label: 'nav.fleetAnalytics', icon: Truck, status: 'nav.later' },
+  { to: '/blocked/integration-health', label: 'nav.integrationHealth', icon: HeartPulse, status: 'nav.blocked' },
+  { to: '/blocked/fastag-providers', label: 'nav.fastagProviders', icon: Radio, status: 'nav.blocked' },
+  { to: '/blocked/gps-retention', label: 'nav.gpsRetention', icon: Activity, status: 'nav.blocked' },
+]
 
-const crumbs: Record<string, string> = {
-  '/': 'nav.dashboard',
-  '/companies': 'nav.companies',
-  '/plans': 'nav.plans',
-  '/features': 'nav.features',
-  '/settings': 'nav.settings',
-  '/notifications': 'nav.notifications',
-  '/support': 'nav.supportAccess',
-  '/profile': 'nav.profile',
-  '/subscriptions': 'nav.subscriptions',
-  '/billing': 'nav.billing',
-  '/reports': 'nav.reports',
-  '/audit': 'nav.audit',
-  '/users': 'nav.usersRoles',
-}
-
-function SidebarLink({
-  item,
-  label,
-  status,
-  collapsed,
-  onNavigate,
-}: {
-  item: NavItem
-  label: string
-  status: string | null
-  collapsed: boolean
-  onNavigate: () => void
-}) {
+function SidebarLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate: () => void }) {
+  const { t } = useTranslation()
   const labelRef = useRef<HTMLSpanElement>(null)
   const [tip, setTip] = useState<{ top: number; left: number; align: 'left' | 'right' } | null>(null)
-  const Icon = icons[item.to] ?? LayoutDashboard
+  const label = t(item.label)
+  const Icon = item.icon
   const tipId = `nav-tip-${item.to.replace(/[^a-z0-9]+/gi, '-')}`
 
   function show(current: HTMLElement) {
@@ -141,11 +105,7 @@ function SidebarLink({
     if (!clipped) return
     const rect = current.getBoundingClientRect()
     const preferRight = rect.right + 180 < window.innerWidth
-    setTip({
-      top: rect.top + rect.height / 2,
-      left: preferRight ? rect.right + 8 : rect.left - 8,
-      align: preferRight ? 'left' : 'right',
-    })
+    setTip({ top: rect.top + rect.height / 2, left: preferRight ? rect.right + 8 : rect.left - 8, align: preferRight ? 'left' : 'right' })
   }
 
   return (
@@ -159,39 +119,87 @@ function SidebarLink({
         onMouseLeave={() => setTip(null)}
         onFocus={(event) => show(event.currentTarget)}
         onBlur={() => setTip(null)}
-        className={({ isActive }) =>
-          cn(
-            'flex items-center gap-3 rounded-[9px] px-3 py-[9px] text-[13px] font-medium text-[var(--sidebar-ink)]',
-            isActive ? 'bg-primary text-white' : 'hover:bg-white/10',
-          )
-        }
+        className={({ isActive }) => cn(
+          'relative flex min-h-control items-center gap-2.5 rounded-control px-2.5 py-1 text-sm font-medium',
+          collapsed && 'justify-center px-0',
+          isActive
+            ? 'brand-active text-white [&_span]:text-white'
+            : 'text-sidebar-ink hover:bg-white/7 hover:text-white',
+          item.status && !isActive && 'text-sidebar-muted',
+        )}
       >
-        <Icon aria-hidden="true" size={18} className="shrink-0" />
+        <Icon aria-hidden="true" className="size-4 shrink-0" />
         {collapsed ? <span className="sr-only">{label}</span> : (
-          <span className="min-w-0 flex-1">
-            <span ref={labelRef} data-nav-label className="block truncate leading-tight">{label}</span>
-            {status ? (
-              <span className="block text-[10px] tracking-wide text-[#9fb4d0] uppercase">{status}</span>
-            ) : null}
+          // The status sits under the label so that long names keep the full width.
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span ref={labelRef} data-nav-label className="block truncate">{label}</span>
+            {item.status ? <span className="block text-[10px] leading-3.5 font-normal text-sidebar-muted">{t(item.status)}</span> : null}
           </span>
         )}
-        {collapsed ? null : <ChevronRight aria-hidden="true" size={14} className="shrink-0 opacity-60" />}
       </NavLink>
       {tip ? createPortal(
         <span
           id={tipId}
           role="tooltip"
           style={{ top: tip.top, left: tip.left }}
-          className={cn(
-            'pointer-events-none fixed z-50 max-w-xs -translate-y-1/2 rounded-md bg-[#0a1d36] px-2 py-1 text-xs text-white shadow',
-            tip.align === 'right' && '-translate-x-full',
-          )}
+          className={cn('pointer-events-none fixed z-(--z-popover) max-w-xs -translate-y-1/2 rounded-control border border-white/10 bg-sidebar px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white shadow-overlay', tip.align === 'right' && '-translate-x-full')}
         >
+          <span aria-hidden="true" className={cn('absolute top-1/2 size-2 -translate-y-1/2 rotate-45 bg-sidebar', tip.align === 'right' ? '-right-1' : '-left-1')} />
           {label}
+          {item.status ? <span className="ml-1.5 font-normal text-sidebar-muted">{t(item.status)}</span> : null}
         </span>,
         document.body,
       ) : null}
     </>
+  )
+}
+
+/** Closed until asked for, except while one of its screens is open. */
+function ComingSoon({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
+  const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const open = chosen ?? comingSoon.some((item) => item.to === pathname)
+  return (
+    <div className="border-t border-white/10 pt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={collapsed ? t('nav.groupUnavailable') : undefined}
+        title={collapsed ? t('nav.groupUnavailable') : undefined}
+        onClick={() => setChosen(!open)}
+        className={cn('flex min-h-control w-full items-center gap-2 rounded-control px-2.5 text-[10px] font-semibold tracking-[0.12em] text-sidebar-muted uppercase hover:bg-white/7 hover:text-white', collapsed && 'justify-center px-0')}
+      >
+        {collapsed ? <Clock3 aria-hidden="true" className="size-4" /> : <span className="flex-1 text-left">{t('nav.groupUnavailable')}</span>}
+        {collapsed ? null : <ChevronDown aria-hidden="true" className={cn('size-3.5 transition-transform', open && 'rotate-180')} />}
+      </button>
+      {open ? (
+        <div className="mt-0.5 flex flex-col gap-0.5">
+          {comingSoon.map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <nav aria-label={t('common.menu')} className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      {groups.map((group) => (
+        <div key={group.label}>
+          {collapsed ? (
+            <p className="mx-2 mb-2 border-t border-white/10"><span className="sr-only">{t(group.label)}</span></p>
+          ) : (
+            <p className="mb-1 px-2.5 text-[10px] font-semibold tracking-[0.12em] text-sidebar-muted uppercase">{t(group.label)}</p>
+          )}
+          <div className="flex flex-col gap-0.5">
+            {group.items.map((item) => <SidebarLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
+          </div>
+        </div>
+      ))}
+      <ComingSoon collapsed={collapsed} onNavigate={onNavigate} />
+    </nav>
   )
 }
 
@@ -201,12 +209,57 @@ function initials(name: string | undefined): string {
   return parts.slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('')
 }
 
+function NotificationBell() {
+  const { t } = useTranslation()
+  const unread = useQuery({ queryKey: ['platform-notification-count'], queryFn: ({ signal }) => notificationUnread(signal) })
+  const count = unread.data?.data.unread_count ?? 0
+  return (
+    <Link to="/notifications" aria-label={t('notifications.title')} className="relative grid size-control shrink-0 place-items-center rounded-control border border-line text-muted hover:border-line-strong hover:bg-hover hover:text-ink">
+      <Bell aria-hidden="true" className="size-4" />
+      {count > 0 ? <span className="absolute top-1 right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">{count}</span> : null}
+    </Link>
+  )
+}
+
+/** The account whose saved theme has been applied; later choices are the person's own. */
+let themeAppliedFor: number | null = null
+
+const headerSelect = 'h-control appearance-none rounded-control border border-line bg-surface pr-6 pl-7 text-xs font-medium hover:border-line-strong hover:bg-hover disabled:opacity-50'
+
+function HeaderSelect({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <Icon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted" />
+      {children}
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 text-muted" />
+    </span>
+  )
+}
+
 export function AppShell() {
   const { t, i18n } = useTranslation()
   const location = useLocation()
   const session = useSession()
   const { sidebarCollapsed, toggleSidebar, mobileNavOpen, setMobileNavOpen, theme, setTheme, setLocale } = useUi()
-  const crumbKey = Object.keys(crumbs).find((path) => (path === '/' ? location.pathname === '/' : location.pathname.startsWith(path)))
+  const column = useRef<HTMLDivElement>(null)
+  const recordName = useCrumbStore((state) => state.name)
+  const trail = breadcrumbs(location.pathname)
+  const crumbText = (crumb: Crumb) => crumb.label === 'crumbs.record' && recordName ? recordName : t(crumb.label, { ...crumb.params })
+  const user = session.data?.user
+  useCardTables()
+
+  const accountId = user?.id
+  const accountTheme = user?.preferred_theme
+  useEffect(() => {
+    if (!accountId || themeAppliedFor === accountId) return
+    themeAppliedFor = accountId
+    if (accountTheme) setTheme(accountTheme)
+  }, [accountId, accountTheme, setTheme])
+
+  // A new page starts at the top, as a full page load would.
+  useEffect(() => {
+    if (column.current) column.current.scrollTop = 0
+  }, [location.pathname])
 
   const localeSave = useMutation({ mutationFn: (locale: LocaleChoice) => updatePreferences({ locale }) })
   const themeSave = useMutation({ mutationFn: (preferred_theme: ThemeChoice) => updatePreferences({ preferred_theme }) })
@@ -222,138 +275,90 @@ export function AppShell() {
     themeSave.mutate(next)
   }
 
-  const nav = (
-    <nav aria-label={t('common.menu')} className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-      {groups.map((group) => (
-        <div key={group.label}>
-          <p className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] text-[#7f9abb] uppercase">
-            {sidebarCollapsed ? <span className="sr-only">{t(group.label)}</span> : t(group.label)}
-          </p>
-          <div className="flex flex-col gap-0.5">
-            {group.items.map((item) => (
-              <SidebarLink
-                key={item.to}
-                item={item}
-                label={t(item.label)}
-                status={item.state === 'ready' ? null : item.state === 'blocked' ? t('nav.blocked') : t('nav.later')}
-                collapsed={sidebarCollapsed}
-                onNavigate={() => setMobileNavOpen(false)}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-    </nav>
-  )
-
-  const brand = (
-    <div className={cn('flex items-center gap-2.5 px-2', sidebarCollapsed && 'justify-center px-0')}>
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-primary text-white">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z" />
-          <circle cx="7" cy="17.5" r="1.6" fill="currentColor" stroke="none" />
-          <circle cx="17" cy="17.5" r="1.6" fill="currentColor" stroke="none" />
-        </svg>
-      </span>
-      {sidebarCollapsed ? null : (
-        <div>
-          <div className="text-[23px] leading-none font-extrabold tracking-[-0.8px] text-white">
-            Transport<span className="text-[#59b9ff]">Pro</span>
-          </div>
-          <div className="mt-1 text-[10px] tracking-[0.16em] text-[#9fb4d0] uppercase">{t('common.superAdmin')}</div>
-        </div>
-      )}
-    </div>
-  )
+  const closeMobile = () => setMobileNavOpen(false)
+  const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
 
   return (
     <div className="grid min-h-screen w-full grid-cols-[minmax(0,1fr)] md:h-dvh md:grid-cols-[auto_minmax(0,1fr)] md:overflow-hidden">
-      <aside
-        className={cn(
-          'hidden h-dvh flex-col overflow-hidden bg-[linear-gradient(160deg,#10294a,#0a1d36)] py-5 text-[var(--sidebar-ink)] md:flex',
-          sidebarCollapsed ? 'w-16 px-2' : 'w-[242px] px-4',
-        )}
-      >
-        {brand}
-        <div className="mt-6 flex min-h-0 flex-1 flex-col">{nav}</div>
-        {sidebarCollapsed ? null : (
-          <div className="mt-4 border-t border-white/10 pt-4 text-xs">
-            <p className="font-semibold text-white">{t('common.workspaceFoot')}</p>
-            <p className="mt-1 text-[#a3bddc]">{t('common.restricted')}</p>
-          </div>
-        )}
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-toast) focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-link focus:shadow-overlay">{t('common.skipToContent')}</a>
+      <aside className={cn('hidden h-dvh flex-col overflow-hidden brand-sidebar bg-sidebar py-4 text-sidebar-ink md:flex', sidebarCollapsed ? 'w-sidebar-collapsed px-2' : 'w-sidebar px-3')}>
+        <Brand collapsed={sidebarCollapsed} className={cn('mb-4', !sidebarCollapsed && 'px-1.5')} />
+        <Navigation collapsed={sidebarCollapsed} onNavigate={closeMobile} />
+        {sidebarCollapsed ? null : <p className="mt-3 border-t border-white/10 px-2.5 pt-3 text-2xs text-sidebar-muted">{t('common.restricted')}</p>}
       </aside>
-      {mobileNavOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button className="absolute inset-0 bg-black/40" aria-label={t('common.close')} onClick={() => setMobileNavOpen(false)} />
-          <div data-testid="mobile-nav" className="sidebar-scroll relative flex h-dvh w-[242px] flex-col overflow-y-auto bg-[linear-gradient(160deg,#10294a,#0a1d36)] px-4 py-5 text-[var(--sidebar-ink)]">
-            <div className="mb-4 flex items-start justify-between">
-              {brand}
-              <Button tone="ghost" type="button" className="text-white" onClick={() => setMobileNavOpen(false)} aria-label={t('common.close')}>
-                <X size={18} />
-              </Button>
-            </div>
-            {nav}
-          </div>
+
+      <Drawer open={mobileNavOpen} label={t('common.menu')} onClose={closeMobile} testId="mobile-nav" className="sidebar-scroll w-sidebar overflow-y-auto brand-sidebar bg-sidebar px-3 py-4 text-sidebar-ink md:hidden">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <Brand className="px-1.5" />
+          <button type="button" aria-label={t('common.close')} onClick={closeMobile} className="grid size-control shrink-0 place-items-center rounded-control text-white hover:bg-white/10">
+            <X aria-hidden="true" className="size-4" />
+          </button>
         </div>
-      ) : null}
-      <div className="w-full min-w-0 max-w-full md:overflow-y-auto">
-        <header className="flex min-h-16 flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-4 py-2 md:px-7">
-          <Button tone="ghost" type="button" className="md:hidden" aria-label={t('common.menu')} onClick={() => setMobileNavOpen(true)}>
-            <Menu size={18} />
-          </Button>
-          <Button tone="ghost" type="button" className="hidden md:inline-flex" aria-label={t('common.menu')} onClick={toggleSidebar}>
-            <Menu size={18} />
-          </Button>
-          <p className="hidden min-w-0 truncate text-[12px] text-[var(--muted)] sm:block">
-            {t('common.platform')}
-            <span className="px-2">/</span>
-            <strong className="font-semibold text-[var(--ink)]">{crumbKey ? t(crumbs[crumbKey]) : t('common.superAdmin')}</strong>
-          </p>
-          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <Navigation collapsed={false} onNavigate={closeMobile} />
+      </Drawer>
+
+      <div ref={column} data-scroll-root className="w-full max-w-full min-w-0 md:overflow-y-auto">
+        <header className="sticky top-0 z-(--z-header) flex min-h-header items-center gap-1.5 border-b border-line bg-surface px-3 sm:gap-2 md:px-5">
+          <IconButton label={t('common.menu')} className="md:hidden" onClick={() => setMobileNavOpen(true)}>
+            <Menu aria-hidden="true" className="size-[18px]" />
+          </IconButton>
+          <IconButton label={t('common.menu')} className="hidden md:inline-flex" aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
+            {sidebarCollapsed ? <PanelLeftOpen aria-hidden="true" className="size-[18px]" /> : <PanelLeftClose aria-hidden="true" className="size-[18px]" />}
+          </IconButton>
+          <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-muted lg:flex" data-testid="breadcrumbs">
+            <span className="hidden lg:inline">{t('common.platform')}</span>
+            {trail.map((crumb, index) => (
+              <Fragment key={`${crumb.label}-${index}`}>
+                <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0', index === 0 && 'hidden lg:block')} />
+                {crumb.to
+                  ? <Link className="hover:text-link hover:underline" to={crumb.to}>{crumbText(crumb)}</Link>
+                  : <span className={cn('truncate', index === trail.length - 1 && 'font-semibold text-ink')} aria-current={index === trail.length - 1 ? 'page' : undefined}>{crumbText(crumb)}</span>}
+              </Fragment>
+            ))}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <HeaderSelect icon={ThemeIcon}>
+              <select data-testid="theme-switch" aria-label={t('common.theme')} className={cn(headerSelect, 'w-[5.5rem] sm:w-28')} disabled={themeSave.isPending} value={theme} onChange={(event) => onTheme(event.target.value as ThemeChoice)}>
+                <option value="light">{t('common.light')}</option>
+                <option value="dark">{t('common.dark')}</option>
+                <option value="system">{t('common.system')}</option>
+              </select>
+            </HeaderSelect>
+            <HeaderSelect icon={Languages}>
+              <select data-testid="language-switch" aria-label={t('common.language')} className={cn(headerSelect, 'w-20')} disabled={localeSave.isPending} value={i18n.language} onChange={(event) => onLocale(event.target.value as LocaleChoice)}>
+                <option value="en">EN</option>
+                <option value="hi">HI</option>
+                <option value="gu">GU</option>
+              </select>
+            </HeaderSelect>
             <NotificationBell />
-            <select
-              data-testid="theme-switch"
-              aria-label={t('common.theme')}
-              className="h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
-              disabled={themeSave.isPending}
-              value={theme}
-              onChange={(event) => void onTheme(event.target.value as ThemeChoice)}
-            >
-              <option value="light">{t('common.light')}</option>
-              <option value="dark">{t('common.dark')}</option>
-              <option value="system">{t('common.system')}</option>
-            </select>
-            <select
-              data-testid="language-switch"
-              aria-label={t('common.language')}
-              className="h-9 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
-              disabled={localeSave.isPending}
-              value={i18n.language}
-              onChange={(event) => void onLocale(event.target.value as LocaleChoice)}
-            >
-              <option value="en">EN</option>
-              <option value="hi">HI</option>
-              <option value="gu">GU</option>
-            </select>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#dbeafe] text-xs font-semibold text-primary" aria-hidden="true">
-              {initials(session.data?.user.name)}
-            </span>
-            <span className="hidden text-[12px] leading-tight sm:block">
-              <span className="block font-bold">{session.data?.user.name}</span>
-              <span className="block text-[10px] text-[var(--muted)]" data-testid="header-role">{session.data?.user.platform_role ? t(`roles.${session.data.user.platform_role}`) : t('common.unknown')}</span>
-            </span>
-            <Button tone="ghost" type="button" className="text-[var(--ink)]" onClick={() => void endSession(logout)}>
-              <LogOut size={16} />
-              {t('common.logout')}
-            </Button>
+            <DropdownMenu
+              header={<><p className="font-semibold">{user?.name}</p><p className="text-xs text-muted">{user?.email}</p></>}
+              items={[
+                { label: t('nav.profile'), to: '/profile' },
+                ...(user?.platform_role === 'super_admin' ? [{ label: t('security.manageSessions'), to: `/users/sessions?user=${user.id}` }] : []),
+                { label: t('common.logout'), onSelect: () => void endSession(logout) },
+              ]}
+              trigger={(
+                <button type="button" aria-label={t('nav.profile')} className="flex h-control items-center gap-2 rounded-control border border-transparent px-1 text-left hover:border-line hover:bg-hover lg:pr-2">
+                  <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-info-soft text-2xs font-bold text-info">{initials(user?.name)}</span>
+                  <span className="hidden max-w-36 leading-tight lg:block">
+                    <span className="block truncate text-xs font-semibold">{user?.name}</span>
+                    <span className="block truncate text-2xs text-muted" data-testid="header-role">{user?.platform_role ? t(`roles.${user.platform_role}`) : t('common.unknown')}</span>
+                  </span>
+                </button>
+              )}
+            />
+            <IconButton label={t('common.logout')} className="border border-line text-ink" onClick={() => void endSession(logout)}>
+              <LogOut aria-hidden="true" className="size-4" />
+            </IconButton>
           </div>
         </header>
-        <main className="min-w-0 max-w-full overflow-x-auto px-4 py-5 md:px-[30px] md:py-5">
-          {themeSave.isError && <ErrorState message={t('common.themeUnsaved')} retryLabel={t('common.retry')} onRetry={() => themeSave.mutate(themeSave.variables)} />}
-          {localeSave.isError && <ErrorState message={t('common.localeUnsaved')} retryLabel={t('common.retry')} onRetry={() => localeSave.mutate(localeSave.variables)} />}
+        <main id="content" tabIndex={-1} className="mx-auto w-full max-w-content min-w-0 px-3 py-4 md:px-5">
+          {themeSave.isError ? <div className="mb-4"><ErrorState message={t('common.themeUnsaved')} retryLabel={t('common.retry')} onRetry={() => themeSave.mutate(themeSave.variables)} /></div> : null}
+          {localeSave.isError ? <div className="mb-4"><ErrorState message={t('common.localeUnsaved')} retryLabel={t('common.retry')} onRetry={() => localeSave.mutate(localeSave.variables)} /></div> : null}
           <Outlet />
-          <PageFooter mark={t('common.footerMark')} />
+          <p className="mt-6 text-2xs text-muted">{t('common.footerMark')}</p>
         </main>
       </div>
     </div>

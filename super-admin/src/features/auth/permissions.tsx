@@ -17,5 +17,5 @@ export function ReadOnlyNotice() {
   const { t } = useTranslation()
   const canManage = useCanManagePlatform()
   if (canManage) return null
-  return <p className="text-sm text-[var(--muted)]" data-testid="read-only-notice">{t('access.readOnly')}</p>
+  return <p className="mb-3 text-sm text-muted" data-testid="read-only-notice">{t('access.readOnly')}</p>
 }

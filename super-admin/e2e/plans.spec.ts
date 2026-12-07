@@ -78,6 +78,7 @@ async function signedIn(page: Page) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/v1/me/preferences', (route) => route.fulfill({ json: { success: true, data: { user: {} } } }))
   await page.route('**/api/v1/platform/notifications/unread-count', (route) => route.fulfill({ json: { success: true, data: { unread_count: 0 } } }))
+  await page.route('**/api/v1/platform/audit-events**', (route) => route.fulfill({ json: { success: true, data: { audit_events: [] }, meta: { page: 1, per_page: 25, total: 0 } } }))
   await page.route('**/api/v1/auth/platform/session', (route) =>
     route.fulfill({
       json: {
@@ -114,7 +115,7 @@ test('mocked plan list renders prices, history and locked features', async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/plans')
   await expect(page.getByRole('heading', { level: 1, name: 'Plans & pricing' })).toBeVisible()
-  await expect(page.getByText('INR 610.00')).toBeVisible()
+  await expect(page.getByText('₹610.00')).toBeVisible()
   await expect(page.getByText('Unavailable').first()).toBeVisible()
   await page.screenshot({ path: 'e2e/screenshots/plans-light-desktop.png', fullPage: true })
   await page.getByTestId('theme-switch').selectOption('dark')

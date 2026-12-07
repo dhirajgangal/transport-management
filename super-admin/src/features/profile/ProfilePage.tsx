@@ -1,39 +1,41 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { DetailSection, PlatformPageHeader, UnavailableState } from '@/components/platform'
+import { PageHeader, textLink, UnavailableState } from '@/components/platform'
+import { Card, DescriptionList, DescriptionRow, StatusBadge } from '@/components/ui'
 import { useSession } from '@/features/auth/session'
 import { AuthenticatorActions, PasswordForm } from '@/features/profile/SecurityActions'
+import { formatKolkata } from '@/lib/datetime'
 
 export function ProfilePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const session = useSession()
   const user = session.data?.user
   const [changing, setChanging] = useState(false)
   if (!user) return null
 
   return (
-    <div className="space-y-4">
-      <PlatformPageHeader eyebrow={t('dashboard.eyebrow')} title={t('profile.title')} description={t('profile.personal')} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <DetailSection title={t('profile.personal')}>
-          <dl className="grid gap-3">
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.name')}</dt><dd className="font-medium">{user.name}</dd></div>
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.ownerEmail')}</dt><dd className="font-medium">{user.email ?? t('common.unknown')}</dd></div>
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('companies.ownerMobile')}</dt><dd className="font-medium">{user.mobile ?? t('common.unknown')}</dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-sm text-[var(--muted)]">{t('profile.role')}</dt><dd className="font-medium">{user.platform_role ? t(`roles.${user.platform_role}`) : t('common.unknown')}</dd></div>
-          </dl>
-        </DetailSection>
-        <DetailSection title={t('profile.security')}>
-          <dl className="grid gap-3">
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('profile.mfa')}</dt><dd className="font-medium">{user.mfa_enabled ? t('profile.mfaOn') : t('profile.mfaOff')}</dd></div>
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('profile.lastLogin')}</dt><dd className="font-medium">{user.last_login_at ?? t('common.unknown')}</dd></div>
-            <div className="flex justify-between gap-3 border-b border-[var(--line)] py-2"><dt className="text-sm text-[var(--muted)]">{t('auth.password')}</dt><dd><button type="button" className="text-sm font-semibold text-primary" onClick={() => setChanging(true)}>{t('security.changePassword')}</button></dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-sm text-[var(--muted)]">{t('security.sessions')}</dt><dd>{user.platform_role === 'super_admin'
-              ? <Link className="text-sm font-semibold text-primary" to={`/users/sessions?user=${user.id}`}>{t('security.manageSessions')}</Link>
-              : <UnavailableState label={t('common.unavailable')} />}</dd></div>
-          </dl>
-        </DetailSection>
+    <div>
+      <PageHeader title={t('profile.title')} description={t('profile.personal')} />
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Card title={t('profile.personal')}>
+          <DescriptionList>
+            <DescriptionRow label={t('companies.name')}>{user.name}</DescriptionRow>
+            <DescriptionRow label={t('companies.ownerEmail')}>{user.email ?? t('common.unknown')}</DescriptionRow>
+            <DescriptionRow label={t('companies.ownerMobile')}>{user.mobile ?? t('common.unknown')}</DescriptionRow>
+            <DescriptionRow label={t('profile.role')}>{user.platform_role ? t(`roles.${user.platform_role}`) : t('common.unknown')}</DescriptionRow>
+          </DescriptionList>
+        </Card>
+        <Card title={t('profile.security')}>
+          <DescriptionList>
+            <DescriptionRow label={t('profile.mfa')}><StatusBadge tone={user.mfa_enabled ? 'ok' : 'warn'}>{user.mfa_enabled ? t('profile.mfaOn') : t('profile.mfaOff')}</StatusBadge></DescriptionRow>
+            <DescriptionRow label={t('profile.lastLogin')}>{formatKolkata(user.last_login_at, i18n.language) ?? t('common.unknown')}</DescriptionRow>
+            <DescriptionRow label={t('auth.password')}><button type="button" className={textLink} onClick={() => setChanging(true)}>{t('security.changePassword')}</button></DescriptionRow>
+            <DescriptionRow label={t('security.sessions')}>{user.platform_role === 'super_admin'
+              ? <Link className={textLink} to={`/users/sessions?user=${user.id}`}>{t('security.manageSessions')}</Link>
+              : <UnavailableState label={t('common.unavailable')} />}</DescriptionRow>
+          </DescriptionList>
+        </Card>
         {changing ? <PasswordForm onClose={() => setChanging(false)} /> : null}
         <AuthenticatorActions />
       </div>

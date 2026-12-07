@@ -2,52 +2,164 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * TransportPro Super Admin design tokens.
+ * Screens use the utilities these generate (bg-surface, text-muted, rounded-card, h-control,
+ * z-(--z-modal) ...) and never hardcode a colour, so light and dark stay in step.
+ */
 @theme {
   --font-sans: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
-  --text-xs: 11px;
-  --text-xs--line-height: 1.35;
+
+  /* Type scale */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.4;
   --text-sm: 13px;
   --text-sm--line-height: 1.45;
   --text-base: 14px;
-  --text-base--line-height: 1.55;
+  --text-base--line-height: 1.5;
   --text-lg: 16px;
   --text-lg--line-height: 1.4;
+  --text-xl: 18px;
+  --text-xl--line-height: 1.35;
+  --text-title: 22px;
+  --text-title--line-height: 1.25;
+  --text-title--letter-spacing: -0.02em;
+  --text-metric: 24px;
+  --text-metric--line-height: 1.15;
+  --text-metric--letter-spacing: -0.02em;
+  --text-hero: 32px;
+  --text-hero--line-height: 1.15;
+  --text-hero--letter-spacing: -0.025em;
+
+  /* Radius */
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  /* Component heights */
+  --spacing-control-sm: 2rem;
+  --spacing-control: 2.25rem;
+  --spacing-control-lg: 2.75rem;
+  --spacing-header: 3.5rem;
+  --spacing-sidebar: 242px;
+  --spacing-sidebar-collapsed: 4rem;
+  --container-content: 1440px;
+
+  /* Breakpoints */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* Motion */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-overlay-in: overlay-in 150ms ease-out;
+  --animate-dialog-in: dialog-in 180ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-drawer-in: drawer-in 200ms cubic-bezier(0.2, 0, 0, 1);
+
+  @keyframes overlay-in { from { opacity: 0; } }
+  @keyframes dialog-in { from { opacity: 0; translate: 0 6px; } }
+  @keyframes drawer-in { from { translate: -100% 0; } }
+}
+
+/* Colours resolve per theme, so they are mapped inline to the variables below. */
+@theme inline {
   --color-primary: #1264e8;
+  --color-primary-hover: #0e56cc;
   --color-accent: #38bdf8;
-  --color-success: #059669;
-  --color-danger: #dc2626;
-  --color-canvas: #f1f7fd;
-  --color-surface: #ffffff;
-  --color-ink: #101e34;
-  --color-muted: #5b6b82;
-  --radius-card: 15px;
-  --radius-control: 9px;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-hover: var(--hover);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-overlay: var(--overlay);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-solid: #dc2626;
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-ink: #c2d5ee;
+  --color-sidebar-muted: #8aa4c6;
+  --color-sidebar-accent: #59b9ff;
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
 }
 
 :root {
   color-scheme: light;
   --canvas: #f1f7fd;
   --surface: #ffffff;
+  --subtle: #f7faff;
+  --hover: #f0f6fe;
+  --field: #ffffff;
   --ink: #101e34;
-  --muted: #5b6b82;
+  --muted: #55657c;
   --line: #dce6f1;
-  --field: #f4f8fd;
-  --danger: #dc2626;
+  --line-strong: #c3d2e4;
+  --link: #0f57cc;
+  --focus: #1264e8;
+  --overlay: rgb(10 22 40 / 48%);
+  --success: #047857;
+  --success-soft: #e3f7ee;
+  --warning: #92400e;
+  --warning-soft: #fdf1dc;
+  --danger: #b91c1c;
+  --danger-soft: #fdeaea;
+  --info: #0f57cc;
+  --info-soft: #e8f1fd;
   --sidebar: #10294a;
-  --sidebar-ink: #c2d5ee;
+  --shadow-card: 0 1px 2px rgb(16 30 52 / 5%);
+  --shadow-raised: 0 6px 18px rgb(16 30 52 / 9%);
+  --shadow-overlay: 0 16px 40px rgb(10 22 40 / 18%);
+
+  /* Stacking order */
+  --z-header: 20;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-popover: 60;
+  --z-toast: 70;
 }
 
 .dark {
   color-scheme: dark;
   --canvas: #101e34;
   --surface: #172c46;
-  --ink: #f4f8fd;
-  --muted: #b7c6da;
-  --line: #2b4361;
+  --subtle: #142840;
+  --hover: #1d3553;
   --field: #13283f;
+  --ink: #f4f8fd;
+  --muted: #b0c0d6;
+  --line: #2b4361;
+  --line-strong: #3d5877;
+  --link: #8cc2ff;
+  --focus: #38bdf8;
+  --overlay: rgb(3 10 20 / 66%);
+  --success: #6ee7b7;
+  --success-soft: #10403a;
+  --warning: #fcd34d;
+  --warning-soft: #40361f;
   --danger: #fda4af;
+  --danger-soft: #482536;
+  --info: #9fccff;
+  --info-soft: #1c3d66;
   --sidebar: #0a1d36;
-  --sidebar-ink: #c2d5ee;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 24%);
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 50%);
 }
 
 html,
@@ -63,43 +175,70 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: var(--default-transition-duration);
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  input[type="checkbox"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Native controls follow the theme instead of painting white in dark mode. */
+  input,
+  select,
+  textarea {
+    background-color: var(--field);
+    color: var(--ink);
+  }
+
+  input[type="checkbox"] {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    accent-color: #1264e8;
+  }
 }
 
 :focus-visible {
-  outline: 2px solid #1264e8;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.page-title {
-  font-size: 29px;
-  font-weight: 700;
-  letter-spacing: -1.05px;
-  line-height: 1.25;
+/* The three brand gradients of the approved V2.1 design. */
+.brand-sidebar {
+  background-image: linear-gradient(160deg, #10294a, #0a1d36);
+}
+
+.brand-active {
+  background-image: linear-gradient(110deg, #1264e8, #0755d0);
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+.brand-hero {
+  background-image: linear-gradient(150deg, #0d284b, #1264e8);
 }
 
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(159 180 208 / 55%) transparent;
+  scrollbar-color: rgb(159 180 208 / 40%) transparent;
 }
 
-.sidebar-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgb(159 180 208 / 55%);
-  border-radius: 999px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgb(194 213 238 / 85%);
-}
+/* Generated content with empty alternative text: the marker stays out of the control's label. */
+.required-mark::after { content: '*' / ''; margin-left: 0.125rem; color: var(--danger); }
 
 .table-scroll {
   position: relative;
@@ -109,51 +248,85 @@ body {
   overflow-x: auto;
 }
 
-.data-frame {
-  max-width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
-  box-shadow: 0 3px 12px #142c4a08;
-}
+@layer components {
+  /* Text wraps to fit the card; a table scrolls only if its unbreakable parts cannot fit. */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
 
-.data-table {
-  width: max-content;
-  min-width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 12px;
-  line-height: 1.35;
-}
+  .data-table th {
+    padding: 8px 16px;
+    height: 36px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--subtle);
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+  }
 
-.data-table thead tr {
-  background: #f4f8fc;
-}
+  .data-table td {
+    height: 44px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--line);
+    vertical-align: middle;
+  }
 
-.dark .data-table thead tr {
-  background: #13283f;
-}
+  .data-table tbody tr:first-child td {
+    border-top: 0;
+  }
 
-.data-table th {
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
+  .data-table tbody tr {
+    transition: background-color var(--default-transition-duration);
+  }
 
-.data-table td {
-  height: 48px;
-  padding: 11px 16px;
-  border-top: 1px solid var(--line);
+  .data-table tbody tr:hover {
+    background: var(--hover);
+  }
+
+  /* Beside the sidebar a laptop leaves about 1000px, so the columns sit closer. */
+  @media (min-width: 64rem) and (max-width: 85rem) {
+    .data-table th,
+    .data-table td {
+      padding-inline: 10px;
+    }
+
+    .data-table th {
+      letter-spacing: 0.02em;
+      white-space: normal;
+    }
+  }
+
+  /* Money and counts line up on the right. */
+  .data-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .data-table .nowrap {
+    white-space: nowrap;
+  }
+
+  .data-table .actions {
+    width: 1%;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    text-align: right;
+    white-space: nowrap;
+  }
 }
 
 .data-table .sr-only {
   position: static;
+  display: inline-block;
   width: 1px;
   height: 1px;
   margin: 0;
@@ -171,4 +344,139 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * On a phone, or a tablet's narrow column, every row of a data table is a card: the first cell is its title and every other
+ * cell carries its column name (set by useCardTables). Nothing scrolls sideways.
+ */
+.table-scroll {
+  container-type: inline-size;
+}
+
+@media (max-width: 63.999rem) {
+  @container (max-width: 40rem) {
+    .data-table,
+    .data-table tbody,
+    .data-table tfoot,
+    .data-table tr {
+      display: block;
+      width: 100%;
+    }
+
+    .data-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    /* Facts sit two or more to a row, each under its column name. */
+    .data-table tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+      gap: 8px 12px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .data-table td,
+    .data-table tbody th {
+      display: block;
+      min-width: 0;
+      width: auto;
+      height: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .data-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 1px;
+      color: var(--muted);
+      font-size: var(--text-2xs);
+      font-weight: 600;
+    }
+
+    .data-table .card-title,
+    .data-table td:not([data-label]),
+    .data-table td[colspan] {
+      grid-column: 1 / -1;
+    }
+
+    .data-table .card-title {
+      order: -1;
+    }
+
+    /* Secondary facts stay on the record's own page. */
+    .data-table .card-hide {
+      display: none;
+    }
+
+    .data-table .num,
+    .data-table .nowrap {
+      text-align: left;
+      white-space: normal;
+    }
+
+    .data-table .actions {
+      width: auto;
+      text-align: right;
+      white-space: normal;
+    }
+
+    .data-table .actions a,
+    .data-table .actions button {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+    }
+
+    /* A single "open" arrow sits beside the card's title. */
+    .data-table .actions:has(> a:only-child) {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+
+    .data-table tr:has(> .actions > a:only-child) > :first-child,
+    .data-table tr:has(> .actions > a:only-child) > .card-title {
+      padding-right: 2.75rem;
+    }
+
+    .data-table .actions:empty {
+      display: none;
+    }
+
+    .data-table .max-w-56 {
+      max-width: none;
+    }
+  }
+}
+
+/* Touch screens get taller controls. */
+@media (max-width: 39.999rem) {
+  :root {
+    --spacing-control-sm: 2.5rem;
+    --spacing-control: 2.75rem;
+  }
+}
+
+/* Gujarati and Devanagari strokes are finer than Latin ones, so the small sizes step up. */
+:root:lang(gu),
+:root:lang(hi) {
+  --text-2xs: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+}
+
+/* A field brought into view must not sit under the sticky action bar. */
+html,
+[data-scroll-root] {
+  scroll-padding-bottom: 5rem;
 }

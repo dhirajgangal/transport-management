@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { showCompany, updateCompany } from '@/api/companies'
 import { ApiRequestError } from '@/api/errors'
-import { FormSection, PlatformPageHeader } from '@/components/platform'
-import { Button, ErrorState, Skeleton, TextField } from '@/components/ui'
+import { PageHeader, FormActions } from '@/components/platform'
+import { Alert, Button, Card, ErrorState, Field, LoadingState, Select, TextField } from '@/components/ui'
 import { ReadOnlyNotice, useCanManagePlatform } from '@/features/auth/permissions'
+import { useCrumbName } from '@/components/shell/crumbName'
 
 export function CompanyEditPage() {
   const { t } = useTranslation()
@@ -28,9 +29,10 @@ export function CompanyEditPage() {
     },
   })
   const company = query.data
+  useCrumbName(company?.name)
 
   if (!Number.isInteger(id) || id <= 0) return <ErrorState message={t('errors.notFound')} retryLabel={t('common.retry')} />
-  if (query.isLoading) return <Skeleton className="h-40" />
+  if (query.isLoading) return <LoadingState label={t('common.loading')} />
   if (query.isError || !company) {
     return (
       <ErrorState
@@ -42,15 +44,13 @@ export function CompanyEditPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <PlatformPageHeader
-        eyebrow={t('companies.eyebrow')}
+    <div className="space-y-3">
+      <PageHeader
         title={t('companies.settingsTitle')}
-        designGu={t('companies.editSubtitle')}
         description={t('companies.settingsHelp')}
       />
       <ReadOnlyNotice />
-      <form className="space-y-4" onSubmit={(event) => {
+      <form className="space-y-3" onSubmit={(event) => {
           event.preventDefault()
           if (!canManage) return
           const data = new FormData(event.currentTarget)
@@ -66,39 +66,39 @@ export function CompanyEditPage() {
             contact_mobile: String(data.get('contact_mobile') ?? ''),
           })
         }}>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <FormSection title={t('companies.identity')}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-[13px]">{t('companies.name')}<TextField className="mt-1" name="name" defaultValue={company.name} required disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.legalName')}<TextField className="mt-1" name="legal_name" defaultValue={company.legal_name ?? ''} disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.contactEmail')}<TextField className="mt-1" name="contact_email" type="email" defaultValue={company.contact_email ?? ''} disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.timezone')}<TextField className="mt-1" name="timezone" defaultValue={company.timezone} required disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.locale')}
-                <select className="mt-1 h-10 w-full rounded-[8px] border border-[var(--line)] bg-[var(--field)] px-3 text-[13px]" name="locale" defaultValue={company.locale ?? 'en'} disabled={!canManage}>
+        <div className="grid items-start gap-3 lg:grid-cols-[2fr_1fr]">
+          <Card title={t('companies.identity')}>
+            <div className="grid items-start gap-3 sm:grid-cols-2">
+              <Field label={t('companies.name')} required><TextField name="name" defaultValue={company.name} required disabled={!canManage} /></Field>
+              <Field label={t('companies.legalName')}><TextField name="legal_name" defaultValue={company.legal_name ?? ''} disabled={!canManage} /></Field>
+              <Field label={t('companies.contactEmail')}><TextField name="contact_email" type="email" defaultValue={company.contact_email ?? ''} disabled={!canManage} /></Field>
+              <Field label={t('companies.timezone')} required><TextField name="timezone" defaultValue={company.timezone} required disabled={!canManage} /></Field>
+              <Field label={t('companies.locale')}>
+                <Select name="locale" defaultValue={company.locale ?? 'en'} disabled={!canManage}>
                   <option value="en">English</option>
                   <option value="hi">हिन्दी</option>
                   <option value="gu">ગુજરાતી</option>
-                </select>
-              </label>
-              <label className="text-[13px]">{t('companies.code')}<TextField className="mt-1" defaultValue={company.code} readOnly /><span className="mt-1 block text-[12px] text-[var(--muted)]">{t('companies.codeReadOnly')}</span></label>
-              <label className="text-[13px]">{t('companies.contact')}<TextField className="mt-1" name="contact_name" defaultValue={company.contact_name ?? ''} disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.contactMobile')}<TextField className="mt-1" name="contact_mobile" defaultValue={company.contact_mobile ?? ''} disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.city')}<TextField className="mt-1" name="city" defaultValue={company.city ?? ''} disabled={!canManage} /></label>
-              <label className="text-[13px]">{t('companies.address')}<TextField className="mt-1" name="address" defaultValue={company.address ?? ''} disabled={!canManage} /></label>
+                </Select>
+              </Field>
+              <Field label={t('companies.code')} help={t('companies.codeReadOnly')}><TextField defaultValue={company.code} readOnly /></Field>
+              <Field label={t('companies.contact')}><TextField name="contact_name" defaultValue={company.contact_name ?? ''} disabled={!canManage} /></Field>
+              <Field label={t('companies.contactMobile')}><TextField name="contact_mobile" defaultValue={company.contact_mobile ?? ''} disabled={!canManage} /></Field>
+              <Field label={t('companies.city')}><TextField name="city" defaultValue={company.city ?? ''} disabled={!canManage} /></Field>
+              <Field label={t('companies.address')}><TextField name="address" defaultValue={company.address ?? ''} disabled={!canManage} /></Field>
             </div>
-          </FormSection>
-          <FormSection title={t('companies.lifecycle')}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-[13px]">{t('companies.status')}<TextField className="mt-1" defaultValue={t(`status.${company.status}`)} readOnly /></label>
-              <label className="text-[13px]">{t('companies.plan')}<TextField className="mt-1" defaultValue={t('companies.planManaged')} readOnly /></label>
+          </Card>
+          <Card title={t('companies.lifecycle')}>
+            <div className="grid gap-3">
+              <Field label={t('companies.status')}><TextField defaultValue={t(`status.${company.status}`)} readOnly /></Field>
+              <Field label={t('companies.planColumn')}><TextField defaultValue={t('companies.planManaged')} readOnly /></Field>
             </div>
-          </FormSection>
+          </Card>
         </div>
-        {save.isError ? <p role="alert" className="text-[13px] text-danger">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</p> : null}
-        <div className="flex justify-end gap-2">
+        {save.isError ? <Alert tone="bad">{save.error instanceof ApiRequestError ? save.error.message : t('common.error')}</Alert> : null}
+        <FormActions>
           <Button tone="ghost" asChild><Link to={`/companies/${company.id}`}>{t('common.cancel')}</Link></Button>
-          <Button type="submit" disabled={!canManage || save.isPending}>{save.isPending ? t('companies.saving') : t('companies.saveChanges')}</Button>
-        </div>
+          <Button type="submit" loading={save.isPending} disabled={!canManage}>{save.isPending ? t('companies.saving') : t('companies.saveChanges')}</Button>
+        </FormActions>
       </form>
     </div>
   )

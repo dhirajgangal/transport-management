@@ -12,7 +12,7 @@ describe('display components', () => {
 
   it('shows the decimal string', () => {
     render(<DecimalValue value="2500.00" currency="INR" />)
-    expect(screen.getByTestId('decimal-value')).toHaveTextContent('INR 2500.00')
+    expect(screen.getByTestId('decimal-value')).toHaveTextContent('₹2,500.00')
   })
 
   it('labels synthetic separately from live', () => {
