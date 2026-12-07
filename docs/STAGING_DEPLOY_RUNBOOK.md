@@ -85,3 +85,38 @@ Restrict Super Admin to named administrators: create platform admins only for th
 git reset --hard <previous-commit>  # only on the server checkout, after restoring ~/backups/env.* if needed
 ```
 Restore the database from `~/backups/db.*.sql.gz` only if a migration misbehaves.
+
+## 9. First platform admin
+
+Pull main (section 3), then run on the server and type your own password at the hidden prompts:
+
+```bash
+cd /var/www/transport-management/backend && php artisan platform:create-admin
+```
+
+## 10. Host the Super Admin (needed to create plans and trials)
+
+1. DNS: add an `A` record `transport-admin.dealmint.co.in` pointing to the same server as the API.
+2. Build on the server (needs Node 20+) or on your Mac and copy `super-admin/dist`:
+
+```bash
+cd /var/www/transport-management/super-admin && npm ci && VITE_API_BASE_URL=https://transport-api.dealmint.co.in npm run build
+```
+
+3. Apache vhost: `DocumentRoot /var/www/transport-management/super-admin/dist`, with `FallbackResource /index.html`; then `sudo certbot --apache -d transport-admin.dealmint.co.in`.
+4. Set in `backend/.env`, then `php artisan config:cache` and reload Apache:
+
+```
+CORS_ALLOWED_ORIGINS=https://transport-admin.dealmint.co.in
+SUPER_ADMIN_URL=https://transport-admin.dealmint.co.in
+SANCTUM_STATEFUL_DOMAINS=transport-admin.dealmint.co.in
+SESSION_DOMAIN=.dealmint.co.in
+SESSION_SECURE_COOKIE=true
+```
+
+5. **Remove the Apache `Access-Control-Allow-Origin "*"` header** (deployment plan section 13). A browser rejects it for signed-in requests, so the Super Admin cannot work until it is gone.
+
+## 11. In the Super Admin
+
+1. Create plan `UAT Trial` with a trial length and publish a version that includes `sync.offline` plus the features to be tested; set limits (vehicles, drivers, users, storage).
+2. Open company `QAS575666` and start a trial on that plan. No payment is collected.
