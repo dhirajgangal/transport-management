@@ -140,3 +140,11 @@ sudo a2enmod proxy proxy_http ssl && sudo apachectl configtest && sudo systemctl
 In the API `backend/.env`: `SANCTUM_STATEFUL_DOMAINS=transport-admin.dealmint.co.in`, `SESSION_SECURE_COOKIE=true`, and leave `SESSION_DOMAIN` unset (`null`). Then `php artisan config:cache`.
 
 Check: `curl -s https://transport-admin.dealmint.co.in/api/v1/health` must return JSON, not HTML.
+
+## 13. Current staging setup (replaces sections 10.4, 10.5 and 12)
+
+No reverse proxy. The Super Admin calls the API directly. Run once on the server:
+
+```bash
+cd /var/www/transport-management && git pull --ff-only origin main && bash scripts/staging-setup.sh
+```
