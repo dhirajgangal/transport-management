@@ -2,9 +2,19 @@
 
 The client reviewed `TransportPro_Mobile_Screenshots.zip` (220 screens). Status of UAT-001 to UAT-018 and UAT-020 on 8 December 2026. UAT-019 (freight payment mode, cash or credit) is not implemented and is not in release 0.3.0: no field or specification for it is in the project. UAT work up to UAT-020 is in commit `89d0198`; the release changes below are in commit `b570a4e`. Nothing was deployed or given to the client.
 
+## UAT-015 addition: no double entry between partners and Team and access, 9 December 2026
+
+Local and uncommitted; not deployed. In release 0.4.1 (versionCode 5), not in 0.4.0. The API must be deployed before the APK is given out.
+
+- Partner form and partner page have **Enable owner login**, using the partner's own name, mobile and email. The partner sets their own PIN from an email. An existing login with that number is linked, not duplicated.
+- Team and access shows the linked owner, marked as a partner. Add member offers an existing partner (owner) or driver record (driver) instead of typing again. Office staff have no separate record, so nothing is entered twice for them.
+- While access is on, the mobile and email cannot be changed from the partner screen, and the partner cannot be archived.
+- Owner access is counted in the plan's user limit. Partner screens still follow the plan's partner features.
+- Evidence: `PartnerOwnerAccessTest` (4); emulator screenshots in `uat-015/`.
+
 ## UAT-021 and release 0.4.0 (versionCode 4): simplified sign-in and PIN management, 9 December 2026
 
-Local and uncommitted; not deployed. Deployment and client steps: `AUTH_MIGRATION.md`. Replaces the 0.3.0 password-to-PIN screens.
+Code in commit `675e77a`, pushed. The APK has not been given to the client. Deployment and client steps: `AUTH_MIGRATION.md`. Replaces the 0.3.0 password-to-PIN screens.
 
 - Mobile sign-in is only mobile number + 6-digit PIN. The email/password, legacy and migration screens are removed.
 - Forgot PIN asks for the registered email. Staff and drivers are told to ask the owner.
@@ -13,7 +23,7 @@ Local and uncommitted; not deployed. Deployment and client steps: `AUTH_MIGRATIO
 
 **"Permission not available" (પરવાનગી ઉપલબ્ધ નથી): the client's cause is not confirmed.** It has not been reproduced on the client's phone and no screenshot of it has been provided.
 
-- Confirmed: the public server does not have the PIN routes (404 on 9 December), so mobile + PIN cannot work with it. Deploying is required.
+- Confirmed earlier on 9 December: the public server did not have the PIN routes (404), so mobile + PIN could not work with it. Later the same day the member route answered 401, so the server code has been updated.
 - Owner permissions are the same in the server code since `3a9dea4`, except the added activity log, so a missing owner permission is unlikely.
 - Fixed, each able to show that screen wrongly: a signed-in screen opened before the session was read; a password session left with no company after moving to PIN (after deploy); the chart of accounts showing it for a plan refusal. The screen now has **Log out**.
 - If it appears again after activation: screenshot, who is signed in, what was tapped.

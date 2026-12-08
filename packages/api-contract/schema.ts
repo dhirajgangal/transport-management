@@ -460,7 +460,7 @@ export interface paths {
         };
         /**
          * List team members
-         * @description Owner only.
+         * @description Owner only. Each member carries partner_id: the partner record linked to that login, or null.
          */
         get: operations["listTeamMembers"];
         put?: never;
@@ -502,6 +502,26 @@ export interface paths {
         post: operations["setDriverPin"];
         /** Remove driver PIN sign-in */
         delete: operations["removeDriverPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partners/{partner}/owner-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a partner owner access with their own name, mobile and email
+         * @description Owner only. Reuses the account with that number, or creates one; the partner sets their own PIN from the emailed link. Calling it again re-sends an unused setup link. POST and PATCH /partners accept enable_owner_login and current_pin for the same in one save. Owners also get owner_access {state: none|off|invited|blocked|setup_pending|active, membership_id, is_self} on partner reads. Access is removed with DELETE /memberships/{membership}.
+         */
+        post: operations["enablePartnerOwnerAccess"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10170,6 +10190,60 @@ export interface operations {
             };
             /** @description Not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    enablePartnerOwnerAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                partner: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Required when the acting owner has a PIN. */
+                    current_pin?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description partner, and setup_email_sent when a setup link was due */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description current_pin_invalid, pin_needs_mobile, owner_needs_email, owner_identity_in_use, partner_identity_conflict, partner_member_other_role, partner_already_linked or subscription_quota_exceeded */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -639,10 +639,19 @@
 
 ## ADR-085 — PIN only on mobile; recovery by a temporary PIN from an operator
 
-- Status: implemented 9 December 2026 on the owner's final authentication decision; local, not deployed. Supersedes the mobile screens of ADR-084 (its API stays for app 0.3.0).
+- Status: implemented 9 December 2026 on the owner's final authentication decision; commit `675e77a`. Supersedes the mobile screens of ADR-084 (its API stays for app 0.3.0).
 - Mobile signs in with mobile number + 6-digit PIN only. Super Admin sign-in is unchanged.
 - A super admin (re-authenticated) or the server console issues a temporary PIN for one membership: hashed with the PIN pepper, single use, 30 minutes, five wrong tries. Its session may only set the person's own PIN. No emailed code is asked: the operator verified the person. Nothing is marked verified.
 - No master or default PIN. An existing PIN is never shown.
 - Forgot PIN takes the registered email and sends only to a verified one.
 - Old sign-in is retired by `AUTH_LEGACY_PASSWORD=false` and `AUTH_LEGACY_PIN=false` after the client is activated, not by deploying.
 - A company's activity log names an operator as "TransportPro"; the Super Admin history names the administrator.
+
+## ADR-086 — A partner's owner access is the one company membership
+
+- Status: implemented 9 December 2026 (UAT-015), uncommitted.
+- `partners.membership_id` points at the membership. No second account, credential or sign-in path: enrollment, PIN, removal and last-owner rules are those of Team and access.
+- An account is reused only when its number (and email, if given) match. A staff or driver member becomes an owner only by an explicit role change.
+- While access is on, the login's mobile and email are shown on the partner and cannot be changed through it, because editing them would let another owner take the account. The name is copied to the login unless the account is also used in another company.
+- A partner with owner access cannot be archived. Removing access keeps the link, the partner and all financial records.
+

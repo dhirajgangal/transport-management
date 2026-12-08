@@ -32,6 +32,7 @@ Platform users, invitations and sessions (ADR-059) are super admin only, reads i
 | Parties | F | F | N |
 | Pumps & rates | F | F | R pump list for entry |
 | Partners & ownership % | F | R | N |
+| Partner owner login (see, enable, remove) | F (`company.team.manage`) | N | N |
 | Create/assign trips | F | F | N |
 | Trip status updates | F | F | O assigned |
 | Trip freight / advances (commercial) | F | F | **N** |

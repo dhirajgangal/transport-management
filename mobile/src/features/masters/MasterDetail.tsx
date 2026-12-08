@@ -40,6 +40,7 @@ import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 import { AppLoginCard } from '@/features/team/AppLogin';
+import { OwnerAccessCard, ownerAccessOf } from '@/features/team/OwnerAccess';
 
 type Section = 'assignment' | 'documents' | 'partnership' | 'rates' | 'pump-rates' | 'members';
 
@@ -129,6 +130,7 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
   const archived = status === 'archived';
   const badge = status ? <StatusBadge label={valueLabel(t, status)} tone={statusTone(status)} /> : undefined;
   const facts = recordFacts(definition, row, { role, locale, t, options: options.data });
+  const access = ownerAccessOf(row);
   const open = (next: Section) => () => setSection(next);
   const close = () => setSection(null);
   const failure = (archive.error ?? restore.error) as ClassifiedError | null;
@@ -161,8 +163,10 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
           <ListItem icon={definition.icon} title={title} subtitle={subtitle || undefined} right={badge} />
         </ListGroup>
       )}
-      {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
       {facts.length > 0 ? <AppCard variant="premium"><FactRows facts={facts} /></AppCard> : null}
+      {definition.kind === 'partners' && access && !archived ? (
+        <OwnerAccessCard partnerId={id} access={access} onChanged={() => record.refetch()} />
+      ) : null}
       {driver && manage && role !== 'driver' && !archived ? (
         <AppLoginCard path={`/drivers/${id}/pin`} state={String(row.login_state ?? (row.has_pin ? 'pin' : 'none'))} mobile={String(row.login_mobile ?? row.mobile ?? '')} onChanged={() => record.refetch()} />
       ) : null}

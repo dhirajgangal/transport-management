@@ -109,7 +109,7 @@ SELECT RIGHT(REPLACE(REPLACE(mobile,' ',''),'-',''),10) n, COUNT(*) c FROM users
 
 ## 7. Deploy
 
-The 0.4.0 changes are **local and uncommitted**. Commit and push them first, on your approval.
+The 0.4.0 code is commit `675e77a`, pushed to `origin/main`. If the server code is already updated but a Super Admin card says "The request could not be completed", the route cache is old or migrations are pending: back up (section 5), then run `migrate --force` and the cache commands below.
 
 ```bash
 cd /var/www/transport-management/backend && php artisan down
@@ -147,6 +147,7 @@ Migrations compared with the 0.2.0 release, all additive:
 | `2026_12_08_130000` | owner PIN columns, migration state, account tokens table |
 | `2026_12_08_140000` | diesel entry basis (existing rows: litres) |
 | `2026_12_09_100000` | temporary PIN table, `pin_change_required` on tokens |
+| `2026_12_09_110000` | `partners.membership_id` (UAT-015; not yet committed) |
 
 The only data write is `pin_length = 4` on memberships that already hold a PIN. Never run `migrate:fresh`, `migrate:rollback` or `db:wipe` on the server.
 
@@ -159,7 +160,7 @@ curl -s https://transport-api.dealmint.co.in/api/v1/health
 curl -s -o /dev/null -w "%{http_code}\n" -H 'Accept: application/json' https://transport-api.dealmint.co.in/api/v1/auth/mobile/pin-login
 ```
 
-Expect `405` (on 9 December 2026 it still answered `404`).
+Expect `405`.
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" https://transport-api.dealmint.co.in/account/pin
@@ -170,7 +171,7 @@ Expect `200`. Then sign in to Super Admin (private window) and open the client's
 ## 9. Client activation (client on the phone with you)
 
 1. Ask the client to open the current app **with internet** and let any waiting entries upload.
-2. Send `TransportPro-0.4.0-4.apk`. Install it **over** the app. Never uninstall and never clear data.
+2. Send `TransportPro-0.4.1-5.apk`. Install it **over** the app. Never uninstall and never clear data.
 3. Super Admin → client's company → owner → **Manage**. Check name, mobile, role Owner, login Enabled. Press **Set PIN**; type their mobile, the reason, your password; confirm.
 4. Tell the client the temporary PIN by phone call, not by a group message.
 5. Client: opens the app (it may say the session ended → log in), types mobile number + temporary PIN.
@@ -212,12 +213,14 @@ cd backend && composer install --no-dev --optimize-autoloader --no-interaction &
 - Restore the database dump only if data is damaged: it discards everything entered after the backup.
 - Android does not install an older APK over a newer one. To fix a bad APK, build a higher versionCode; do not uninstall on the client's phone.
 
-## 12. Release 0.4.0 (4)
+## 12. Release 0.4.1 (5)
+
+Give the client this one. It is 0.4.0 plus the UAT-015 partner owner login. **Deploy the API and run the migrations first**: against an older API the owner login switch is ignored, while the app still says access is on. 0.4.0 (4) is superseded.
 
 | | |
 |--|--|
-| APK | APK_PATH |
-| SHA-256 | APK_SHA |
+| APK | `release/TransportPro-0.4.1-5.apk` (not in git), 69,391,168 bytes |
+| SHA-256 | `e936049fe48ef27961b73fcc6a92b31cf61fe1d2f82f538c26738e73b1e186db` |
 | Application ID | `com.transportpro.mobile` |
-| Signing certificate SHA-256 | APK_CERT |
+| Signing certificate SHA-256 | `d693c1cc46b213c9a6fd34f646592035092f81d86e5b7a2abccfd5fda7436df0` (same as 0.2.0 and 0.3.0) |
 | API | `https://transport-api.dealmint.co.in/api/v1` |

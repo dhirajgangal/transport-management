@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property int $company_id
+ * @property int|null $membership_id
  * @property string $uuid
  * @property string $name
  * @property string|null $mobile

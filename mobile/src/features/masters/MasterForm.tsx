@@ -13,8 +13,9 @@ import { AppInput } from '@/components/AppInput';
 import { DateField } from '@/components/DateField';
 import { InfoNote } from '@/components/InfoNote';
 import { MoreSection } from '@/components/MoreSection';
-import { pinPairProblem } from '@/features/auth/pin';
 import { AppLoginFields } from '@/features/team/AppLogin';
+import { hasOwnerLogin, OwnerAccessFields, ownerAccessOf, ownerSavedKey } from '@/features/team/OwnerAccess';
+import { pinPairProblem, pinProblem } from '@/features/auth/pin';
 import { SelectInput } from '@/components/SelectInput';
 import { StepFooter, StepProgress, useSteps } from '@/components/Steps';
 import { ErrorState } from '@/components/ErrorState';
@@ -28,6 +29,7 @@ import { loadDropdowns, loadMasterRecord, submitMaster } from '@/features/master
 import { isDateField } from '@/features/masters/presentation';
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { useSessionStore } from '@/stores/sessionStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { layout } from '@/theme/tokens';
@@ -62,7 +64,12 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const loginOffered = definition.kind === 'drivers' && role !== 'driver';
   const hasLogin = existing.data?.has_pin === true;
   const [login, setLogin] = useState({ on: false, pin: '', again: '' });
-  const guard = useUnsavedGuard(draft !== null || login.on);
+  // A partner's owner login uses the mobile and email on this form (UAT-015). Only owners may give it.
+  const ownerLogin = definition.kind === 'partners' && permissions.includes('company.team.manage');
+  const linked = hasOwnerLogin(ownerAccessOf(existing.data));
+  const hasPin = useSessionStore((state) => state.hasPin);
+  const [owner, setOwner] = useState({ on: false, pin: '' });
+  const guard = useUnsavedGuard(draft !== null || login.on || owner.on);
   const stored = existing.data ? initialValues(existing.data, fields) : {};
   const values = draft ?? stored;
   const sendOnce = useSendOnce();
@@ -81,12 +88,13 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
 
   const mutation = useMutation({
     mutationFn: (body: Record<string, string | null>) => submitMaster(definition, mode, id, body),
-    onSuccess: async () => {
+    onSuccess: async (response) => {
       await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'masters', definition.kind) });
+      if (owner.on) await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'team') });
       if (id !== null) {
         await client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', definition.kind, id) });
       }
-      showSuccess(t('common.saved'));
+      showSuccess(t(owner.on ? ownerSavedKey((response as { data?: { setup_email_sent?: boolean } } | undefined)?.data?.setup_email_sent) : 'common.saved'));
       guard.leave(() => router.back());
     },
     onError: (error: ClassifiedError) => {
@@ -159,10 +167,21 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
       steps.goTo(stepOf('mobile'));
       return;
     }
+    if (owner.on) {
+      const missing = (['mobile', 'email'] as const).find((key) => (values[key] ?? '').trim() === '');
+      const problem = missing ? 'access.needsContact' : hasPin ? pinProblem(owner.pin) : null;
+      if (problem) {
+        setFieldErrors({ [missing ?? 'current_pin']: t(problem) });
+        setLocalError(t(problem));
+        steps.goTo(stepOf(missing ?? 'email'));
+        return;
+      }
+    }
     const hidden = new Set(fields.filter((field) => !shown.includes(field)).map((field) => field.key));
     const kept = Object.fromEntries(Object.entries(values).filter(([key]) => !hidden.has(key)));
     const body: Record<string, string | null> = mode === 'edit' ? editPayload(kept, stored, shown) : compactPayload(kept);
     if (login.on) Object.assign(body, { pin: login.pin, pin_confirmation: login.again });
+    if (owner.on) Object.assign(body, { enable_owner_login: '1', ...(hasPin ? { current_pin: owner.pin } : {}) });
     sendOnce((done) => mutation.mutate(body, { onSettled: done }));
   };
   const input = (field: FieldDef) => (
@@ -222,7 +241,18 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
             />
           )
         ) : null}
-        {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
+        {ownerLogin && visible.some((field) => field.key === 'email') ? (
+          linked ? <InfoNote text={t('access.identity')} /> : (
+            <OwnerAccessFields
+              on={owner.on}
+              onToggle={(on) => { setOwner({ on, pin: '' }); setFieldErrors(({ current_pin: _pin, ...rest }) => rest); setLocalError(null); }}
+              pin={owner.pin}
+              onPin={(pin) => setOwner((current) => ({ ...current, pin }))}
+              askPin={hasPin}
+              error={fieldErrors.current_pin}
+            />
+          )
+        ) : null}
         {definition.kind === 'drivers' && visible.some((field) => field.key === 'compensation_type') ? <InfoNote text={t('masters.compensationNote')} /> : null}
         {failure?.kind === 'subscription' ? <SubscriptionBlockedState code={failure.code} /> : null}
       {guard.dialog}

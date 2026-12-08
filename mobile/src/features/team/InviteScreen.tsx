@@ -2,7 +2,7 @@ import { RequiredCheck } from '@/components/FieldParts';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { ClassifiedError } from '@/api/errors';
 import { api } from '@/api/runtime';
@@ -11,6 +11,7 @@ import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
+import { FactRows } from '@/components/FactRows';
 import { InfoNote } from '@/components/InfoNote';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
 import { PinInput } from '@/components/PinInput';
@@ -25,6 +26,7 @@ import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useServerErrors } from '@/features/shared/useServerErrors';
 import { AppLoginFields } from '@/features/team/AppLogin';
+import { hasOwnerLogin, ownerAccessOf, ownerSavedKey } from '@/features/team/OwnerAccess';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -46,25 +48,44 @@ export function InviteScreen() {
   const [pinAgain, setPinAgain] = useState('');
   const [myPin, setMyPin] = useState('');
   const [notice, setNotice] = useState('');
-  const guard = useUnsavedGuard([name, mobile, email, pin, pinAgain].some((value) => value !== ''));
+  // An existing partner or driver is chosen instead of typing the same person again.
+  const [picked, setPicked] = useState('');
+  const guard = useUnsavedGuard([name, mobile, email, pin, pinAgain, picked].some((value) => value !== ''));
   const sendOnce = useSendOnce();
   // A partner chooses their own PIN from an email; staff and drivers get theirs from the owner here.
   const owner = role === 'owner';
+  const source = owner ? 'partners' : role === 'driver' ? 'drivers' : null;
+  const records = useQuery({
+    queryKey: tenantKey({ userId, companyId }, 'team-records', source ?? 'none'),
+    enabled: authenticated && permissions.includes('company.team.manage') && source !== null,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await api.request<Record<string, Record<string, unknown>[]>>({ method: 'GET', path: `/${source}?per_page=100`, signal });
+      const rows = response.data[source ?? ''] ?? [];
+      // Only records that can still be given a login.
+      return rows.filter((row) => (source === 'partners' ? !hasOwnerLogin(ownerAccessOf(row)) : row.login_state !== 'pin'));
+    },
+  });
+  const record = (records.data ?? []).find((row) => String(row.id) === picked) ?? null;
+  const detail = (key: string) => String(record?.[key] ?? '');
+  const incomplete = record !== null && (!detail('mobile') || (owner && !detail('email')));
   const invite = useMutation({
-    mutationFn: () => api.request<{ setup_email_sent?: boolean }>({
-      method: 'POST',
-      path: '/memberships/invite',
-      body: {
-        name: name.trim(),
-        role,
-        mobile: mobile.trim(),
-        ...(email.trim() ? { email: email.trim() } : {}),
-        ...(owner ? (hasPin ? { current_pin: myPin } : {}) : { pin, pin_confirmation: pinAgain }),
-      },
-    }),
+    mutationFn: () => {
+      const secret = owner ? (hasPin ? { current_pin: myPin } : {}) : { pin, pin_confirmation: pinAgain };
+      if (record) {
+        return api.request<{ setup_email_sent?: boolean }>({ method: 'POST', path: owner ? `/partners/${picked}/owner-access` : `/drivers/${picked}/pin`, body: secret });
+      }
+      return api.request<{ setup_email_sent?: boolean }>({
+        method: 'POST',
+        path: '/memberships/invite',
+        body: { name: name.trim(), role, mobile: mobile.trim(), ...(email.trim() ? { email: email.trim() } : {}), ...secret },
+      });
+    },
     onSuccess: (response) => {
-      showSuccess(t(response.data.setup_email_sent === true ? 'team.partnerEmailed' : response.data.setup_email_sent === false ? 'team.partnerNoEmail' : 'team.added'));
+      showSuccess(t(owner ? ownerSavedKey(response.data.setup_email_sent) : 'team.added'));
       void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'team') });
+      void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'team-records', source ?? 'none') });
+      if (record && source) void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'master', source, Number(picked)) });
       guard.leave(() => router.back());
     },
   });
@@ -81,11 +102,15 @@ export function InviteScreen() {
       setNotice(t('masters.offline'));
       return;
     }
-    if (!name.trim() || !mobile.trim() || (owner && !email.trim())) {
+    if (!record && (!name.trim() || !mobile.trim() || (owner && !email.trim()))) {
       setNotice(t('validation.required'));
       return;
     }
-    const format = fieldFormatError('mobile', mobile) ?? (email.trim() ? fieldFormatError('email', email) : null);
+    if (incomplete) {
+      setNotice(t('access.completeRecord'));
+      return;
+    }
+    const format = record ? null : fieldFormatError('mobile', mobile) ?? (email.trim() ? fieldFormatError('email', email) : null);
     const secret = owner ? (hasPin ? pinProblem(myPin) : null) : pinPairProblem(pin, pinAgain);
     if (format || secret) {
       setNotice(t((format ?? secret)!));
@@ -108,10 +133,34 @@ export function InviteScreen() {
       }
     >
       <AppCard style={{ gap: layout.stackGap }}>
-        <AppInput required label={t('masters.name')} value={name} onChangeText={setName} error={fieldError('name')} />
-        <SelectInput required label={t('team.role')} error={fieldError('role')} value={role} onChange={(next) => { setRole(next); setNotice(''); }} clearable={false} options={['office_staff', 'driver', 'owner'].map((id) => ({ id, label: t(`team.role_${id}`) }))} />
-        <MobileInput required value={mobile} onChangeText={setMobile} error={fieldError('mobile')} />
-        <AppInput required={owner} label={t(owner ? 'saas.email' : 'team.emailOptional')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={fieldError('email')} />
+        <SelectInput required label={t('team.role')} error={fieldError('role')} value={role} onChange={(next) => { setRole(next); setPicked(''); setNotice(''); invite.reset(); }} clearable={false} options={['office_staff', 'driver', 'owner'].map((id) => ({ id, label: t(`team.role_${id}`) }))} />
+        {source && (records.data?.length ?? 0) > 0 ? (
+          <>
+            <SelectInput label={t(owner ? 'access.existingPartner' : 'access.existingDriver')} value={picked} onChange={(next) => { setPicked(next); setNotice(''); invite.reset(); }} searchable options={(records.data ?? []).map((row) => ({ id: String(row.id), label: String(row.name ?? '') }))} />
+            {record ? null : <AppText variant="caption" muted>{t('access.pickHelp')}</AppText>}
+          </>
+        ) : null}
+        {record ? (
+          <>
+            <FactRows facts={[
+              { label: t('masters.name'), value: detail('name') },
+              { label: t('login.mobile'), value: detail('mobile') || '—' },
+              ...(owner ? [{ label: t('masters.email'), value: detail('email') || '—' }] : []),
+            ]} />
+            {incomplete ? (
+              <>
+                <AppText muted>{t('access.completeRecord')}</AppText>
+                <AppButton label={t('access.openRecord')} variant="secondary" onPress={() => router.push(`/(app)/${source}/${picked}/edit` as '/(app)/team')} />
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <AppInput required label={t('masters.name')} value={name} onChangeText={setName} error={fieldError('name')} />
+            <MobileInput required value={mobile} onChangeText={setMobile} error={fieldError('mobile')} />
+            <AppInput required={owner} label={t(owner ? 'saas.email' : 'team.emailOptional')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={fieldError('email')} />
+          </>
+        )}
         {owner && hasPin ? <PinInput required label={t('account.myPin')} value={myPin} onChangeText={setMyPin} error={fieldError('current_pin')} /> : null}
       </AppCard>
       {owner ? <InfoNote text={t('team.partnerNote')} /> : (
@@ -122,7 +171,7 @@ export function InviteScreen() {
             confirm={pinAgain}
             onPin={setPin}
             onConfirm={setPinAgain}
-            mobile={mobile.trim()}
+            mobile={record ? detail('mobile') : mobile.trim()}
             error={fieldError('pin') ?? fieldError('pin_confirmation')}
           />
           <InfoNote text={t('team.noMessage')} />

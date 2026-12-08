@@ -9,18 +9,24 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehiclePartner;
 use App\Domain\Fleet\Services\VehiclePartnershipService;
 use App\Domain\Shared\Enums\MasterStatus;
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
+use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
+use App\Domain\Tenancy\Services\OwnerAccessService;
+use App\Domain\Tenancy\Services\PinAccessService;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Api\V1\Masters\Concerns\ArchivesMasters;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
@@ -34,6 +40,8 @@ class PartnerController extends Controller
         private readonly MasterAccess $masterAccess,
         private readonly AuditLogger $auditLogger,
         private readonly VehiclePartnershipService $partnershipService,
+        private readonly OwnerAccessService $ownerAccess,
+        private readonly PinAccessService $pins,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -56,7 +64,7 @@ class PartnerController extends Controller
         $paginator = $query->orderBy('name')->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
-            'partners' => $paginator->getCollection()->map(fn (Partner $p) => $this->serializePartner($p))->all(),
+            'partners' => $paginator->getCollection()->map(fn (Partner $p) => $this->serializePartner($p, $request->user()))->all(),
         ], $this->paginationMeta($paginator));
     }
 
@@ -67,16 +75,33 @@ class PartnerController extends Controller
         }
 
         $data = $this->validatePartner($request);
-        $partner = Partner::query()->create([
-            ...$data,
-            'company_id' => $this->tenantContext->companyId(),
-            'created_by' => $request->user()->id,
-            'updated_by' => $request->user()->id,
-        ]);
+        if (($deny = $this->denyOwnerAccess($request)) !== null) {
+            return $deny;
+        }
 
-        $this->auditLogger->log('partner.created', $request->user(), $partner->company_id, $partner);
+        return $this->saveWithAccess($request, function () use ($request, $data): Partner {
+            $partner = Partner::query()->create([
+                ...$data,
+                'company_id' => $this->tenantContext->companyId(),
+                'created_by' => $request->user()->id,
+                'updated_by' => $request->user()->id,
+            ]);
+            $this->auditLogger->log('partner.created', $request->user(), $partner->company_id, $partner);
 
-        return ApiResponse::success(['partner' => $this->serializePartner($partner)], status: 201);
+            return $partner;
+        }, 201);
+    }
+
+    /** Owner access for a partner already on file, from the partner or from Team & access. */
+    public function enableOwnerAccess(Request $request, int $partner): JsonResponse
+    {
+        $request->merge(['enable_owner_login' => true]);
+        if (($deny = $this->denyOwnerAccess($request)) !== null) {
+            return $deny;
+        }
+        $model = Partner::query()->findOrFail($partner);
+
+        return $this->saveWithAccess($request, fn (): Partner => $model);
     }
 
     public function show(Request $request, int $partner): JsonResponse
@@ -87,7 +112,7 @@ class PartnerController extends Controller
 
         $model = Partner::query()->withTrashed($this->masterAccess->canManage($request->user()))->findOrFail($partner);
 
-        return ApiResponse::success(['partner' => $this->serializePartner($model)]);
+        return ApiResponse::success(['partner' => $this->serializePartner($model, $request->user())]);
     }
 
     public function update(Request $request, int $partner): JsonResponse
@@ -98,10 +123,17 @@ class PartnerController extends Controller
 
         $model = Partner::query()->findOrFail($partner);
         $data = $this->validatePartner($request, partial: true);
-        $model->fill([...$data, 'updated_by' => $request->user()->id])->save();
-        $this->auditLogger->log('partner.updated', $request->user(), $model->company_id, $model);
+        if (($deny = $this->denyOwnerAccess($request)) !== null) {
+            return $deny;
+        }
 
-        return ApiResponse::success(['partner' => $this->serializePartner($model->fresh())]);
+        return $this->saveWithAccess($request, function () use ($request, $model, $data): Partner {
+            $this->keepLoginIdentity($request->user(), $model, $data);
+            $model->fill([...$data, 'updated_by' => $request->user()->id])->save();
+            $this->auditLogger->log('partner.updated', $request->user(), $model->company_id, $model);
+
+            return $model;
+        });
     }
 
     public function restore(Request $request, int $partner): JsonResponse
@@ -116,6 +148,10 @@ class PartnerController extends Controller
         }
 
         $model = Partner::query()->findOrFail($partner);
+        $membership = $this->ownerAccess->membershipOf($model);
+        if ($membership !== null && $this->ownerAccess->isLive($membership)) {
+            return ApiResponse::error('partner_has_access', 'Remove this partner\'s owner access first.', 422);
+        }
         $model->forceFill(['status' => MasterStatus::Archived])->save();
         $model->delete();
         $this->auditLogger->log('partner.archived', $request->user(), $model->company_id, $model);
@@ -188,25 +224,103 @@ class PartnerController extends Controller
         return ApiResponse::success(['vehicle_partners' => $history]);
     }
 
+    private function managesTeam(User $user): bool
+    {
+        return $user->can('invite', CompanyMembership::class);
+    }
+
+    private function denyOwnerAccess(Request $request): ?JsonResponse
+    {
+        return $request->boolean('enable_owner_login') && ! $this->managesTeam($request->user())
+            ? ApiResponse::error('forbidden', 'Only an owner may give owner access.', 403)
+            : null;
+    }
+
     /**
+     * Saves the partner and, when asked, their owner access in one transaction: a refused login
+     * leaves nothing half made. The owner's PIN is checked first, outside it, so wrong tries count.
+     *
+     * @param  callable(): Partner  $save
+     */
+    private function saveWithAccess(Request $request, callable $save, int $status = 200): JsonResponse
+    {
+        $wanted = $request->boolean('enable_owner_login');
+        $actor = $request->user();
+        try {
+            if ($wanted && $actor->pin_hash !== null) {
+                $this->pins->confirmOwnPin($actor, (string) $request->input('current_pin', ''));
+            }
+            [$partner, $user, $mail] = DB::transaction(function () use ($save, $wanted, $actor): array {
+                $partner = $save();
+                [$user, $mail] = $wanted ? $this->ownerAccess->enableForPartner($partner, $actor) : [null, null];
+
+                return [$partner, $user, $mail];
+            });
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
+        $emailed = $this->ownerAccess->announce($user, $mail);
+
+        return ApiResponse::success(array_filter([
+            'partner' => $this->serializePartner($partner->fresh() ?? $partner, $actor),
+            'setup_email_sent' => $emailed,
+        ], fn ($value) => $value !== null), status: $status);
+    }
+
+    /**
+     * While a partner has owner access their number and email are the owner's own sign-in details,
+     * so editing the partner cannot move them: another owner could otherwise take the account.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function keepLoginIdentity(User $actor, Partner $partner, array $data): void
+    {
+        $membership = $this->ownerAccess->membershipOf($partner);
+        if ($membership === null || ! $this->ownerAccess->isLive($membership) || $membership->user === null) {
+            return;
+        }
+        $user = $membership->user;
+        $mobile = fn (?string $value): string => PinAccessService::normalizeMobile((string) $value);
+        $email = fn (?string $value): string => mb_strtolower(trim((string) $value));
+        if ((array_key_exists('mobile', $data) && $mobile($data['mobile']) !== $mobile($user->mobile ?? $partner->mobile))
+            || (array_key_exists('email', $data) && $email($data['email']) !== $email($user->email ?? $partner->getAttribute('email')))) {
+            throw new DomainConflictException('partner_identity_is_login', 'These are the owner\'s sign-in details. The owner changes them, or remove the owner access first.', [], 422);
+        }
+        // One name on both screens. Not for an account another company also uses.
+        if (isset($data['name']) && $data['name'] !== $partner->name && $this->managesTeam($actor)
+            && ! CompanyMembership::query()->where('user_id', $user->id)->where('company_id', '!=', $partner->company_id)->exists()) {
+            $user->forceFill(['name' => $data['name']])->save();
+        }
+    }
+
+    /**
+     * Only someone who manages the team is told about the login.
+     *
      * @return array<string, mixed>
      */
-    private function serializePartner(Partner $partner): array
+    private function serializePartner(Partner $partner, User $viewer): array
     {
+        $membership = $this->ownerAccess->membershipOf($partner);
+        $login = $membership !== null && $this->ownerAccess->isLive($membership) ? $membership->user : null;
+
         return [
             'id' => $partner->id,
             'uuid' => $partner->uuid,
             'name' => $partner->name,
             'partner_type' => EnumValue::toString($partner->partner_type ?? PartnerType::Individual),
-            'mobile' => $partner->mobile,
-            'email' => $partner->email,
+            'mobile' => $login->mobile ?? $partner->mobile,
+            'email' => $login->email ?? $partner->email,
             'address' => $partner->address,
             'joined_on' => DateValue::toDateString($partner->joined_on),
             'notes' => $partner->notes,
             'status' => EnumValue::toString($partner->status),
             'created_at' => DateValue::toIso8601($partner->created_at),
             'updated_at' => DateValue::toIso8601($partner->updated_at),
-        ];
+        ] + ($this->managesTeam($viewer) ? ['owner_access' => [
+            'state' => $this->ownerAccess->state($membership),
+            'membership_id' => $membership?->id,
+            'is_self' => $membership?->user_id === $viewer->id,
+        ]] : []);
     }
 
     /**

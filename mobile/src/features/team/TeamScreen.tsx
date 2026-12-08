@@ -29,7 +29,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const ROLES = ['owner', 'office_staff', 'driver'] as const;
 type Role = (typeof ROLES)[number];
-type Member = { id: number; name: string | null; email: string | null; mobile: string | null; role: Role; status: 'active' | 'invited' | 'suspended'; is_self: boolean; has_pin?: boolean; login_state?: string };
+type Member = { id: number; name: string | null; email: string | null; mobile: string | null; role: Role; status: 'active' | 'invited' | 'suspended'; is_self: boolean; has_pin?: boolean; login_state?: string; partner_id?: number | null };
 
 /** Owners see and manage every member; others see their own access and what each role may do. */
 export function TeamScreen() {
@@ -116,7 +116,7 @@ export function TeamScreen() {
                   key={member.id}
                   icon={member.role === 'driver' ? 'driver' : 'profile'}
                   title={member.name ?? member.email ?? member.mobile ?? `#${member.id}`}
-                  subtitle={`${t(`team.role_${member.role}`)} · ${t(`team.status_${member.status}`)}`}
+                  subtitle={`${t(`team.role_${member.role}`)} · ${t(`team.status_${member.status}`)}${member.partner_id ? ` · ${t('masters.partner')}` : ''}`}
                   onPress={member.status === 'suspended' ? undefined : () => open(member)}
                 />
               ))}
@@ -144,6 +144,9 @@ export function TeamScreen() {
       >
         <AppText weight="semibold">{chosen?.name}</AppText>
         <AppText muted>{chosen?.mobile ?? chosen?.email}</AppText>
+        {chosen?.partner_id ? (
+          <AppButton label={t('access.openPartner')} variant="ghost" onPress={() => { const id = chosen.partner_id; setChosen(null); router.push(`/(app)/partners/${id}` as '/(app)/partners'); }} />
+        ) : null}
         {chosen && chosen.role !== 'owner' && chosen.status === 'active' ? (
           <AppLoginCard
             key={chosen.id}

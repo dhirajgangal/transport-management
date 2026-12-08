@@ -1,12 +1,22 @@
 # API Progress Tracker
 
+## 2026-12-09 — UAT-015: owner login from the partner record (ADR-086)
+
+- Contract 0.23.40, additive migration `2026_12_09_110000`, applied to local `transportpro`. Local and uncommitted. Not deployed.
+- Full backend suite (`transportpro_testing`, run after midnight IST): 505 of 509; one failure was the undocumented new route, fixed and re-run with the new tests (6 of 6); the other 3 are the known time-of-day failures (`BLOCKERS.md`). Pint passed, PHPStan 0 errors.
+- Mobile: Jest 569 of 569, TypeScript and ESLint passed.
+- Android emulator development build, Gujarati, local API 8000, QA company `QAMIG1` (given 7 days of free access for this check): new partner with owner login, setup email in the local catcher, PIN set, shown in Team and access; owner added from an existing partner; driver login from an existing driver; owner access removed from the partner. Screenshots in `uat-015/`.
+- Release APK 0.4.1 (versionCode 5) built for the public API: same app ID and signing certificate; version, certificate and bundle contents checked. Not installed on a device.
+- Not done: physical phone, Mailtrap, public server, English and Hindi on a device.
+
 ## 2026-12-09 — UAT-021: PIN-only mobile sign-in and temporary PIN recovery (ADR-085)
 
-- Contract 0.23.39, additive migration `2026_12_09_100000`, applied to local `transportpro`. Local and uncommitted. Not deployed.
-- BACKEND_RESULT
+- Contract 0.23.39, additive migration `2026_12_09_100000`, applied to local `transportpro`. Commit `675e77a`, pushed.
+- Full backend suite (`transportpro_testing`): 502 of 505 at the real clock after midnight IST (3 time-of-day failures, `BLOCKERS.md`); 504 of 505 with the test clock 6 hours ahead (the one failure is a GPS test that depends on the real clock and passed in the first run). Each test passed in at least one run. Pint passed, PHPStan 0 errors.
 - Mobile: Jest 569 of 569, TypeScript and ESLint passed. Super Admin: TypeScript, ESLint, 71 of 71, build passed.
 - Local end to end (API 8000, QA accounts): Super Admin reset in a browser → temporary PIN → data refused → own PIN → mobile + PIN; Forgot PIN by email → local mail catcher → reset page → link refused the second time. Screenshots in `uat-021/`.
-- Not done: physical phone, Mailtrap, public server, installing the 0.4.0 release APK.
+- Android emulator development build (current JavaScript) against local API 8000: sign-in and Forgot PIN in English and Gujarati; in Gujarati, temporary PIN → set own PIN → dashboard.
+- Not done: physical phone, Mailtrap, signing in on the public server, installing the 0.4.0 release APK.
 
 ## 2026-12-08 — Release 0.3.0: password accounts move to a PIN (ADR-084)
 

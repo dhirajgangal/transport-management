@@ -1,5 +1,12 @@
 # API Changelog
 
+## 0.23.40 — 9 December 2026 (UAT-015: owner access from the partner record)
+
+- New: `POST /partners/{partner}/owner-access` (owner only). `POST` and `PATCH /partners` accept `enable_owner_login` and `current_pin`.
+- Owners get `owner_access` on partner reads; `GET /memberships/team` members carry `partner_id`.
+- While a partner has owner access: `mobile` and `email` read from the login and cannot be changed through the partner (422 `partner_identity_is_login`); archiving is refused (422 `partner_has_access`). Unlinked partners behave as before.
+- Additive migration `2026_12_09_110000_link_partners_to_memberships`.
+
 ## 0.23.39 — 9 December 2026 (UAT-021: PIN recovery by an operator; Forgot PIN by email)
 
 - New (super admin, with re-authentication): `GET /platform/companies/{company}/members`, `GET …/members/{membership}`, `POST …/temporary-pin`, `POST …/login`, `POST …/sessions/revoke`. New server command `php artisan pin:temporary {user} [--company=] [--reason=] [--generate]`.

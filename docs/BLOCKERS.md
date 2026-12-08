@@ -3,10 +3,16 @@
 Ask the product owner / accountant only for items that block correct behavior.  
 Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
+## UAT-015 partner owner login — open items, 9 December 2026
+
+- An owner has no way to change their registered mobile number. With owner access on, the partner screen refuses it (so no other owner can take the account). To move a number today, support would need a decision and a tool.
+- Release 0.4.1 (versionCode 5) has these screens. The server needs this API and migration `2026_12_09_110000` first. The APK has not been installed on any device.
+- Add member lists the first 100 partners or drivers.
+
 ## UAT-021 / release 0.4.0 — open items, 9 December 2026
 
 - The cause of the client's "Permission not available" is not confirmed: screenshot, signed-in role and what was tapped are needed.
-- Changes are uncommitted and the public server is old: commit, push and deploy need approval (`AUTH_MIGRATION.md`).
+- The public API has the new routes (checked 9 December, unauthenticated). Not checked there: migrations, signing in, the Super Admin card, Forgot PIN (`AUTH_MIGRATION.md` section 8).
 - Mail goes to a Mailtrap Sandbox: Forgot PIN does not reach the client; recovery is the temporary PIN until real SMTP and a verified email.
 - Three backend tests fail between 00:00 and 05:30 IST (UTC date differs from the India date): `PumpWithoutRateDieselTest` (2) and `FeatureEnforcementTest` offline entries (1). Not caused by this change. Worth checking whether a driver at night can record a diesel bill dated the previous UTC day.
 

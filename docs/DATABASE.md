@@ -110,6 +110,8 @@ erDiagram
 | `routes` | Origin/destination locations; optional estimated distance |
 | `materials` | Name + unit |
 
+- `partners.membership_id` (2026_12_09_110000): nullable, unique, FK to `company_memberships` (null on delete). The owner login of that partner (ADR-086).
+
 ## Operations — Phase 3 implemented
 
 | Table | Notes |

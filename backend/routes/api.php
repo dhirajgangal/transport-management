@@ -255,6 +255,8 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::patch('/partners/{partner}', [PartnerController::class, 'update'])->whereNumber('partner');
         Route::post('/partners/{partner}/restore', [PartnerController::class, 'restore'])->whereNumber('partner');
         Route::delete('/partners/{partner}', [PartnerController::class, 'archive'])->whereNumber('partner');
+        Route::post('/partners/{partner}/owner-access', [PartnerController::class, 'enableOwnerAccess'])
+            ->whereNumber('partner')->middleware('throttle:10,1,partner-owner-access');
 
         Route::get('/vehicle-groups', [VehicleGroupController::class, 'index']);
         Route::post('/vehicle-groups', [VehicleGroupController::class, 'store']);

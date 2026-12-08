@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.39
+  version: 0.23.40
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -563,7 +563,7 @@ paths:
       tags: [Memberships]
       operationId: listTeamMembers
       summary: "List team members"
-      description: "Owner only."
+      description: "Owner only. Each member carries partner_id: the partner record linked to that login, or null."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -642,6 +642,29 @@ paths:
       responses:
         '200': { description: App login off. Records and other companies are unchanged. Setting a PIN turns it on again. }
         '403': { description: Not allowed }
+  /partners/{partner}/owner-access:
+    post:
+      tags: [Masters]
+      operationId: enablePartnerOwnerAccess
+      summary: "Give a partner owner access with their own name, mobile and email"
+      description: "Owner only. Reuses the account with that number, or creates one; the partner sets their own PIN from the emailed link. Calling it again re-sends an unused setup link. POST and PATCH /partners accept enable_owner_login and current_pin for the same in one save. Owners also get owner_access {state: none|off|invited|blocked|setup_pending|active, membership_id, is_self} on partner reads. Access is removed with DELETE /memberships/{membership}."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: partner, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_pin: { type: string, pattern: '^[0-9]{6}$', description: "Required when the acting owner has a PIN." }
+      responses:
+        '200': { description: "partner, and setup_email_sent when a setup link was due" }
+        '403': { description: "Not an owner" }
+        '404': { description: "Not found in this company" }
+        '422': { description: "current_pin_invalid, pin_needs_mobile, owner_needs_email, owner_identity_in_use, partner_identity_conflict, partner_member_other_role, partner_already_linked or subscription_quota_exceeded" }
   /memberships/{membership}:
     patch:
       tags: [Memberships]

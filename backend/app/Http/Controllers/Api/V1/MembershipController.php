@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Fleet\Models\Partner;
 use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\SaaS\Services\UsageLimitService;
 use App\Domain\Shared\Exceptions\DomainConflictException;
@@ -13,6 +14,7 @@ use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\AccountRecoveryService;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MembershipSelector;
+use App\Domain\Tenancy\Services\OwnerAccessService;
 use App\Domain\Tenancy\Services\PinAccessService;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
@@ -36,6 +38,7 @@ class MembershipController extends Controller
         private readonly AuditLogger $auditLogger,
         private readonly PinAccessService $pins,
         private readonly AccountRecoveryService $recovery,
+        private readonly OwnerAccessService $ownerAccess,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -122,30 +125,6 @@ class MembershipController extends Controller
         }
     }
 
-    /**
-     * Owner access is recovered by email. An identity another company also uses must have proved its
-     * email itself, so one company cannot attach an address and take the account.
-     */
-    private function assertMayBecomeOwner(User $user, int $companyId, ?string $email): void
-    {
-        $elsewhere = CompanyMembership::query()->where('user_id', $user->id)->where('company_id', '!=', $companyId)->exists();
-        if ($user->isPlatformAdmin() || ($elsewhere && $user->email_verified_at === null)) {
-            throw new DomainConflictException('owner_identity_in_use', 'This mobile number is already used by another account. Use a different number for this owner.', [], 422);
-        }
-        if ($email !== null && $user->email !== null && strcasecmp($email, $user->email) !== 0) {
-            throw new DomainConflictException('owner_identity_in_use', 'This mobile number or email already belongs to an account with a different email.', [], 422);
-        }
-        if ($user->email === null) {
-            if ($email === null) {
-                throw new DomainConflictException('owner_needs_email', 'An owner needs their own email address.', [], 422);
-            }
-            if (User::query()->where('email', $email)->exists()) {
-                throw new DomainConflictException('email_in_use', 'Another account already uses this email.', [], 422);
-            }
-            $user->forceFill(['email' => $email])->save();
-        }
-    }
-
     private function inviteMember(InviteMemberRequest $request, ?int $companyId): CompanyMembership|false
     {
         return DB::transaction(function () use ($request, $companyId) {
@@ -161,7 +140,7 @@ class MembershipController extends Controller
             $isNewLogin = $user === null;
             $ownerByEmail = $request->input('role') === TenantRole::Owner->value && ! $request->filled('password');
             if (! $isNewLogin && $ownerByEmail) {
-                $this->assertMayBecomeOwner($user, (int) $companyId, $email);
+                $this->ownerAccess->assertMayBecomeOwner($user, (int) $companyId, $email);
             }
             if ($isNewLogin) {
                 $user = User::query()->create([
@@ -268,8 +247,11 @@ class MembershipController extends Controller
             ->orderBy('id')
             ->get();
 
+        // The partner record an owner is linked to, so both screens show it is the same person.
+        $partners = Partner::query()->whereIn('membership_id', $members->pluck('id'))->pluck('id', 'membership_id');
+
         return ApiResponse::success([
-            'members' => $members->map(fn (CompanyMembership $m) => $this->member($m, $request->user()))->all(),
+            'members' => $members->map(fn (CompanyMembership $m) => $this->member($m, $request->user()) + ['partner_id' => $partners[$m->id] ?? null])->all(),
         ]);
     }
 
@@ -288,7 +270,7 @@ class MembershipController extends Controller
                 $user = User::query()->findOrFail($member->user_id);
                 // From a PIN-owning owner the new partner is set up by email; older apps are unchanged.
                 if ($request->user()->pin_hash !== null) {
-                    $this->assertMayBecomeOwner($user, (int) $member->company_id, null);
+                    $this->ownerAccess->assertMayBecomeOwner($user, (int) $member->company_id, null);
                     $partner = $user;
                 }
             }

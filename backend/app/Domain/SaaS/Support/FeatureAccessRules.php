@@ -235,6 +235,7 @@ final class FeatureAccessRules
         // Resetting or removing a sign-in PIN is account safety, never a paid feature.
         'POST memberships/{membership}/pin', 'DELETE memberships/{membership}/pin',
         'POST drivers/{driver}/pin', 'DELETE drivers/{driver}/pin',
+        'POST partners/{partner}/owner-access',
         'POST support/tickets', 'POST support/tickets/{ticket}/replies',
         'POST notifications/read-all', 'POST notifications/{notification}/read',
         'POST subscription/trial', 'POST subscription/plan-change-requests', 'POST subscription/checkout', 'POST subscription/renew',
