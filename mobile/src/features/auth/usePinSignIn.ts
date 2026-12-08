@@ -15,8 +15,8 @@ export const MOBILE_KEY = 'transportpro.pinMobile';
 export function useOpenAfterSignIn() {
   const router = useRouter();
   return () => {
-    const destination = useSessionStore.getState().destination;
-    router.replace(destination === 'companies' ? '/companies' : destination === 'denied' ? '/denied' : '/(app)/home');
+    const { destination, pinSetupRequired } = useSessionStore.getState();
+    router.replace(destination === 'companies' ? '/companies' : destination === 'denied' ? '/denied' : pinSetupRequired ? '/pin-setup' : '/(app)/home');
   };
 }
 

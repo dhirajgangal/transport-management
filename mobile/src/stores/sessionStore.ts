@@ -3,7 +3,7 @@ import { create } from 'zustand';
 
 import { usePreferenceStore } from '@/stores/preferenceStore';
 
-import { getMe, login as loginRequest, logout as logoutRequest, pinLogin as pinLoginRequest, selectMembership, updatePreferences } from '@/api/auth';
+import { getMe, logout as logoutRequest, pinLogin as pinLoginRequest, selectMembership, updatePreferences } from '@/api/auth';
 import type { ClassifiedError } from '@/api/errors';
 import { classifyHttpError, shouldEndSession } from '@/api/errors';
 import type { AuthUser, Membership, MobileLoginData, PinCompany } from '@/api/types';
@@ -37,7 +37,6 @@ type SessionState = {
   memberships: Membership[];
   active: Membership | null;
   restore: () => Promise<void>;
-  signIn: (login: string, password: string, deviceUuid: string, platform: string) => Promise<void>;
   /**
    * Null once signed in. Otherwise the next step: choose a company (the number and PIN open more than
    * one), or enter the code emailed to an owner on a new phone.
@@ -45,12 +44,10 @@ type SessionState = {
   signInWithPin: (input: { mobile: string; pin: string; companyId?: number; emailCode?: string; deviceUuid: string; platform: string }) => Promise<{ companies: PinCompany[] } | { emailHint: string } | null>;
   /** The owner has a PIN of their own. */
   hasPin: boolean;
-  /** Someone still on email and password is asked to set a PIN. */
+  /** Signed in with a temporary PIN: nothing else opens until the person chooses their own. */
   pinSetupRequired: boolean;
-  /** Closes that question, with or without a PIN set. */
-  finishPinSetup: (saved: boolean) => Promise<void>;
-  /** A PIN sign-in has no password to change. */
-  pinSession: boolean;
+  /** Called once their own PIN is saved. */
+  finishPinSetup: () => Promise<void>;
   chooseCompany: (companyId: number) => Promise<void>;
   signOut: () => Promise<void>;
   applyUser: (user: AuthUser) => void;
@@ -137,7 +134,8 @@ async function finishWithMemberships(
     // Screens mount as soon as the session is published. Release before awaiting anything, or
     // their first requests are refused as "identity changed" and, with no retry, stay failed.
     releaseProtectedWork();
-    await saveOfflineSession(resolved ? { user, memberships, active: resolved } : null).catch(() => undefined);
+    // A temporary-PIN session is never kept for offline use.
+    await saveOfflineSession(resolved && !useSessionStore.getState().pinSetupRequired ? { user, memberships, active: resolved } : null).catch(() => undefined);
   } finally {
     releaseProtectedWork();
   }
@@ -211,8 +209,8 @@ setSessionExpiryHandler((generation) => {
   });
 });
 
-function pinState(data: { pin_session?: boolean; has_pin?: boolean; pin_setup_required?: boolean }) {
-  return { pinSession: data.pin_session === true, hasPin: data.has_pin === true, pinSetupRequired: data.pin_setup_required === true };
+function pinState(data: { has_pin?: boolean; pin_temporary?: boolean }) {
+  return { hasPin: data.has_pin === true, pinSetupRequired: data.pin_temporary === true };
 }
 
 /** Puts away whoever was signed in, then stores the new sign-in. */
@@ -264,17 +262,11 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   memberships: [],
   active: null,
   offlineSession: false,
-  pinSession: false,
   hasPin: false,
   pinSetupRequired: false,
-  async finishPinSetup(saved) {
-    if (!saved) {
-      set({ pinSetupRequired: false });
-      return;
-    }
-    // The same session now works with a PIN, in the company on screen only. Nothing is signed out,
-    // so work waiting on this phone stays where it is.
-    set({ pinSetupRequired: false, pinSession: true });
+  async finishPinSetup() {
+    // The same session carries on, so work waiting on this phone stays where it is.
+    set({ pinSetupRequired: false, hasPin: true });
     try {
       const me = (await getMe(api)).data;
       const { user, active } = get();
@@ -364,15 +356,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       }
       set({ booting: false, destination: 'error' });
     }
-  },
-  async signIn(login, password, deviceUuid, platform) {
-    await replaceSession(async () => (await loginRequest(api, {
-      login,
-      password,
-      device_uuid: deviceUuid,
-      device_name: 'TransportPro',
-      platform,
-    })).data);
   },
   async signInWithPin({ mobile, pin, companyId, emailCode, deviceUuid, platform }) {
     const response = await pinLoginRequest(api, {

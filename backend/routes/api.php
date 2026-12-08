@@ -62,6 +62,7 @@ use App\Http\Controllers\Api\V1\Operations\VehicleExpenseController;
 use App\Http\Controllers\Api\V1\Platform\AuditEventController;
 use App\Http\Controllers\Api\V1\Platform\CompanyController as PlatformCompanyController;
 use App\Http\Controllers\Api\V1\Platform\ComplimentaryAccessController;
+use App\Http\Controllers\Api\V1\Platform\MemberAccessController;
 use App\Http\Controllers\Api\V1\Platform\PlatformAnalyticsController;
 use App\Http\Controllers\Api\V1\Platform\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Platform\PlatformInvitationController;
@@ -748,6 +749,14 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
             Route::post('/saas/companies/{company}/plan-change-requests/{changeRequest}/apply', [SaasPlatformController::class, 'applyCompanyPlanChange'])->whereNumber(['company', 'changeRequest']);
 
             Route::middleware('platform.super')->group(function (): void {
+                // Sign-in recovery for a company's mobile users (UAT-021).
+                Route::get('/companies/{company}/members', [MemberAccessController::class, 'index']);
+                Route::get('/companies/{company}/members/{membership}', [MemberAccessController::class, 'show'])->whereNumber('membership');
+                Route::middleware('throttle:10,1,platform-member-access')->group(function (): void {
+                    Route::post('/companies/{company}/members/{membership}/temporary-pin', [MemberAccessController::class, 'temporaryPin'])->whereNumber('membership');
+                    Route::post('/companies/{company}/members/{membership}/login', [MemberAccessController::class, 'login'])->whereNumber('membership');
+                    Route::post('/companies/{company}/members/{membership}/sessions/revoke', [MemberAccessController::class, 'revokeSessions'])->whereNumber('membership');
+                });
                 Route::get('/users', [PlatformUserController::class, 'index']);
                 Route::post('/users/{user}/deactivate', [PlatformUserController::class, 'deactivate'])->whereNumber('user');
                 Route::post('/users/{user}/activate', [PlatformUserController::class, 'activate'])->whereNumber('user');

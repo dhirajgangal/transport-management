@@ -27,13 +27,18 @@ export default function SignedInStack() {
   useAutoSync();
   useEffect(() => onPeriodLocked(() => router.push('/(app)/period-locked')), []);
   const animation = useScreenAnimation('push');
-  if (!booting && destination === 'expired') {
+  // Opened straight on a signed-in screen (a link, a restored page) before the session was read: the
+  // screens would see nobody and say "permission not available". The start screen reads it first.
+  if (booting) {
+    return <Redirect href="/" />;
+  }
+  if (destination === 'expired') {
     return <Redirect href="/expired" />;
   }
-  if (!booting && !active) {
+  if (!active) {
     return <Redirect href="/login" />;
   }
-  if (!booting && pinSetupRequired) {
+  if (pinSetupRequired) {
     return <Redirect href="/pin-setup" />;
   }
   return (

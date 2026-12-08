@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
 
+/**
+ * @property bool $pin_change_required opened with a temporary PIN: may only set a PIN
+ */
 class PersonalAccessToken extends SanctumPersonalAccessToken
 {
     protected $fillable = [

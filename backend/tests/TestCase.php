@@ -14,6 +14,7 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::now()->addHours(6));
 
         // Feature tests drive JSON APIs directly; CSRF is enforced for real SPA cookie flows.
         $this->withoutMiddleware(ValidateCsrfToken::class);

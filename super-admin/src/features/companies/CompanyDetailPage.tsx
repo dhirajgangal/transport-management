@@ -11,6 +11,7 @@ import { ApiRequestError } from '@/api/errors'
 import { Modal } from '@/components/overlays'
 import { PageHeader, SummaryStrip, textLink, UnavailableState } from '@/components/platform'
 import { Alert, Button, Card, DescriptionList, DescriptionRow, ErrorState, Field, LoadingState, StatusBadge, TextField } from '@/components/ui'
+import { MembersCard } from '@/features/companies/MembersCard'
 import { AccessBadge } from '@/features/subscriptions/AccessBadge'
 import { FreeAccessPanel } from '@/features/subscriptions/FreeAccessPanel'
 import { formatKolkata } from '@/lib/datetime'
@@ -194,6 +195,7 @@ export function CompanyDetailPage() {
           </DescriptionList>
         </Card>
       </div>
+      <MembersCard companyId={company.id} />
       {/* One dialog for the three lifecycle actions. Only suspend accepts a reason; the other endpoints take none. */}
       {action ? (
         <Modal

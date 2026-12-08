@@ -26,8 +26,8 @@ class RegisterCompanyRequest extends FormRequest
             'owner_name' => ['required', 'string', 'max:120'],
             'owner_email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'owner_mobile' => ['required', 'string', 'max:20', 'unique:users,mobile'],
-            // The app registers with a 6-digit PIN; installed older apps still send a password.
-            'pin' => ['sometimes', 'required', 'string', 'digits:6', 'confirmed'],
+            // The app registers with a 6-digit PIN; older apps may send a password until that is retired.
+            'pin' => [...(config('auth_policy.legacy_password') ? ['sometimes'] : []), 'required', 'string', 'digits:6', 'confirmed'],
             'password' => ['required_without:pin', 'confirmed', Password::defaults()],
             'locale' => ['sometimes', 'in:en,hi,gu'],
         ];

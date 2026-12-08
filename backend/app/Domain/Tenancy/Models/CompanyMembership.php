@@ -33,6 +33,9 @@ class CompanyMembership extends Model
     /** @use HasFactory<CompanyMembershipFactory> */
     use HasFactory, SoftDeletes;
 
+    /** Set only on the membership a temporary PIN has just opened. Never stored. */
+    public ?\stdClass $temporaryCredential = null;
+
     protected $fillable = [
         'company_id',
         'user_id',

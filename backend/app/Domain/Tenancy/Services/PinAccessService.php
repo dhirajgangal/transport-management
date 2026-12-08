@@ -104,6 +104,7 @@ final class PinAccessService
             $this->storeMembershipPin($membership, $pin, $actor);
             $this->revokeSessions($membership);
             $this->forgetAttempts($user);
+            app(TemporaryPinService::class)->end($user->id, $membership->id);
             // A new PIN is a fresh start: no phone is known for it yet. Owner phones stay confirmed.
             DB::table('pin_known_devices')->where('user_id', $user->id)->whereNull('verified_at')->delete();
             if ($enabled) {
@@ -145,6 +146,7 @@ final class PinAccessService
                 }
             }
             $this->forgetAttempts($user);
+            app(TemporaryPinService::class)->end($user->id);
             foreach ($companies as $companyId) {
                 $this->auditLogger->log($changed ? 'auth.pin_changed' : 'auth.pin_configured', $user, (int) $companyId, $user);
             }
@@ -219,13 +221,8 @@ final class PinAccessService
             }
             $this->forgetAttempts($user);
             // This phone proved the password, so an owner is not asked for an emailed code on it.
-            $device = trim((string) $token->getAttribute('device_uuid'));
-            if ($owner && $device !== '') {
-                DB::table('pin_known_devices')->upsert(
-                    [['user_id' => $user->id, 'device_key' => hash('sha256', $device), 'verified_at' => now(), 'last_success_at' => now(), 'created_at' => now(), 'updated_at' => now()]],
-                    ['user_id', 'device_key'],
-                    ['verified_at', 'last_success_at', 'updated_at'],
-                );
+            if ($owner) {
+                $this->confirmDevice($user, (string) $token->getAttribute('device_uuid'));
             }
             $token->forceFill(['company_id' => $companyId, 'expires_at' => now()->addDays(self::SESSION_DAYS)])->save();
         });
@@ -306,6 +303,7 @@ final class PinAccessService
         DB::transaction(function () use ($membership, $actor): void {
             $membership->forceFill(['login_disabled_at' => $membership->login_disabled_at ?? now()])->save();
             $this->remove($membership, $actor);
+            app(TemporaryPinService::class)->end($membership->user_id, $membership->id);
             $elsewhere = CompanyMembership::query()
                 ->where('user_id', $membership->user_id)
                 ->whereKeyNot($membership->id)
@@ -344,6 +342,13 @@ final class PinAccessService
         // A known phone has its own count; every other phone shares the number's count.
         $key = $known ? hash('sha256', self::normalizeMobile($mobile).'|'.$device) : $this->mobileKey($mobile);
         $this->assertNotLocked($key);
+
+        $temporary = $user === null || $user->isPlatformAdmin() ? null : app(TemporaryPinService::class)->claim($user, $pin);
+        if ($temporary !== null) {
+            DB::table('pin_login_attempts')->where('mobile_key', $key)->delete();
+
+            return collect([$temporary]);
+        }
 
         $legacy = strlen($pin) !== self::LENGTH;
         $candidates = $user === null || $user->isPlatformAdmin() ? collect() : CompanyMembership::query()
@@ -406,6 +411,39 @@ final class PinAccessService
         return $matched;
     }
 
+    /** @return array{0: string, 1: string|null} a peppered hash and the id of the secret used */
+    public function hashFor(string $subject, string $pin): array
+    {
+        return [Hash::make($this->pepper($pin, $subject, $this->currentKeyId())), $this->storedKeyId($this->currentKeyId())];
+    }
+
+    public function checkFor(string $subject, string $pin, ?string $hash, ?string $keyId): bool
+    {
+        return $this->check($subject, $pin, $hash, $keyId);
+    }
+
+    /** A staff or driver PIN the person chose themselves. */
+    public function storeOwnPin(CompanyMembership $membership, string $pin, User $user): void
+    {
+        $this->assertUsable($user, $pin);
+        $this->storeMembershipPin($membership, $pin, $user);
+        $this->forgetAttempts($user);
+        $this->auditLogger->log('membership.pin_set', $user, $membership->company_id, $membership, ['changed' => false]);
+    }
+
+    /** An owner is not asked for an emailed code on this phone. */
+    public function confirmDevice(User $user, string $deviceUuid): void
+    {
+        $device = trim($deviceUuid);
+        if ($device !== '') {
+            DB::table('pin_known_devices')->upsert(
+                [['user_id' => $user->id, 'device_key' => hash('sha256', $device), 'verified_at' => now(), 'last_success_at' => now(), 'created_at' => now(), 'updated_at' => now()]],
+                ['user_id', 'device_key'],
+                ['verified_at', 'last_success_at', 'updated_at'],
+            );
+        }
+    }
+
     private function matches(CompanyMembership $membership, string $pin): bool
     {
         return $this->check((string) $membership->id, $pin, $membership->pin_hash, $membership->pin_key_id);
@@ -457,7 +495,7 @@ final class PinAccessService
             || ($stored === 'app' && ! Hash::check($this->pepper($pin, $subject, 'app'), $hash));
     }
 
-    private function forgetAttempts(User $user): void
+    public function forgetAttempts(User $user): void
     {
         DB::table('pin_login_attempts')->whereIn('mobile_key', [$this->mobileKey((string) $user->mobile), hash('sha256', 'confirm|'.$user->id)])->delete();
     }

@@ -54,6 +54,7 @@ export type MobileLoginData = {
   has_pin?: boolean;
   /** An owner still on a password, who is asked to set a PIN. */
   pin_setup_required?: boolean;
+  pin_temporary?: boolean;
 };
 
 export type MeData = {
@@ -64,6 +65,7 @@ export type MeData = {
   pin_session?: boolean;
   has_pin?: boolean;
   pin_setup_required?: boolean;
+  pin_temporary?: boolean;
 };
 
 export type PinCompany = { id: number; name: string | null; role: string };

@@ -9,6 +9,7 @@ use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\AccountRecoveryService;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\PinAccessService;
+use App\Domain\Tenancy\Services\TemporaryPinService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\DeviceTokenResource;
@@ -49,9 +50,10 @@ class MobileAuthController extends Controller
 
         RateLimiter::clear($this->throttleKey($request));
 
-        // Once every company of this person is on a PIN (or turned off), the password opens nothing.
-        if (! $user->isPlatformAdmin() && $user->activeMemberships()->exists()
-            && ! $user->activeMemberships()->openToSignIn(true)->exists()) {
+        // Once every company of this person is on a PIN (or turned off), or password sign-in is retired,
+        // the password opens nothing on mobile. The web console is not affected.
+        if (! $user->isPlatformAdmin() && (! config('auth_policy.legacy_password')
+            || ($user->activeMemberships()->exists() && ! $user->activeMemberships()->openToSignIn(true)->exists()))) {
             return ApiResponse::error('pin_required', 'Sign in with your mobile number and 6-digit PIN. Update the app if you cannot.', 422);
         }
 
@@ -97,6 +99,11 @@ class MobileAuthController extends Controller
 
         $membership = $matched->first();
         $user = User::query()->findOrFail($membership->user_id);
+
+        // The operator checked who this is before issuing it, so no emailed code is asked for.
+        if ($membership->temporaryCredential !== null) {
+            return $this->signedIn($request, $user, (int) $membership->company_id, $membership);
+        }
 
         if ($membership->role === TenantRole::Owner && config('auth_policy.owner_device_check')) {
             $deviceUuid = trim((string) ($data['device_uuid'] ?? ''));
@@ -149,8 +156,11 @@ class MobileAuthController extends Controller
         return null;
     }
 
-    /** @param  int|null  $companyId  set for a PIN sign-in, which is limited to that company */
-    private function signedIn(Request $request, User $user, ?int $companyId = null): JsonResponse
+    /**
+     * @param  int|null  $companyId  set for a PIN sign-in, which is limited to that company
+     * @param  CompanyMembership|null  $temporary  opened with a temporary PIN: the session may only set a PIN
+     */
+    private function signedIn(Request $request, User $user, ?int $companyId = null, ?CompanyMembership $temporary = null): JsonResponse
     {
         $deviceUuid = $request->input('device_uuid') ?? (string) Str::uuid();
 
@@ -171,6 +181,10 @@ class MobileAuthController extends Controller
             'company_id' => $companyId,
         ])->save();
 
+        if ($temporary !== null) {
+            app(TemporaryPinService::class)->restrict($temporary, PersonalAccessToken::query()->findOrFail($newToken->accessToken->getKey()), $user);
+        }
+
         if ($companyId !== null) {
             $keep = $user->tokens()->where('company_id', $companyId)->orderByDesc('id')->limit(PinAccessService::DEVICES)->pluck('id');
             $user->tokens()->where('company_id', $companyId)->whereNotIn('id', $keep)->delete();
@@ -190,7 +204,8 @@ class MobileAuthController extends Controller
             'token_type' => 'Bearer',
             'pin_session' => $companyId !== null,
             'has_pin' => $user->pin_hash !== null,
-            'pin_setup_required' => $companyId === null && app(PinAccessService::class)->awaitingPin($user)->isNotEmpty(),
+            'pin_setup_required' => $temporary !== null || ($companyId === null && app(PinAccessService::class)->awaitingPin($user)->isNotEmpty()),
+            'pin_temporary' => $temporary !== null,
             'user' => (new UserResource($user))->resolve(),
             'memberships' => MembershipResource::collection($memberships)->resolve(),
             'device' => (new DeviceTokenResource($newToken->accessToken->fresh()))->resolve(),

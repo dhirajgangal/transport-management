@@ -76,7 +76,7 @@ export function ChartScreen() {
       ) : null}
       {/* Waiting, refused, failed and empty are different answers; none of them may leave a blank page. */}
       {accounts.isPending ? <SkeletonLoader rows={4} /> : null}
-      {accounts.isError && readClassified(accounts.error)?.status === 403 ? <PermissionDeniedState onBack={() => router.back()} /> : null}
+      {accounts.isError && readClassified(accounts.error)?.kind === 'forbidden' ? <PermissionDeniedState onBack={() => router.back()} /> : null}
       {accounts.isError && readClassified(accounts.error)?.status !== 403 ? <ErrorState onRetry={() => { void accounts.refetch(); }} /> : null}
       {accounts.isSuccess && accounts.data.length === 0 && !draft ? <EmptyState icon="chart-accounts" title={t('ops.emptyTitle')} body={t('ops.emptyBody')} /> : null}
       {(accounts.data ?? []).map((row) => {

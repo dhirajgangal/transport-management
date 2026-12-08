@@ -63,9 +63,10 @@ export function SecurityScreen() {
   const header = { title: t('account.security'), subtitle: t('account.securityHint'), fallback: '/(app)/more' as const, icon: 'lock' as const };
   if (role !== 'owner') return <AppScreen header={header}><PermissionDeniedState onBack={() => router.back()} /></AppScreen>;
   if (!hasPin) {
+    // Only an app upgraded while signed in the old way. The first PIN comes from TransportPro support.
     return (
-      <AppScreen header={header} footer={<AppButton label={t('account.setupTitle')} onPress={() => router.push('/pin-setup')} />}>
-        <AppText muted>{t('account.setupSubtitle')}</AppText>
+      <AppScreen header={header}>
+        <AppText muted>{t('account.pinNotSetYet')}</AppText>
       </AppScreen>
     );
   }
@@ -96,6 +97,7 @@ export function SecurityScreen() {
       <AppCard style={{ gap: space.lg }}>
         <AppText variant="label">{t('account.recoveryEmail')}</AppText>
         <AppText muted>{user?.email}</AppText>
+        <AppText variant="caption" muted>{t('account.emailHelp')}</AppText>
         {hint === null ? (
           <>
             <AppInput label={t('account.newEmail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />

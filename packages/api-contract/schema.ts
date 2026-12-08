@@ -224,8 +224,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask for a PIN reset link by email (owners)
-         * @description Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per number. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'.
+         * Ask for a PIN reset link by registered email (owners and co-owners)
+         * @description Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per address. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'.
          */
         post: operations["mobilePinForgot"];
         delete?: never;
@@ -341,7 +341,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** One-time move from email and password to mobile number and 6-digit PIN (any mobile role, no email) */
+        /** Choose your own 6-digit PIN after a temporary PIN, or move a password session to a PIN (no email) */
         post: operations["migratePasswordToPin"];
         delete?: never;
         options?: never;
@@ -1053,6 +1053,94 @@ export interface paths {
         head?: never;
         /** Update company contact and profile */
         patch: operations["platformUpdateCompany"];
+        trace?: never;
+    };
+    "/platform/companies/{company}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mobile users of a company and the state of their sign-in (super admin) */
+        get: operations["platformCompanyMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/companies/{company}/members/{membership}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One member, their companies and PIN management history (super admin) */
+        get: operations["platformCompanyMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/companies/{company}/members/{membership}/temporary-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set or reset a member's PIN with a temporary one (super admin, re-authentication)
+         * @description Ends the old PIN of that role and its sessions. The temporary PIN works once, for the time in AUTH_TEMPORARY_PIN_MINUTES, and its session can only choose a new PIN. Only a hash is stored; a generated PIN is returned once.
+         */
+        post: operations["platformIssueTemporaryPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/companies/{company}/members/{membership}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable or disable a member's app login (super admin, re-authentication) */
+        post: operations["platformSetMemberLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/companies/{company}/members/{membership}/sessions/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign a member out of this company (super admin, re-authentication) */
+        post: operations["platformRevokeMemberSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/companies/{company}/activate": {
@@ -8067,6 +8155,23 @@ export interface components {
                 user: components["schemas"]["User"];
             };
         };
+        CompanyMemberAccess: {
+            membership_id?: number;
+            user_id?: number;
+            name?: string | null;
+            mobile?: string | null;
+            email?: string | null;
+            role?: string;
+            membership_status?: string;
+            account_status?: string | null;
+            pin_configured?: boolean;
+            pin_migrated?: boolean;
+            /** Format: date-time */
+            pin_changed_at?: string | null;
+            login_enabled?: boolean;
+            /** Format: date-time */
+            temporary_pin_expires_at?: string | null;
+        };
         CompanyEnvelope: {
             /** @constant */
             success: true;
@@ -9431,7 +9536,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    mobile: string;
+                    /** Format: email */
+                    email?: string;
+                    /** @description Accepted from app 0.3.0 only. One of email or mobile is required. */
+                    mobile?: string;
                 };
             };
         };
@@ -9637,7 +9745,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    password: string;
+                    /** @description Required in a session opened with a temporary PIN */
+                    temporary_pin?: string;
+                    /** @description Password sessions; app 0.3.0 also sends the temporary PIN here */
+                    password?: string;
                     pin: string;
                     pin_confirmation: string;
                     company_id: number;
@@ -9661,7 +9772,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description password_invalid, pin_weak, pin_needs_mobile, mobile_in_use or pin_already_set */
+            /** @description password_invalid, pin_weak, temporary_pin_expired, pin_needs_mobile, mobile_in_use or pin_already_set */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11460,6 +11571,213 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompanyEnvelope"];
                 };
+            };
+        };
+    };
+    platformCompanyMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members. Never contains a PIN or hash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            members?: components["schemas"]["CompanyMemberAccess"][];
+                        };
+                    };
+                };
+            };
+            /** @description Not a super admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platformCompanyMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            member?: components["schemas"]["CompanyMemberAccess"];
+                            memberships?: {
+                                company_id?: number;
+                                company_name?: string | null;
+                                role?: string;
+                                status?: string;
+                                login_enabled?: boolean;
+                            }[];
+                            history?: {
+                                id?: number;
+                                action?: string;
+                                actor?: string | null;
+                                reason?: string | null;
+                                via?: string | null;
+                                sessions_revoked?: number | null;
+                                /** Format: date-time */
+                                created_at?: string | null;
+                            }[];
+                            temporary_pin_minutes?: number;
+                        };
+                    };
+                };
+            };
+            /** @description Not a member of this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platformIssueTemporaryPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @description The operator's own password */
+                    password: string;
+                    /** @description The operator's authenticator code when they have one */
+                    code?: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                    /** @description Must match the registered number; saved when there is none */
+                    mobile: string;
+                    generate: boolean;
+                    pin?: string;
+                    pin_confirmation?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description pin (only when generated), expires_at, mobile, sessions_revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description reauthentication_failed, mobile_mismatch, mobile_in_use, pin_needs_mobile, pin_weak, login_disabled, account_inactive, membership_inactive, company_inactive or pin_not_allowed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platformSetMemberLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    password: string;
+                    code?: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description login_enabled and sessions_revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description reauthentication_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platformRevokeMemberSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company: number;
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    password: string;
+                    code?: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                };
+            };
+        };
+        responses: {
+            /** @description sessions_revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description reauthentication_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

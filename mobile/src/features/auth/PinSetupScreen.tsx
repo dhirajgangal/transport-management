@@ -7,81 +7,67 @@ import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppScreen } from '@/components/AppScreen';
-import { AppText } from '@/components/AppText';
 import { FormError } from '@/components/FormError';
-import { InfoNote } from '@/components/InfoNote';
-import { PasswordInput } from '@/components/PasswordInput';
 import { PinInput } from '@/components/PinInput';
 import { showSuccess } from '@/components/Toast';
-import { MobileInput } from '@/features/auth/MobileInput';
-import { mobileOk, pinPairProblem } from '@/features/auth/pin';
-import { MOBILE_KEY } from '@/features/auth/usePinSignIn';
+import { pinPairProblem, pinProblem } from '@/features/auth/pin';
 import { readClassified } from '@/features/operations/operationsApi';
-import { secureStore } from '@/security/secureStore';
+import { useLogout } from '@/features/profile/useLogout';
 import { useSessionStore } from '@/stores/sessionStore';
 import { space } from '@/theme/tokens';
 
 /**
- * The one-time move from email and password to mobile number and PIN. The password is asked again;
- * no email is sent. "Later" keeps working on the old sign-in, for someone who cannot recall it now.
+ * After a temporary PIN: the person chooses their own before anything else opens. The server refuses
+ * every other request until then, so there is no "later" here, only signing out.
  */
 export function PinSetupScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const user = useSessionStore((state) => state.user);
+  const logout = useLogout();
   const active = useSessionStore((state) => state.active);
   const memberships = useSessionStore((state) => state.memberships);
   const finish = useSessionStore((state) => state.finishPinSetup);
   const company = active ?? memberships[0];
-  const registered = user?.mobile && mobileOk(user.mobile) ? user.mobile : null;
-  const [mobile, setMobile] = useState('');
-  const [password, setPassword] = useState('');
+  const [temporary, setTemporary] = useState('');
   const [pin, setPin] = useState('');
   const [again, setAgain] = useState('');
   const [notice, setNotice] = useState('');
   const save = useMutation({
-    mutationFn: async () => (await api.request<{ mobile: string }>({
+    mutationFn: () => api.request({
       method: 'POST',
       path: '/me/pin/migrate',
-      body: { password, pin, pin_confirmation: again, company_id: company?.company.id, ...(registered ? {} : { mobile: mobile.trim() }) },
-    })).data,
-    onSuccess: async (data) => {
-      await secureStore.set(MOBILE_KEY, data.mobile).catch(() => undefined);
-      await finish(true);
+      body: { temporary_pin: temporary, pin, pin_confirmation: again, company_id: company?.company.id },
+    }),
+    onSuccess: async () => {
+      await finish();
       showSuccess(t('account.pinReady'));
       router.replace('/(app)/home');
     },
   });
   const submit = () => {
-    const problem = !registered && !mobileOk(mobile) ? ('validation.mobile' as const)
-      : password === '' ? ('validation.required' as const)
-        : pinPairProblem(pin, again);
+    const problem = pinProblem(temporary) ?? pinPairProblem(pin, again);
     setNotice(problem ? t(problem) : '');
     if (!problem && !save.isPending) save.mutate();
   };
+  const refused = readClassified(save.error);
   return (
     <AppScreen
       scroll
-      header={{ title: t('account.setupTitle'), subtitle: t('account.setupSubtitle'), icon: 'lock' }}
+      header={{ title: t('account.setupTitle'), subtitle: t('account.setupSubtitle'), icon: 'lock', back: false }}
       footer={
         <>
           <AppButton label={t('login.savePin')} loading={save.isPending} onPress={submit} />
-          <AppButton label={t('account.later')} variant="ghost" onPress={() => { void finish(false); router.replace('/(app)/home'); }} />
+          <AppButton label={t('common.logout')} variant="ghost" onPress={logout.request} />
         </>
       }
     >
       <AppCard style={{ gap: space.lg }}>
-        {registered ? (
-          <AppText>{t('login.usesNumber', { mobile: registered })}</AppText>
-        ) : (
-          <MobileInput value={mobile} onChangeText={setMobile} />
-        )}
-        <PasswordInput label={t('account.currentPassword')} value={password} onChangeText={setPassword} textContentType="password" />
+        <PinInput label={t('account.temporaryPin')} value={temporary} onChangeText={setTemporary} autoFocus />
         <PinInput label={t('login.newPin')} value={pin} onChangeText={setPin} />
         <PinInput label={t('login.confirmPin')} value={again} onChangeText={setAgain} onSubmitEditing={submit} />
-        <FormError text={notice || readClassified(save.error)?.message || null} />
+        <FormError text={notice || (refused?.code === 'password_invalid' ? t('account.temporaryWrong') : refused?.message) || null} />
       </AppCard>
-      <InfoNote text={t(company?.role === 'owner' ? 'account.recoveryLater' : 'account.staffAsk')} />
+      {logout.dialog}
     </AppScreen>
   );
 }

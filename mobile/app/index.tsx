@@ -9,6 +9,7 @@ export default function Index() {
   const restore = useSessionStore((state) => state.restore);
   const booting = useSessionStore((state) => state.booting);
   const destination = useSessionStore((state) => state.destination);
+  const pinSetupRequired = useSessionStore((state) => state.pinSetupRequired);
 
   useEffect(() => {
     void restore();
@@ -18,6 +19,9 @@ export default function Index() {
     return <AnimatedSplash />;
   }
 
+  if (destination === 'home' && pinSetupRequired) {
+    return <Redirect href="/pin-setup" />;
+  }
   if (destination === 'home') {
     return <Redirect href="/(app)/home" />;
   }

@@ -29,6 +29,7 @@ export function breadcrumbs(pathname: string): Crumb[] {
   else if (first) {
     trail.push({ label: 'crumbs.record', to: section === 'companies' || section === 'subscriptions' ? `/${section}/${first}` : undefined, params: { id: first } })
     if (second === 'edit') trail.push({ label: 'crumbs.edit' })
+    if (second === 'members') trail.push({ label: 'crumbs.member' })
     if (second === 'billing') trail.push({ label: 'crumbs.billing' })
     if (second === 'invoices') trail.push({ label: 'crumbs.billing', to: `/${section}/${first}/billing` }, { label: 'crumbs.invoice', params: { id: third ?? '' } })
   }

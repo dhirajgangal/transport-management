@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.38
+  version: 0.23.39
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -305,8 +305,8 @@ paths:
     post:
       tags: [Auth]
       operationId: mobilePinForgot
-      summary: Ask for a PIN reset link by email (owners)
-      description: "Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per number. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'."
+      summary: Ask for a PIN reset link by registered email (owners and co-owners)
+      description: "Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per address. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'."
       security: []
       requestBody:
         required: true
@@ -314,9 +314,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [mobile]
               properties:
-                mobile: { type: string, maxLength: 20 }
+                email: { type: string, format: email, maxLength: 255 }
+                mobile: { type: string, maxLength: 20, description: Accepted from app 0.3.0 only. One of email or mobile is required. }
       responses:
         '200': { description: Generic acknowledgement }
         '429': { description: Throttled }
@@ -412,7 +412,7 @@ paths:
     post:
       tags: [Me]
       operationId: migratePasswordToPin
-      summary: One-time move from email and password to mobile number and 6-digit PIN (any mobile role, no email)
+      summary: Choose your own 6-digit PIN after a temporary PIN, or move a password session to a PIN (no email)
       security:
         - sanctumBearer: []
       requestBody:
@@ -421,9 +421,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [password, pin, pin_confirmation, company_id]
+              required: [pin, pin_confirmation, company_id]
               properties:
-                password: { type: string }
+                temporary_pin: { type: string, pattern: '^[0-9]{6}$', description: Required in a session opened with a temporary PIN }
+                password: { type: string, description: Password sessions; app 0.3.0 also sends the temporary PIN here }
                 pin: { type: string, pattern: '^[0-9]{6}$' }
                 pin_confirmation: { type: string }
                 company_id: { type: integer }
@@ -431,7 +432,7 @@ paths:
       responses:
         '200': { description: has_pin and mobile. The same token continues as a PIN session of company_id. }
         '403': { description: Not a password session, or not a company this account can open }
-        '422': { description: "password_invalid, pin_weak, pin_needs_mobile, mobile_in_use or pin_already_set" }
+        '422': { description: "password_invalid, pin_weak, temporary_pin_expired, pin_needs_mobile, mobile_in_use or pin_already_set" }
         '429': { description: Too many wrong passwords }
   /me/recovery-email:
     post:
@@ -1318,6 +1319,155 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CompanyEnvelope'
+  /platform/companies/{company}/members:
+    get:
+      tags: [Platform]
+      operationId: platformCompanyMembers
+      summary: Mobile users of a company and the state of their sign-in (super admin)
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Members. Never contains a PIN or hash.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      members: { type: array, items: { $ref: '#/components/schemas/CompanyMemberAccess' } }
+        '403': { description: Not a super admin }
+  /platform/companies/{company}/members/{membership}:
+    get:
+      tags: [Platform]
+      operationId: platformCompanyMember
+      summary: One member, their companies and PIN management history (super admin)
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Member detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      member: { $ref: '#/components/schemas/CompanyMemberAccess' }
+                      memberships:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            company_id: { type: integer }
+                            company_name: { type: [string, 'null'] }
+                            role: { type: string }
+                            status: { type: string }
+                            login_enabled: { type: boolean }
+                      history:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            action: { type: string }
+                            actor: { type: [string, 'null'] }
+                            reason: { type: [string, 'null'] }
+                            via: { type: [string, 'null'] }
+                            sessions_revoked: { type: [integer, 'null'] }
+                            created_at: { type: [string, 'null'], format: date-time }
+                      temporary_pin_minutes: { type: integer }
+        '404': { description: Not a member of this company }
+  /platform/companies/{company}/members/{membership}/temporary-pin:
+    post:
+      tags: [Platform]
+      operationId: platformIssueTemporaryPin
+      summary: Set or reset a member's PIN with a temporary one (super admin, re-authentication)
+      description: "Ends the old PIN of that role and its sessions. The temporary PIN works once, for the time in AUTH_TEMPORARY_PIN_MINUTES, and its session can only choose a new PIN. Only a hash is stored; a generated PIN is returned once."
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, password, confirm, mobile, generate]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                password: { type: string, description: The operator's own password }
+                code: { type: string, description: The operator's authenticator code when they have one }
+                confirm: { type: boolean, enum: [true] }
+                mobile: { type: string, description: Must match the registered number; saved when there is none }
+                generate: { type: boolean }
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string }
+      responses:
+        '200': { description: "pin (only when generated), expires_at, mobile, sessions_revoked" }
+        '422': { description: "reauthentication_failed, mobile_mismatch, mobile_in_use, pin_needs_mobile, pin_weak, login_disabled, account_inactive, membership_inactive, company_inactive or pin_not_allowed" }
+  /platform/companies/{company}/members/{membership}/login:
+    post:
+      tags: [Platform]
+      operationId: platformSetMemberLogin
+      summary: Enable or disable a member's app login (super admin, re-authentication)
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, password, confirm, enabled]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                password: { type: string }
+                code: { type: string }
+                confirm: { type: boolean, enum: [true] }
+                enabled: { type: boolean }
+      responses:
+        '200': { description: login_enabled and sessions_revoked }
+        '422': { description: reauthentication_failed }
+  /platform/companies/{company}/members/{membership}/sessions/revoke:
+    post:
+      tags: [Platform]
+      operationId: platformRevokeMemberSessions
+      summary: Sign a member out of this company (super admin, re-authentication)
+      security:
+        - sanctumCookie: []
+      parameters:
+        - { name: company, in: path, required: true, schema: { type: integer } }
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, password, confirm]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+                password: { type: string }
+                code: { type: string }
+                confirm: { type: boolean, enum: [true] }
+      responses:
+        '200': { description: sessions_revoked }
+        '422': { description: reauthentication_failed }
   /platform/companies/{company}/activate:
     post:
       tags: [Platform]
@@ -10344,6 +10494,22 @@ components:
           required: [user]
           properties:
             user: { $ref: '#/components/schemas/User' }
+    CompanyMemberAccess:
+      type: object
+      properties:
+        membership_id: { type: integer }
+        user_id: { type: integer }
+        name: { type: [string, 'null'] }
+        mobile: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        role: { type: string }
+        membership_status: { type: string }
+        account_status: { type: [string, 'null'] }
+        pin_configured: { type: boolean }
+        pin_migrated: { type: boolean }
+        pin_changed_at: { type: [string, 'null'], format: date-time }
+        login_enabled: { type: boolean }
+        temporary_pin_expires_at: { type: [string, 'null'], format: date-time }
     CompanyEnvelope:
       type: object
       required: [success, data]

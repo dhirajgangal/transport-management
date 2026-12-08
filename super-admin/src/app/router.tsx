@@ -17,6 +17,7 @@ const SessionsPage = lazy(() => import('@/features/users/SessionsPage').then((mo
 const CompanyListPage = lazy(() => import('@/features/companies/CompanyListPage').then((module) => ({ default: module.CompanyListPage })))
 const CompanyCreatePage = lazy(() => import('@/features/companies/CompanyCreatePage').then((module) => ({ default: module.CompanyCreatePage })))
 const CompanyDetailPage = lazy(() => import('@/features/companies/CompanyDetailPage').then((module) => ({ default: module.CompanyDetailPage })))
+const MemberAccessPage = lazy(() => import('@/features/companies/MemberAccessPage').then((module) => ({ default: module.MemberAccessPage })))
 const CompanyEditPage = lazy(() => import('@/features/companies/CompanyEditPage').then((module) => ({ default: module.CompanyEditPage })))
 const ProfilePage = lazy(() => import('@/features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })))
 const PlanListPage = lazy(() => import('@/features/plans/PlanListPage').then((module) => ({ default: module.PlanListPage })))
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
           { path: 'companies/new', element: <Page><CompanyCreatePage /></Page> },
           { path: 'companies/:companyId', element: <Page><CompanyDetailPage /></Page> },
           { path: 'companies/:companyId/edit', element: <Page><CompanyEditPage /></Page> },
+          { path: 'companies/:companyId/members/:membershipId', element: <Page><MemberAccessPage /></Page> },
           { path: 'plans', element: <Page><PlanListPage /></Page> },
           { path: 'plans/new', element: <Page><PlanCreatePage /></Page> },
           { path: 'plans/:planId', element: <Page><PlanDetailPage /></Page> },

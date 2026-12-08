@@ -16,6 +16,7 @@ use App\Domain\Tenancy\Services\TenantContext;
 use App\Domain\Trips\Models\Trip;
 use App\Domain\Trips\Models\TripExpense;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -41,7 +42,7 @@ class ActivityController extends Controller
     /** Machine traffic and TransportPro's own administration are not company activity. */
     private const HIDDEN = ['sync.', 'auth.platform.', 'platform.', 'gps.retention.', 'membership.selected', 'account.system_seeded'];
 
-    private const DETAILS = ['reason', 'role', 'from', 'to', 'changes', 'before', 'after'];
+    private const DETAILS = ['reason', 'role', 'from', 'to', 'changes', 'before', 'after', 'sessions_revoked'];
 
     public function __construct(
         private readonly TenantContext $tenant,
@@ -69,9 +70,12 @@ class ActivityController extends Controller
         }
         $page = $query->orderByDesc('id')->paginate(30);
         $types = array_flip(self::SUBJECTS);
+        // Sign-in changes name the person they were made to.
+        $targets = User::query()->whereKey(collect($page->items())->map(fn (AuditEvent $e) => $e->meta['user_id'] ?? null)->filter()->all())
+            ->where('is_platform_admin', false)->pluck('name', 'id');
 
         return ApiResponse::success([
-            'activity' => collect($page->items())->map(function (AuditEvent $event) use ($types): array {
+            'activity' => collect($page->items())->map(function (AuditEvent $event) use ($types, $targets): array {
                 $actor = $event->actor;
 
                 return [
@@ -86,7 +90,8 @@ class ActivityController extends Controller
                         'type' => $types[$event->getAttribute('subject_type')],
                         'id' => (int) $event->getAttribute('subject_id'),
                     ] : null,
-                    'details' => (object) Arr::only($event->meta ?? [], self::DETAILS),
+                    'details' => (object) (Arr::only($event->meta ?? [], self::DETAILS)
+                        + array_filter(['member' => $targets->get($event->meta['user_id'] ?? 0)])),
                 ];
             })->values()->all(),
         ], meta: ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]);

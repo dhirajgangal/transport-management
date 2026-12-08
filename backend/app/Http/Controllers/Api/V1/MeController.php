@@ -38,6 +38,16 @@ class MeController extends Controller
     {
         $user = $request->user();
         $bound = PersonalAccessToken::boundCompanyId($user);
+        $token = $user->currentAccessToken();
+        $temporary = $token instanceof PersonalAccessToken && $token->pin_change_required;
+        // A password session left over after every company moved to a PIN (or was turned off) is
+        // ended, so the app goes to sign-in instead of showing "permission denied" with no way out.
+        if (PersonalAccessToken::isPasswordSession($user) && ! $user->isPlatformAdmin()
+            && $user->activeMemberships()->exists() && ! $user->activeMemberships()->openToSignIn(true)->exists()) {
+            $token?->delete();
+
+            return ApiResponse::error('pin_required', 'Sign in with your mobile number and 6-digit PIN.', 401);
+        }
         $memberships = $user->activeMemberships()->with('company')
             ->openToSignIn(PersonalAccessToken::isPasswordSession($user))
             ->when($bound !== null, fn ($q) => $q->where('company_id', $bound))->get();
@@ -59,7 +69,8 @@ class MeController extends Controller
             'pin_session' => $bound !== null,
             'has_pin' => $user->pin_hash !== null,
             // A password session with no 6-digit PIN yet moves to one.
-            'pin_setup_required' => PersonalAccessToken::isPasswordSession($user) && $this->pins->awaitingPin($user)->isNotEmpty(),
+            'pin_setup_required' => $temporary || (PersonalAccessToken::isPasswordSession($user) && $this->pins->awaitingPin($user)->isNotEmpty()),
+            'pin_temporary' => $temporary,
         ]);
     }
 

@@ -23,6 +23,8 @@ const CODE_KEYS = {
   password_invalid: 'passwordInvalid',
   mobile_in_use: 'ownerNumberUsed',
   pin_already_set: 'pinRequired',
+  temporary_pin_expired: 'temporaryExpired',
+  pin_change_required: 'pinChangeRequired',
   pin_not_allowed: 'pinNotAllowed',
   pin_required: 'pinRequired',
   pin_length: 'pinLength',

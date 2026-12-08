@@ -1,5 +1,16 @@
 # API Changelog
 
+## 0.23.39 — 9 December 2026 (UAT-021: PIN recovery by an operator; Forgot PIN by email)
+
+- New (super admin, with re-authentication): `GET /platform/companies/{company}/members`, `GET …/members/{membership}`, `POST …/temporary-pin`, `POST …/login`, `POST …/sessions/revoke`. New server command `php artisan pin:temporary {user} [--company=] [--reason=] [--generate]`.
+- `POST /auth/mobile/pin-login` accepts a temporary PIN (once). The response has `pin_temporary: true`; that session may only read `/me` and memberships, select the company, set a PIN and sign out; everything else is 403 `pin_change_required`. No emailed device code is asked for it.
+- `POST /me/pin/migrate` accepts `temporary_pin` (app 0.3.0 keeps sending `password`).
+- `POST /auth/mobile/pin/forgot` accepts `email`; `mobile` is still accepted from app 0.3.0.
+- `GET /me` answers 401 `pin_required` (and ends the token) for a password session with nothing left to open, instead of an empty company list that the app showed as “Permission not available”.
+- With `AUTH_LEGACY_PASSWORD=false`, mobile password sign-in is refused for every non-platform account and company registration requires a PIN. Super Admin sign-in is not affected.
+- `GET /activity` details may include `member` (the person a sign-in change was made to) and `sessions_revoked`.
+- Additive migration `2026_12_09_100000_add_temporary_pins`.
+
 ## 0.23.38 — 8 December 2026 (existing accounts move to a PIN without email)
 
 - New: `POST /me/pin/migrate`. A password session sets a 6-digit PIN after proving the password again, for every mobile role. No email is sent and no contact detail is marked verified. The registered number is kept; a number is accepted only when the account has none. The same token continues as a PIN session of the chosen company; the password is refused for the migrated companies.

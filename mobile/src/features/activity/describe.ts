@@ -7,7 +7,7 @@ export type ActivityRow = {
   action: string;
   at: string | null;
   actor: { id: number; name: string } | null;
-  details: { reason?: unknown; role?: unknown; changes?: Record<string, [unknown, unknown]> };
+  details: { reason?: unknown; role?: unknown; member?: unknown; sessions_revoked?: unknown; changes?: Record<string, [unknown, unknown]> };
 };
 
 const MONEY = ['amount', 'rate_per_litre'];
@@ -24,6 +24,8 @@ export function activityLines(t: TFunction, row: ActivityRow): { title: string; 
   const details = Object.entries(row.details.changes ?? {})
     .filter(([field]) => FIELDS.includes(field))
     .map(([field, [from, to]]) => `${t(`activity.field.${field}`)}: ${value(field, from)} → ${value(field, to)}`);
+  if (typeof row.details.member === 'string') details.push(`${t('activity.person')}: ${row.details.member}`);
+  if (typeof row.details.sessions_revoked === 'number' && row.details.sessions_revoked > 0) details.push(t('activity.signedOut', { count: row.details.sessions_revoked }));
   if (typeof row.details.reason === 'string' && row.details.reason) details.push(`${t('activity.reason')}: ${row.details.reason}`);
   return { title, details };
 }

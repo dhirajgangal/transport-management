@@ -12,5 +12,8 @@ return [
     // An owner confirms each new phone with a code sent to their verified email.
     'owner_device_check' => (bool) env('AUTH_OWNER_DEVICE_CHECK', true),
     // Public address of the PIN reset page. Must be HTTPS in production.
+    // How long a temporary PIN from the Super Admin or the console works (UAT-021).
+    'temporary_pin_minutes' => (int) env('AUTH_TEMPORARY_PIN_MINUTES', 30),
+
     'link_url' => env('AUTH_LINK_URL') ?: env('APP_URL', 'http://localhost'),
 ];

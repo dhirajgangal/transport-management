@@ -61,12 +61,10 @@ export function ProfileScreen({ root = false }: { root?: boolean }) {
       ]
     : [];
 
-  const pinSession = useSessionStore((state) => state.pinSession);
   const rows: Row[] = [
     { key: 'personal', icon: 'profile', title: t('profile.personal'), subtitle: t('profile.contact'), onPress: say('personal', [user?.mobile, user?.email].filter(Boolean).join(' · ') || t('profile.contact')) },
     // An owner manages their own PIN; staff and drivers get theirs from the owner.
     ...(role === 'owner' ? [{ key: 'security', icon: 'lock' as const, title: t('account.security'), subtitle: t('account.securityHint'), onPress: () => router.push('/(app)/security') }] : []),
-    ...(pinSession ? [] : [{ key: 'password', icon: 'lock' as const, title: t('profile.password'), subtitle: t('password.subtitle'), onPress: () => router.push('/(app)/change-password') }]),
     { key: 'devices', icon: 'shield', title: t('profile.devices'), subtitle: t('devices.subtitle'), onPress: () => router.push('/(app)/devices') },
   ];
 

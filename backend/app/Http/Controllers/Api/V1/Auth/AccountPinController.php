@@ -8,6 +8,7 @@ use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Services\AccountRecoveryService;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\PinAccessService;
+use App\Domain\Tenancy\Services\TemporaryPinService;
 use App\Http\Controllers\Controller;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
@@ -15,12 +16,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** An owner's own PIN and recovery email, and the request for a reset link. */
 class AccountPinController extends Controller
 {
-    private const FORGOT_ANSWER = 'If this number belongs to an owner with a verified email, a reset link has been sent to it.';
+    private const FORGOT_ANSWER = 'If this belongs to an owner with a verified email, a reset link has been sent to that email.';
 
     public function __construct(
         private readonly PinAccessService $pins,
@@ -28,26 +30,37 @@ class AccountPinController extends Controller
         private readonly AuditLogger $auditLogger,
     ) {}
 
-    /** The same answer for every number. The work happens after the answer, so timing tells nothing. */
+    /**
+     * Asked by registered email (app 0.3.0 still asks by number). The same answer for everyone, and the
+     * work happens after the answer, so timing tells nothing.
+     */
     public function forgot(Request $request): JsonResponse
     {
-        $mobile = PinAccessService::normalizeMobile((string) $request->validate(['mobile' => ['required', 'string', 'max:20']])['mobile']);
-        $limit = 'pin-forgot:'.hash('sha256', $mobile);
-        if (strlen($mobile) === 10 && ! RateLimiter::tooManyAttempts($limit, 3)) {
+        $data = $request->validate([
+            'email' => ['required_without:mobile', 'nullable', 'email', 'max:255'],
+            'mobile' => ['required_without:email', 'nullable', 'string', 'max:20'],
+        ]);
+        $email = isset($data['email']) ? Str::lower(trim($data['email'])) : null;
+        $mobile = $email === null ? PinAccessService::normalizeMobile((string) ($data['mobile'] ?? '')) : '';
+        $limit = 'pin-forgot:'.hash('sha256', $email ?? $mobile);
+        if (($email !== null || strlen($mobile) === 10) && ! RateLimiter::tooManyAttempts($limit, 3)) {
             RateLimiter::hit($limit, 900);
-            defer(fn () => $this->sendResetLink($mobile));
+            defer(fn () => $this->sendResetLink($email, $mobile));
         }
 
         return ApiResponse::success(['message' => self::FORGOT_ANSWER]);
     }
 
-    private function sendResetLink(string $mobile): void
+    /** Only to a verified address, and only for a company the person owns and may sign in to. */
+    private function sendResetLink(?string $email, string $mobile): void
     {
-        $user = User::query()->whereIn('mobile', $this->pins->storedForms($mobile))->where('status', 'active')->first();
+        $user = User::query()
+            ->when($email !== null, fn ($q) => $q->where('email', $email), fn ($q) => $q->whereIn('mobile', $this->pins->storedForms($mobile)))
+            ->where('status', 'active')->first();
         if ($user === null || $user->isPlatformAdmin() || $user->email_verified_at === null) {
             return;
         }
-        $companies = $this->pins->ownedMemberships($user)->pluck('company_id');
+        $companies = $this->pins->ownedMemberships($user)->whereNull('login_disabled_at')->pluck('company_id');
         if ($companies->isEmpty() || ! $this->recovery->sendLink($user, 'reset')) {
             return;
         }
@@ -84,30 +97,40 @@ class AccountPinController extends Controller
     public function migrate(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'password' => ['required', 'string', 'max:255'],
+            'password' => ['required_without:temporary_pin', 'nullable', 'string', 'max:255'],
+            // App 0.3.0 sends the temporary PIN as "password".
+            'temporary_pin' => ['nullable', 'string', 'digits:6'],
             'pin' => ['required', 'string', 'digits:6', 'confirmed'],
             'mobile' => ['nullable', 'string', 'max:20'],
             'company_id' => ['required', 'integer'],
         ]);
         $user = $request->user();
         $token = $user->currentAccessToken();
-        if (! $token instanceof PersonalAccessToken || ! PersonalAccessToken::isPasswordSession($user) || $user->isPlatformAdmin()) {
+        $temporary = $token instanceof PersonalAccessToken && $token->pin_change_required;
+        if (! $token instanceof PersonalAccessToken || (! $temporary && ! PersonalAccessToken::isPasswordSession($user)) || $user->isPlatformAdmin()) {
             return ApiResponse::error('forbidden', 'Sign in with your email and password to set your PIN.', 403);
         }
         $limit = 'pin-migrate:'.$user->id;
         if (RateLimiter::tooManyAttempts($limit, 5)) {
             return ApiResponse::error('rate_limited', 'Too many wrong tries. Try again later.', 429);
         }
-        if (! Hash::check($data['password'], $user->password)) {
+        if (! $temporary && ! Hash::check((string) ($data['password'] ?? ''), $user->password)) {
             RateLimiter::hit($limit, 900);
 
             return ApiResponse::error('password_invalid', 'The password is not correct.', 422);
         }
-        RateLimiter::clear($limit);
-
         try {
-            $this->pins->migrateFromPassword($user, $data['pin'], $data['mobile'] ?? null, (int) $data['company_id'], $token);
+            if ($temporary) {
+                app(TemporaryPinService::class)->complete($user, $token, (string) ($data['temporary_pin'] ?? $data['password'] ?? ''), $data['pin'], (int) $data['company_id']);
+            } else {
+                $this->pins->migrateFromPassword($user, $data['pin'], $data['mobile'] ?? null, (int) $data['company_id'], $token);
+            }
+            RateLimiter::clear($limit);
         } catch (DomainConflictException $e) {
+            if ($e->errorCode === 'password_invalid') {
+                RateLimiter::hit($limit, 900);
+            }
+
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
         }
 

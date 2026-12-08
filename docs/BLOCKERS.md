@@ -5,9 +5,9 @@ Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
 ## Release 0.3.0 — open items, 8 December 2026
 
-- Deploy order: the API (with the uncommitted migration endpoint) must be committed, pushed and deployed before the APK is used. `AUTH_MIGRATION.md`.
+- Deploy order: the API (commit `b570a4e`) must be deployed before the APK is used. `AUTH_MIGRATION.md`.
 - Mail goes to a Mailtrap Sandbox: migrated owners cannot recover a forgotten PIN, and a new phone needs a code only the developer sees, until real SMTP is set.
-- Not verified: installing 0.3.0 over 0.2.0, a physical phone, the client's subscription features on the server.
+- Installing 0.3.0 over 0.2.0 was verified on the emulator while signed out only. Not verified: a signed-in session or offline entries through the update, a physical phone, the client's subscription features on the server.
 - Opening the app from a deep link before it has started once shows an empty dashboard (seen on the emulator; the session is restored only from the start screen). Not changed in this release.
 
 ## GPS (Phase 6) — open items, 4 December 2026

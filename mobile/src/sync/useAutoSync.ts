@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { reconcileTracking } from '@/gps/tracking';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { useSessionStore } from '@/stores/sessionStore';
 import { useSyncStore } from '@/sync/syncStore';
 
 const RETRY_MS = 60000;
@@ -20,7 +21,10 @@ const run = () => {
 export function useAutoSync(): void {
   const { userId, companyId, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
+  // A temporary-PIN session may send nothing: waiting entries stay untouched until the person has a PIN.
+  const choosingPin = useSessionStore((state) => state.pinSetupRequired);
   useEffect(() => {
+    if (choosingPin) return;
     run();
     if (!authenticated || !online) return;
     const subscription = AppState.addEventListener('change', (next) => {
@@ -34,5 +38,5 @@ export function useAutoSync(): void {
       subscription.remove();
       clearInterval(timer);
     };
-  }, [authenticated, companyId, online, userId]);
+  }, [authenticated, choosingPin, companyId, online, userId]);
 }

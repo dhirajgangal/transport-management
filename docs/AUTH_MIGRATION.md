@@ -99,7 +99,7 @@ cd backend && php artisan migrate:status | grep -i pending
 SELECT RIGHT(REPLACE(REPLACE(mobile,' ',''),'-',''),10) n, COUNT(*) c FROM users WHERE mobile IS NOT NULL GROUP BY n HAVING c > 1;
 ```
 
-## 6. Deploy (needs your approval; the code must be committed and pushed first)
+## 6. Deploy (needs your approval; the release code is commit `b570a4e` on `origin/main`)
 
 ```bash
 cd /var/www/transport-management/backend && php artisan down
@@ -198,8 +198,8 @@ Super Admin sign-in (email, password, MFA) is not part of this and is unchanged.
 
 | | |
 |--|--|
-| APK | `release/TransportPro-0.3.0-3.apk` (git-excluded), __SIZE__ bytes |
-| SHA-256 | `__SHA__` |
+| APK | `release/TransportPro-0.3.0-3.apk` (git-excluded), 70,113,652 bytes |
+| SHA-256 | `cef83d316ca8fc6f18e63fec09e3e5bbedc7820a053553e63efee1e388be7947` |
 | Application ID | `com.transportpro.mobile` |
-| Signing certificate SHA-256 | `__CERT__` |
+| Signing certificate SHA-256 | `d693c1cc46b213c9a6fd34f646592035092f81d86e5b7a2abccfd5fda7436df0` (same as 0.2.0) |
 | API | `https://transport-api.dealmint.co.in/api/v1` |
