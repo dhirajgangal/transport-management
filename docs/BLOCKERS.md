@@ -3,6 +3,13 @@
 Ask the product owner / accountant only for items that block correct behavior.  
 Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
+## UAT-021 / release 0.4.0 — open items, 9 December 2026
+
+- The cause of the client's "Permission not available" is not confirmed: screenshot, signed-in role and what was tapped are needed.
+- Changes are uncommitted and the public server is old: commit, push and deploy need approval (`AUTH_MIGRATION.md`).
+- Mail goes to a Mailtrap Sandbox: Forgot PIN does not reach the client; recovery is the temporary PIN until real SMTP and a verified email.
+- Three backend tests fail between 00:00 and 05:30 IST (UTC date differs from the India date): `PumpWithoutRateDieselTest` (2) and `FeatureEnforcementTest` offline entries (1). Not caused by this change. Worth checking whether a driver at night can record a diesel bill dated the previous UTC day.
+
 ## Release 0.3.0 — open items, 8 December 2026
 
 - Deploy order: the API (commit `b570a4e`) must be deployed before the APK is used. `AUTH_MIGRATION.md`.

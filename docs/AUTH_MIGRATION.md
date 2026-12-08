@@ -1,41 +1,51 @@
-# Moving to mobile number + 6-digit PIN: release and deployment guide
+# Mobile number + 6-digit PIN: release, deployment and client activation
 
-Release 0.3.0 (versionCode 3), 8 December 2026. The existing client runs 0.2.0 (email and password). The four-digit PIN build was never given to them.
+Release 0.4.0 (versionCode 4), 9 December 2026. Replaces the 0.3.0 plan: the app has **no email/password or migration screen**. The operator sets the existing owner's PIN from Super Admin.
 
-Nothing is deleted or converted. No company or user is created. Order matters: **deploy the API first, then give the client the APK.** The new APK's PIN screens do not work against the old server.
+Nothing is deleted or converted. No company or user is created. **Order matters:** back up → deploy API and Super Admin with the old sign-in still on → give the client the APK → issue the temporary PIN while the client is on the phone → only then retire the old sign-in.
 
-## 1. What the client does (once)
+## 1. How people sign in
 
-1. Install the new APK **over** the installed app. Never uninstall first: unsent offline entries are removed by an uninstall.
-2. If still signed in, **Set your PIN** opens by itself. If signed out, tap **Existing account: email and password** (bottom of the login screen), sign in, and it opens.
-3. Enter the current password, then a new 6-digit PIN twice. The registered mobile number is shown and kept; a number is asked only when the account has none.
-4. The dashboard opens with the same company and data. From then on: mobile number + PIN. The password is refused on mobile.
+| Who | Signs in with | Forgotten PIN |
+|--|--|--|
+| Owner, co-owner | mobile + own 6-digit PIN | **Forgot PIN?** → registered email → link (only to a verified email), or a temporary PIN from Super Admin |
+| Office staff, driver | mobile + 6-digit PIN | the owner sets a new one (App login card) |
+| Super Admin (web) | email + password (+ MFA where required), unchanged | unchanged |
 
-No email is needed for this, and no email or mobile number is marked verified. **Later** skips the screen until the next start, for someone who cannot recall the password while still signed in.
+There is no master, default or shared PIN. An existing PIN cannot be seen by anyone; only hashes are stored.
 
-Staff and drivers with a password do the same. Those without one get a PIN from the owner (driver details → App login, or Team).
+## 2. Temporary PIN
 
-## 2. What works while email goes to the Mailtrap Sandbox
+Super Admin → **Companies** → the company → **Mobile users and sign-in** → **Manage** → **Set PIN** / **Reset PIN**. It asks for the mobile number again, a reason, your password (and authenticator code if your account has one) and a confirmation. Keep **Generate a secure PIN** ticked; the PIN is shown once.
+
+- Works once, for 30 minutes (`AUTH_TEMPORARY_PIN_MINUTES`). Five wrong tries end it.
+- The old PIN of that role stops and its sessions are signed out. Nothing else changes.
+- The session it opens can only set the person's own PIN; every business request is refused until then.
+- It does not mark any email or mobile number as verified.
+
+**If Super Admin cannot be used**, on the server, in an interactive terminal:
+
+```bash
+cd /var/www/transport-management/backend && php artisan pin:temporary <user id | email | mobile> --generate
+```
+
+Options: `--company=<id>` (needed when the person has several companies), `--reason="..."` (asked when left out). Leave out `--generate` to type the PIN hidden, twice. A PIN is never an argument. It uses the same service and writes the same audit entries.
+
+## 3. Email while it goes to the Mailtrap Sandbox
 
 Sandbox accepting a message is **not delivery**. The client receives nothing.
 
-| Flow | With Sandbox |
-|--|--|
-| Password → PIN migration, PIN sign-in on the same phone | Works, no email used |
-| Owner sets staff and driver PINs | Works, no email used |
-| Owner signs in on a **new or reinstalled** phone | Needs a code that arrives only in your inbox; you would have to pass it on |
-| Owner forgot PIN | Link is sent only to a **verified** email. A migrated owner's email is unverified unless verified earlier, so nothing is sent |
-| Co-owner invitation, email verification, security notices | Arrive only in your inbox |
+- Forgot PIN, co-owner invitations, email verification and the new-phone code arrive only in your Sandbox inbox.
+- Forgot PIN sends only to a **verified** email. An owner recovered by temporary PIN is not marked verified, so it sends nothing for them yet.
+- Do not verify a client's email with a code you read in the Sandbox.
+- A client owner on a new or reinstalled phone: issue a temporary PIN (it needs no emailed code).
+- Anyone who can read the Sandbox inbox can read codes and reset links. Limit access.
 
-- Anyone who can read the Sandbox inbox can read sign-in codes and PIN reset links. Limit who has access.
-- Do not verify a client's email with a code you read in the Sandbox: the account would then say "verified" for an address that never received anything.
-- There is no password-based PIN recovery, master PIN or default PIN. A migrated owner who forgets the PIN before real email is set up cannot get back into the app until it is.
+Real SMTP later is a server `.env` change only. After that, the owner verifies their email in **Profile → PIN and recovery email**.
 
-Switching to real email later is a server `.env` change only; no new APK.
+## 4. Server `.env`
 
-## 3. Server `.env`
-
-Add or change only these. **Do not change `APP_KEY`.** Leave `PIN_KEYS`, `PIN_KEY_ID`, `AUTH_LEGACY_PASSWORD` and `AUTH_LEGACY_PIN` as they are (the legacy defaults are on, which migration needs).
+**Do not change `APP_KEY`, `PIN_KEYS` or `PIN_KEY_ID`.** Add or change only:
 
 ```
 MAIL_MAILER=smtp
@@ -48,20 +58,20 @@ MAIL_FROM_ADDRESS=noreply@transportpro.local
 MAIL_FROM_NAME=TransportPro
 APP_URL=https://transport-api.dealmint.co.in
 AUTH_LINK_URL=
+AUTH_LEGACY_PASSWORD=true
+AUTH_LEGACY_PIN=true
+AUTH_TEMPORARY_PIN_MINUTES=30
 ```
 
 `MAIL_MAILER=log` counts as not configured, so codes and links are never written to a log.
 
-## 4. Back up (on the VPS, before anything else)
+## 5. Back up (on the VPS, before anything else)
 
 Paths follow `STAGING_DEPLOY_RUNBOOK.md`; adjust if yours differ. Run these in one shell, because they share `$TS`.
 
 ```bash
 cd /var/www/transport-management/backend && mkdir -p ~/backups && chmod 700 ~/backups && TS=$(date +%F-%H%M) && cp .env ~/backups/env.$TS && chmod 600 ~/backups/env.$TS && git rev-parse HEAD > ~/backups/commit.$TS && echo $TS
 ```
-
-Database (the first command shows the names to use; the password is typed at the prompt):
-
 ```bash
 grep -E "^DB_(DATABASE|USERNAME)=" .env
 ```
@@ -74,24 +84,22 @@ gzip -t ~/backups/db.$TS.sql.gz && zcat ~/backups/db.$TS.sql.gz | tail -1
 
 The last line must say `Dump completed`.
 
-Uploaded files (receipts, documents, imports, exports):
-
 ```bash
 tar -czf ~/backups/files.$TS.tar.gz -C storage app && tar -tzf ~/backups/files.$TS.tar.gz | wc -l
+```
+```bash
+cp -a ../super-admin/dist ~/backups/admin-dist.$TS
 ```
 
 Copy `~/backups/*.$TS*` off the server. `env.$TS` holds `APP_KEY`; keep it private.
 
-## 5. Check before deploying
+## 6. Check before deploying
 
 ```bash
 cd /var/www/transport-management && git rev-parse --short HEAD && git status --short | head
 ```
-```bash
-cd backend && php artisan migrate:status | grep -i pending
-```
 
-**Subscription features.** Commit `a09ed59` makes the API refuse features that a company's plan does not list. If the server is older than that commit, deploying can lock screens the client uses today (records stay readable). Before deploying, confirm in Super Admin that the client's plan includes every feature they use.
+**Subscription features.** Commit `a09ed59` makes the API refuse features a company's plan does not list. If the server is older than that commit, deploying can lock screens the client uses today (records stay readable). Confirm in Super Admin that the client's plan includes every feature they use.
 
 **Duplicate numbers.** PIN sign-in needs one account per mobile number. This should return no rows (read only):
 
@@ -99,7 +107,9 @@ cd backend && php artisan migrate:status | grep -i pending
 SELECT RIGHT(REPLACE(REPLACE(mobile,' ',''),'-',''),10) n, COUNT(*) c FROM users WHERE mobile IS NOT NULL GROUP BY n HAVING c > 1;
 ```
 
-## 6. Deploy (needs your approval; the release code is commit `b570a4e` on `origin/main`)
+## 7. Deploy
+
+The 0.4.0 changes are **local and uncommitted**. Commit and push them first, on your approval.
 
 ```bash
 cd /var/www/transport-management/backend && php artisan down
@@ -111,7 +121,7 @@ cd /var/www/transport-management && git fetch origin && git merge --ff-only orig
 cd backend && composer install --no-dev --optimize-autoloader --no-interaction
 ```
 
-Edit `.env` (section 3), then:
+Edit `.env` (section 4), then:
 
 ```bash
 php artisan migrate --force
@@ -122,8 +132,11 @@ php artisan optimize:clear && php artisan config:cache && php artisan route:cach
 ```bash
 php artisan up && sudo systemctl reload apache2
 ```
+```bash
+cd /var/www/transport-management/super-admin && npm ci && VITE_API_BASE_URL=https://transport-api.dealmint.co.in npm run build
+```
 
-Pending migrations compared with the 0.2.0 release, all additive (new nullable or defaulted columns and new tables):
+Migrations compared with the 0.2.0 release, all additive:
 
 | Migration | Adds |
 |--|--|
@@ -133,10 +146,11 @@ Pending migrations compared with the 0.2.0 release, all additive (new nullable o
 | `2026_12_08_120000` | PIN key id, known devices table |
 | `2026_12_08_130000` | owner PIN columns, migration state, account tokens table |
 | `2026_12_08_140000` | diesel entry basis (existing rows: litres) |
+| `2026_12_09_100000` | temporary PIN table, `pin_change_required` on tokens |
 
 The only data write is `pin_length = 4` on memberships that already hold a PIN. Never run `migrate:fresh`, `migrate:rollback` or `db:wipe` on the server.
 
-## 7. Verify after deploying (read only, then mail)
+## 8. Verify after deploying
 
 ```bash
 curl -s https://transport-api.dealmint.co.in/api/v1/health
@@ -145,23 +159,32 @@ curl -s https://transport-api.dealmint.co.in/api/v1/health
 curl -s -o /dev/null -w "%{http_code}\n" -H 'Accept: application/json' https://transport-api.dealmint.co.in/api/v1/auth/mobile/pin-login
 ```
 
-Expect `405`. On 8 December 2026 it answered `404`, so the server did not have the PIN routes yet.
+Expect `405` (on 9 December 2026 it still answered `404`).
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" https://transport-api.dealmint.co.in/account/pin
 ```
 
-Expect `200`.
+Expect `200`. Then sign in to Super Admin (private window) and open the client's company: the **Mobile users and sign-in** card must list the owner. Do the full temporary PIN round once with a **QA company**, not the client.
 
-Mail (arrives in the Sandbox inbox only):
+## 9. Client activation (client on the phone with you)
 
-```bash
-php artisan tinker --execute='Illuminate\Support\Facades\Mail::raw("TransportPro mail test", fn ($m) => $m->to("test@example.test")->subject("TransportPro mail test")); echo "accepted";'
-```
+1. Ask the client to open the current app **with internet** and let any waiting entries upload.
+2. Send `TransportPro-0.4.0-4.apk`. Install it **over** the app. Never uninstall and never clear data.
+3. Super Admin → client's company → owner → **Manage**. Check name, mobile, role Owner, login Enabled. Press **Set PIN**; type their mobile, the reason, your password; confirm.
+4. Tell the client the temporary PIN by phone call, not by a group message.
+5. Client: opens the app (it may say the session ended → log in), types mobile number + temporary PIN.
+6. **Set your PIN** opens: temporary PIN once more, then their own 6-digit PIN twice.
+7. The same company and data open. From now on: mobile number + own PIN.
+8. Client sets a PIN for each staff member and driver (driver details → App login, or Team).
 
-Then, with a QA company only: register a company in the app, enter the code from the Sandbox, log out, **Forgot PIN**, open the link from the Sandbox, set a new PIN, open the same link again (it must be refused).
+If a "Permission not available" screen still appears, ask for a screenshot **before** changing anything, with: who is signed in and what was tapped. **Log out** is on that screen.
 
-Who has not moved yet:
+A client still on 0.3.0 can also use a temporary PIN: type it in the **current password** box.
+
+## 10. Retire the old sign-in (after activation is confirmed)
+
+Check who has not moved:
 
 ```sql
 SELECT company_id, role, COUNT(*) FROM company_memberships
@@ -169,9 +192,11 @@ WHERE status = 'active' AND pin_migrated_at IS NULL AND login_disabled_at IS NUL
 GROUP BY company_id, role;
 ```
 
-## 8. Rollback
+When the client's owner is not in that list, their staff and drivers have PINs, and no phone holds unsent entries: set `AUTH_LEGACY_PASSWORD=false` and `AUTH_LEGACY_PIN=false`, then `php artisan config:cache`. Mobile password and 4-digit sign-in are then refused and old password sessions end. Super Admin sign-in is not affected. Setting them back to `true` undoes it.
 
-Code only; the old API ignores the added columns.
+## 11. Rollback
+
+Code only; the old API ignores the added columns and tables.
 
 ```bash
 cd /var/www/transport-management/backend && php artisan down
@@ -183,23 +208,16 @@ cd /var/www/transport-management && git checkout --detach "$(cat ~/backups/commi
 cd backend && composer install --no-dev --optimize-autoloader --no-interaction && php artisan optimize:clear && php artisan config:cache && php artisan route:cache && php artisan up
 ```
 
-- Passwords are kept, so migrated people can sign in again with email and password (in the new app: **Existing account**).
+- Passwords are kept, but the 0.4.0 app has no password screen: after a rollback past the PIN routes it cannot sign in. Redeploy forward, or put the client on a password-capable build with a higher versionCode.
 - Restore the database dump only if data is damaged: it discards everything entered after the backup.
-- Accounts registered with a PIN only have no usable password. The old API also ignores a turned-off login and an exact diesel bill amount on later edits.
 - Android does not install an older APK over a newer one. To fix a bad APK, build a higher versionCode; do not uninstall on the client's phone.
 
-## 9. Retiring the old sign-in (not now)
-
-Only when the query in section 7 returns no rows (or those logins are off), no phone runs 0.2.0, no unsent offline entries remain, and real email delivery is verified: set `AUTH_LEGACY_PASSWORD=false` and `AUTH_LEGACY_PIN=false`. Setting them back restores the old sign-in for people who had not moved.
-
-Super Admin sign-in (email, password, MFA) is not part of this and is unchanged.
-
-## 10. Release 0.3.0 (3)
+## 12. Release 0.4.0 (4)
 
 | | |
 |--|--|
-| APK | `release/TransportPro-0.3.0-3.apk` (git-excluded), 70,113,652 bytes |
-| SHA-256 | `cef83d316ca8fc6f18e63fec09e3e5bbedc7820a053553e63efee1e388be7947` |
+| APK | APK_PATH |
+| SHA-256 | APK_SHA |
 | Application ID | `com.transportpro.mobile` |
-| Signing certificate SHA-256 | `d693c1cc46b213c9a6fd34f646592035092f81d86e5b7a2abccfd5fda7436df0` (same as 0.2.0) |
+| Signing certificate SHA-256 | APK_CERT |
 | API | `https://transport-api.dealmint.co.in/api/v1` |

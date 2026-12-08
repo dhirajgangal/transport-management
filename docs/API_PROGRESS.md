@@ -1,5 +1,13 @@
 # API Progress Tracker
 
+## 2026-12-09 — UAT-021: PIN-only mobile sign-in and temporary PIN recovery (ADR-085)
+
+- Contract 0.23.39, additive migration `2026_12_09_100000`, applied to local `transportpro`. Local and uncommitted. Not deployed.
+- BACKEND_RESULT
+- Mobile: Jest 569 of 569, TypeScript and ESLint passed. Super Admin: TypeScript, ESLint, 71 of 71, build passed.
+- Local end to end (API 8000, QA accounts): Super Admin reset in a browser → temporary PIN → data refused → own PIN → mobile + PIN; Forgot PIN by email → local mail catcher → reset page → link refused the second time. Screenshots in `uat-021/`.
+- Not done: physical phone, Mailtrap, public server, installing the 0.4.0 release APK.
+
 ## 2026-12-08 — Release 0.3.0: password accounts move to a PIN (ADR-084)
 
 - Contract 0.23.38, no new migration. Code in commit `b570a4e`. Not deployed.

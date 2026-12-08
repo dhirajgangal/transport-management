@@ -296,3 +296,7 @@ Additive. `diesel_entry_corrections`: company, diesel entry, payable, reversed, 
 ## Migration `2026_12_08_130000` (unified PIN sign-in)
 
 Additive. `users.pin_hash`, `pin_key_id`, `pin_set_at` (owner PIN). `company_memberships.pin_length` (existing PINs marked 4), `login_disabled_at`, `pin_migrated_at`. `pin_known_devices.verified_at`. New `account_tokens` (user, purpose, SHA-256 or HMAC of the link or code, email, device key, tries, expiry, used). Applied to `transportpro`.
+
+## Temporary PINs (9 December 2026, `2026_12_09_100000`)
+
+Additive. `pin_temporary_credentials` (user, membership, peppered PIN hash and key id, expiry, used, ended, opened token, wrong tries, issuer, via panel or cli, reason). `personal_access_tokens.pin_change_required` (default false). Applied to `transportpro`.

@@ -2,6 +2,22 @@
 
 The client reviewed `TransportPro_Mobile_Screenshots.zip` (220 screens). Status of UAT-001 to UAT-018 and UAT-020 on 8 December 2026. UAT-019 (freight payment mode, cash or credit) is not implemented and is not in release 0.3.0: no field or specification for it is in the project. UAT work up to UAT-020 is in commit `89d0198`; the release changes below are in commit `b570a4e`. Nothing was deployed or given to the client.
 
+## UAT-021 and release 0.4.0 (versionCode 4): simplified sign-in and PIN management, 9 December 2026
+
+Local and uncommitted; not deployed. Deployment and client steps: `AUTH_MIGRATION.md`. Replaces the 0.3.0 password-to-PIN screens.
+
+- Mobile sign-in is only mobile number + 6-digit PIN. The email/password, legacy and migration screens are removed.
+- Forgot PIN asks for the registered email. Staff and drivers are told to ask the owner.
+- Super Admin → company → Mobile users and sign-in → Manage: Set/Reset PIN (temporary, once, 30 minutes), enable/disable login, revoke sessions, history. Server fallback: `php artisan pin:temporary`.
+- After a temporary PIN the person must choose their own before any data opens.
+
+**"Permission not available" (પરવાનગી ઉપલબ્ધ નથી): the client's cause is not confirmed.** It has not been reproduced on the client's phone and no screenshot of it has been provided.
+
+- Confirmed: the public server does not have the PIN routes (404 on 9 December), so mobile + PIN cannot work with it. Deploying is required.
+- Owner permissions are the same in the server code since `3a9dea4`, except the added activity log, so a missing owner permission is unlikely.
+- Fixed, each able to show that screen wrongly: a signed-in screen opened before the session was read; a password session left with no company after moving to PIN (after deploy); the chart of accounts showing it for a plan refusal. The screen now has **Log out**.
+- If it appears again after activation: screenshot, who is signed in, what was tapped.
+
 ## Release 0.3.0 (versionCode 3): existing account moves to a PIN
 
 The client is on 0.2.0 (email and password). In 0.3.0 they set a 6-digit PIN once, proving the current password; no email is needed and nothing is marked verified (`AUTH_MIGRATION.md`). Includes UAT-001 to UAT-018, UAT-020, the exact diesel bill amount, App Login management and offline entry correction.

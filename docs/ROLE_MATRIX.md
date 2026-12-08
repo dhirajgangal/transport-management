@@ -163,3 +163,9 @@ File uploads that name a record (`POST /attachments`, `POST /sync/attachments`) 
 
 - Needs `accounting.reverse` or `accounting.manage` (owner by default). Office staff see the figures read-only and may still change odometer, notes and photo. Drivers cannot edit a verified entry.
 - Diesel bill rate (UAT-013): anyone who may enter diesel types the rate on the bill. Saving it to the pump's rate history needs `masters.manage` (owner, and staff with that permission); drivers cannot.
+
+## Operator PIN management (9 December 2026)
+
+- Platform **super admin** only, with password (and MFA code when enrolled) per change: view a company's mobile users, issue a temporary PIN, enable or disable login, revoke sessions. Support is refused. No business or financial data is exposed.
+- Server console `pin:temporary` uses the same service.
+- Owners keep setting staff and driver PINs; no owner can set another owner's PIN.

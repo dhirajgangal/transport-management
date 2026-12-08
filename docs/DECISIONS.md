@@ -636,3 +636,13 @@
 - `POST /me/pin/migrate`: password session, password typed again, any mobile role. The registered number is kept; a number is accepted only when there is none. No email is sent and nothing is marked verified.
 - The same token becomes a PIN session of the company on screen, so offline work on the phone is not disturbed. The phone counts as confirmed for an owner; other phones still need the emailed code.
 - No password-based PIN recovery, master PIN or default PIN. A migrated owner with an unverified email cannot reset a forgotten PIN until the email is verified through a working mail service.
+
+## ADR-085 — PIN only on mobile; recovery by a temporary PIN from an operator
+
+- Status: implemented 9 December 2026 on the owner's final authentication decision; local, not deployed. Supersedes the mobile screens of ADR-084 (its API stays for app 0.3.0).
+- Mobile signs in with mobile number + 6-digit PIN only. Super Admin sign-in is unchanged.
+- A super admin (re-authenticated) or the server console issues a temporary PIN for one membership: hashed with the PIN pepper, single use, 30 minutes, five wrong tries. Its session may only set the person's own PIN. No emailed code is asked: the operator verified the person. Nothing is marked verified.
+- No master or default PIN. An existing PIN is never shown.
+- Forgot PIN takes the registered email and sends only to a verified one.
+- Old sign-in is retired by `AUTH_LEGACY_PASSWORD=false` and `AUTH_LEGACY_PIN=false` after the client is activated, not by deploying.
+- A company's activity log names an operator as "TransportPro"; the Super Admin history names the administrator.
