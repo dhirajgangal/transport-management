@@ -1,5 +1,5 @@
 import type { KitIconName } from '@/components/KitIcon';
-import { canManagePartyLedger } from '@/features/accounting/contract';
+import { canManagePartyLedger, canReadAccounting } from '@/features/accounting/contract';
 import { canEnterDiesel, canEnterExpenses, canManageTrips } from '@/features/operations/contract';
 
 export type AppTab = 'home' | 'vehicles' | 'trips' | 'accounts' | 'more';
@@ -34,12 +34,11 @@ export function modulesForRole(role: string): ModuleLink[] {
   return [];
 }
 
-export function tabsForRole(role: string): AppTab[] {
-  if (role === 'owner') {
-    return ['home', 'vehicles', 'trips', 'accounts', 'more'];
-  }
-  if (role === 'office_staff') {
-    return ['home', 'vehicles', 'trips', 'accounts', 'more'];
+/** Without `permissions` every tab of the role is listed; with them, only those it may open. */
+export function tabsForRole(role: string, permissions?: string[]): AppTab[] {
+  if (role === 'owner' || role === 'office_staff') {
+    const books = !permissions || canReadAccounting(permissions);
+    return ['home', 'vehicles', 'trips', ...(books ? (['accounts'] as const) : []), 'more'];
   }
   if (role === 'driver') {
     return ['home', 'trips', 'more'];
@@ -64,7 +63,10 @@ export function tabIcon(tab: AppTab, role = ''): KitIconName {
 }
 
 /** A driver's last tab holds only their own profile and settings, so it is named for that. */
-export function tabLabelKey(tab: AppTab, role: string): 'nav.home' | 'nav.vehicles' | 'nav.trips' | 'nav.accounts' | 'nav.more' | 'nav.profile' {
+export function tabLabelKey(tab: AppTab, role: string): 'nav.home' | 'nav.vehicles' | 'nav.trips' | 'nav.myTrips' | 'nav.accounts' | 'nav.more' | 'nav.profile' {
+  if (tab === 'trips' && role === 'driver') {
+    return 'nav.myTrips';
+  }
   if (tab === 'more') {
     return role === 'driver' ? 'nav.profile' : 'nav.more';
   }

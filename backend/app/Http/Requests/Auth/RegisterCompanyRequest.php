@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Domain\Tenancy\Services\PinAccessService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Validator;
 
 class RegisterCompanyRequest extends FormRequest
 {
@@ -24,8 +26,25 @@ class RegisterCompanyRequest extends FormRequest
             'owner_name' => ['required', 'string', 'max:120'],
             'owner_email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'owner_mobile' => ['required', 'string', 'max:20', 'unique:users,mobile'],
-            'password' => ['required', 'confirmed', Password::defaults()],
+            // The app registers with a 6-digit PIN; installed older apps still send a password.
+            'pin' => ['sometimes', 'required', 'string', 'digits:6', 'confirmed'],
+            'password' => ['required_without:pin', 'confirmed', Password::defaults()],
             'locale' => ['sometimes', 'in:en,hi,gu'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if (! $this->filled('pin') || $validator->errors()->has('pin')) {
+                return;
+            }
+            $mobile = (string) $this->input('owner_mobile');
+            if (strlen(PinAccessService::normalizeMobile($mobile)) !== 10) {
+                $validator->errors()->add('owner_mobile', 'A 10-digit mobile number is needed for PIN sign-in.');
+            } elseif (PinAccessService::isWeak((string) $this->input('pin'), $mobile)) {
+                $validator->errors()->add('pin', 'This PIN is too easy to guess.');
+            }
+        });
     }
 }

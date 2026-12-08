@@ -58,6 +58,12 @@ const SUBSCRIPTION_CODES = new Set([
   'saas_feature_not_operational',
 ]);
 
+/** The plan does not include it: a locked state, never a failure to retry. */
+export function isFeatureRefusal(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' && (code === 'subscription_feature_denied' || code.startsWith('saas_feature'));
+}
+
 export function isSubscriptionCode(code: string): boolean {
   return SUBSCRIPTION_CODES.has(code) || code.startsWith('subscription_');
 }
@@ -131,7 +137,7 @@ export function classifyHttpError(input: {
   const fieldErrors = localizeFieldErrors({
     ...normalizeDetails(body.error?.details),
     ...normalizeFieldErrors(body.errors),
-  });
+  }, code);
   const status = input.status;
   const serverMessage = body.error?.message ?? body.message;
   const say = (kind: ErrorKind) => errorMessage(kind, code, status, serverMessage);

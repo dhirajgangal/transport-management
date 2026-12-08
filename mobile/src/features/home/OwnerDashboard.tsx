@@ -1,12 +1,16 @@
-import { RefreshControl, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { isFeatureRefusal } from '@/api/errors';
+import { REPORT_READS } from '@/features/subscription/features';
 import { useFeatures } from '@/features/subscription/useFeatures';
 import { getSubscriptionCurrent } from '@/api/auth';
 import { api } from '@/api/runtime';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { AppButton } from '@/components/AppButton';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
@@ -32,13 +36,13 @@ import { readPageMeta } from '@/features/masters/contract';
 import { canManageTrips, canReadTrips, textOf } from '@/features/operations/contract';
 import { loadRecentTrips, loadTrips } from '@/features/operations/operationsApi';
 import { TripRow } from '@/features/operations/TripRow';
-import { modulesForRole, quickActionsFor } from '@/navigation/shell';
+import { quickActionsFor } from '@/navigation/shell';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useRefreshColors } from '@/theme/useRefreshColors';
-import { layout, space } from '@/theme/tokens';
+import { layout } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
 
 /** One home route: a driver works from their trip, the business roles from the company's figures. */
@@ -57,7 +61,7 @@ function BusinessHome() {
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const features = useFeatures();
   const owner = role === 'owner';
-  const modules = modulesForRole(role);
+  const [more, setMore] = useState(false);
   const client = useQueryClient();
   const month = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : locale === 'gu' ? 'gu-IN' : 'en-IN', {
     month: 'long',
@@ -116,12 +120,25 @@ function BusinessHome() {
     queryFn: ({ signal }) => loadTrips({ page: 1, status: 'completed', role }, signal),
     retry: false,
   });
+  // Asked only when the plan includes them; a cached figure is not shown once it is taken away.
+  const mayReceivables = features.has(...REPORT_READS.receivables);
+  const mayPayables = features.has(...REPORT_READS.payables);
+  const money = authenticated && owner && canReadAccounting(permissions) && features.ready;
   const receivables = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'dashboard-receivables'),
-    enabled: authenticated && owner && canReadAccounting(permissions),
+    enabled: money && mayReceivables,
     queryFn: async ({ signal }) => {
       const data = await loadObject('/accounting/reports/receivables', signal);
       const report = data.receivables_report;
+      return reportOutstanding(report && typeof report === 'object' ? report as Record<string, unknown> : null);
+    },
+    retry: false,
+  });
+  const payables = useQuery({
+    queryKey: tenantKey({ userId, companyId }, 'dashboard', 'payables'),
+    enabled: money && mayPayables,
+    queryFn: async ({ signal }) => {
+      const report = (await loadObject('/accounting/reports/payables', signal)).payables_report;
       return reportOutstanding(report && typeof report === 'object' ? report as Record<string, unknown> : null);
     },
     retry: false,
@@ -133,18 +150,22 @@ function BusinessHome() {
   const vehicleCount = useCountUp(vehicles.isError ? null : vehicles.data);
   const driverCount = useCountUp(drivers.isError ? null : drivers.data);
   const runningCount = useCountUp(status?.in_progress);
-  const outstandingKnown = accountingAllowed && !receivables.isError && !receivables.isLoading;
+  const receivablesLocked = accountingAllowed && (!mayReceivables || isFeatureRefusal(receivables.error));
+  const payablesLocked = !mayPayables || isFeatureRefusal(payables.error);
+  const outstandingKnown = accountingAllowed && !receivablesLocked && receivables.isSuccess;
   const quick = quickActionsFor(permissions).filter((action) => features.allows(action.href));
   const trips = (dispatcher ? onRoad.data?.items : recent.data?.items) ?? [];
   const list = dispatcher ? onRoad : recent;
-  const figuresFailed = operations.isError || (owner && (vehicles.isError || drivers.isError || (accountingAllowed && receivables.isError)));
+  const moneyFailed = accountingAllowed && ((!receivablesLocked && receivables.isError) || (!payablesLocked && payables.isError));
+  const figuresFailed = operations.isError || (owner && (vehicles.isError || drivers.isError || moneyFailed));
 
   // `refetch` ignores `enabled`, so only the queries this role may run are repeated.
   const refresh = () => {
     void list.refetch();
     if (canReadTrips(permissions)) { void operations.refetch(); }
     if (owner) { void vehicles.refetch(); void drivers.refetch(); void subscription.refetch(); }
-    if (owner && accountingAllowed) { void receivables.refetch(); }
+    if (owner && accountingAllowed && mayReceivables) { void receivables.refetch(); }
+    if (owner && accountingAllowed && mayPayables) { void payables.refetch(); }
     if (verifier) { void toVerify.refetch(); }
     // The money and pending blocks own their reads.
     void client.invalidateQueries({ queryKey: tenantKey({ userId, companyId }, 'dashboard') });
@@ -185,41 +206,36 @@ function BusinessHome() {
 
       {owner ? (
         <>
+          {quickEntry}
           <AnimatedPressable
             scale="card"
             disabled={!accountingAllowed}
-            accessibilityLabel={`${t('dashboard.outstanding')} ${outstandingKnown ? formatInr(receivables.data ?? null) : t('dashboard.figureUnavailable')}`}
-            onPress={() => router.push('/(app)/accounts')}
+            accessibilityLabel={`${t('dashboard.outstanding')} ${outstandingKnown ? formatInr(receivables.data ?? null) : t(receivablesLocked ? 'dash.notInPlan' : 'dashboard.figureUnavailable')}`}
+            onPress={() => router.push(receivablesLocked ? '/subscription' : '/(app)/accounts')}
           >
             <FinancialSummaryCard
               scene={active?.role === 'owner' ? 'homeOwner' : 'homeStaff'}
               label={t('dashboard.outstanding')}
               value={outstandingKnown ? formatInr(receivables.data ?? null) : unavailable}
-              note={outstandingKnown ? t('accounts.recognisedOnly') : t('dashboard.figureUnavailable')}
+              note={outstandingKnown ? t('accounts.recognisedOnly') : t(receivablesLocked ? 'dash.notInPlan' : 'dashboard.figureUnavailable')}
             />
           </AnimatedPressable>
-          {accountingAllowed ? <MoneySection /> : null}
-          <PendingSection operations={operations.data} showCompleted />
-
-          <SectionHeader title={t('dash.fleet')} />
+          {accountingAllowed ? (
+            <ListGroup>
+              <ListItem
+                art="diesel"
+                title={t('dash.payables')}
+                subtitle={payablesLocked ? t('dash.notInPlan') : undefined}
+                right={<AppText weight="semibold" tabular>{!payablesLocked && payables.isSuccess && payables.data ? formatInr(payables.data) : unavailable}</AppText>}
+                onPress={() => router.push((payablesLocked ? '/subscription' : '/(app)/accounts/outstanding?side=payable') as Parameters<typeof router.push>[0])}
+              />
+            </ListGroup>
+          ) : null}
           <Appear index={1} style={{ flexDirection: 'row', gap: layout.stackGap }}>
-            <StatisticCard art="vehicles" label={t('dashboard.totalVehicles')} value={countText(vehicleCount, unavailable)} onPress={() => router.push('/(app)/vehicles')} />
-            <StatisticCard art="driver" label={t('dash.drivers')} value={countText(driverCount, unavailable)} onPress={() => router.push('/(app)/drivers')} />
-          </Appear>
-          <Appear index={2} style={{ flexDirection: 'row', gap: layout.stackGap }}>
             <StatisticCard art="route" label={t('dashboard.runningTrips')} value={countText(runningCount, unavailable)} onPress={() => openStatus('in_progress')} />
             <StatisticCard art="trip" label={t('dash.completed')} value={countText(status?.completed ?? null, unavailable)} note={t('dash.notVerified')} onPress={() => openStatus('completed')} />
           </Appear>
-          <TripStatusChart counts={status} />
-
-          <SectionHeader title={t('dash.today')} />
-          {todayRow}
-          {operations.data?.diesel_amount_mtd ? (
-            <ListGroup>
-              <ListItem art="diesel" title={t('dash.dieselMonth')} right={<AppText weight="semibold" tabular>{formatInr(operations.data.diesel_amount_mtd)}</AppText>} onPress={() => router.push('/(app)/diesel')} />
-            </ListGroup>
-          ) : null}
-          {quickEntry}
+          <PendingSection operations={operations.data} showCompleted />
         </>
       ) : (
         <>
@@ -236,15 +252,11 @@ function BusinessHome() {
 
       {verifier ? (
         <>
-          <FinancialSummaryCard
-            artwork={false}
-            label={t('dashboard.toVerify')}
-            value={typeof toVerify.data?.total === 'number' ? String(toVerify.data.total) : unavailable}
-            note={toVerify.isError ? t('dashboard.figureUnavailable') : undefined}
-          />
+          <SectionHeader title={`${t('dashboard.toVerify')} (${typeof toVerify.data?.total === 'number' ? toVerify.data.total : unavailable})`} />
+          {toVerify.isError ? <AppText variant="caption" muted>{t('dashboard.figureUnavailable')}</AppText> : null}
           {(toVerify.data?.items.length ?? 0) > 0 ? (
             <ListGroup>
-              {(toVerify.data?.items ?? []).slice(0, 5).map((item) => (
+              {(toVerify.data?.items ?? []).slice(0, 3).map((item) => (
                 <TripRow key={textOf(item, 'id')} trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
               ))}
             </ListGroup>
@@ -258,29 +270,43 @@ function BusinessHome() {
       {list.isSuccess && trips.length === 0 ? <EmptyState scene="trips" plain icon="trip" title={t('ops.emptyTitle')} body={t(dispatcher ? 'dash.noneRunning' : 'dashboard.noWork')} /> : null}
       {trips.length > 0 ? (
         <ListGroup>
-          {trips.slice(0, 5).map((item) => (
+          {trips.slice(0, 3).map((item) => (
             <TripRow key={textOf(item, 'id')} trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
           ))}
         </ListGroup>
       ) : null}
 
-      <SectionHeader title={t('dashboard.allModules')} />
-      <View style={{ marginBottom: space.xs }}>
-        <TileGrid tiles={modules.map((item) => ({ key: item.id, label: t(`modules.${item.id}`), icon: item.icon, onPress: () => router.push(item.href) }))} />
-      </View>
-
       {owner ? (
-        <ListGroup>
-          {/* Recognition and distribution rules are not approved, so these stay without a figure. */}
-          <ListItem icon="reports" title={t('dashboard.recognisedIncome')} subtitle={t('dashboard.figureUnavailable')} />
-          <ListItem icon="reports" title={t('dashboard.preliminary')} subtitle={t('dashboard.notFinal')} />
-          <ListItem
-            icon="subscription"
-            title={t('dashboard.plan')}
-            subtitle={subscription.data?.access_type === 'lifetime' ? t('freeAccess.lifetime') : subscription.data?.access_type === 'complimentary' ? t('freeAccess.complimentary') : subscription.data?.status ? valueLabel(t, subscription.data.status) : subscription.data === null ? t('saas.noSubscriptionTitle') : t('dashboard.figureUnavailable')}
-            onPress={() => router.push('/subscription')}
-          />
-        </ListGroup>
+        <>
+          <AppButton label={t(more ? 'dash.lessFigures' : 'dash.moreFigures')} variant="secondary" onPress={() => setMore((open) => !open)} />
+          {more ? (
+            <>
+              {accountingAllowed ? <MoneySection /> : null}
+              <SectionHeader title={t('dash.fleet')} />
+              <Appear index={1} style={{ flexDirection: 'row', gap: layout.stackGap }}>
+                <StatisticCard art="vehicles" label={t('dashboard.totalVehicles')} value={countText(vehicleCount, unavailable)} onPress={() => router.push('/(app)/vehicles')} />
+                <StatisticCard art="driver" label={t('dash.drivers')} value={countText(driverCount, unavailable)} onPress={() => router.push('/(app)/drivers')} />
+              </Appear>
+              <TripStatusChart counts={status} />
+              <SectionHeader title={t('dash.today')} />
+              {todayRow}
+              <ListGroup>
+                {operations.data?.diesel_amount_mtd ? (
+                  <ListItem art="diesel" title={t('dash.dieselMonth')} right={<AppText weight="semibold" tabular>{formatInr(operations.data.diesel_amount_mtd)}</AppText>} onPress={() => router.push('/(app)/diesel')} />
+                ) : null}
+                {/* Recognition and distribution rules are not approved, so these stay without a figure. */}
+                <ListItem icon="reports" title={t('dashboard.recognisedIncome')} subtitle={t('dashboard.figureUnavailable')} />
+                <ListItem icon="reports" title={t('dashboard.preliminary')} subtitle={t('dashboard.notFinal')} />
+                <ListItem
+                  icon="subscription"
+                  title={t('dashboard.plan')}
+                  subtitle={subscription.data?.access_type === 'lifetime' ? t('freeAccess.lifetime') : subscription.data?.access_type === 'complimentary' ? t('freeAccess.complimentary') : subscription.data?.status ? valueLabel(t, subscription.data.status) : subscription.data === null ? t('saas.noSubscriptionTitle') : t('dashboard.figureUnavailable')}
+                  onPress={() => router.push('/subscription')}
+                />
+              </ListGroup>
+            </>
+          ) : null}
+        </>
       ) : null}
     </AppScreen>
   );

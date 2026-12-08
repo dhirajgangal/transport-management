@@ -10,10 +10,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ClassifiedError } from '@/api/errors';
 import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
-import { AppText } from '@/components/AppText';
 import { DateField } from '@/components/DateField';
 import { InfoNote } from '@/components/InfoNote';
+import { MoreSection } from '@/components/MoreSection';
+import { pinPairProblem } from '@/features/auth/pin';
+import { AppLoginFields } from '@/features/team/AppLogin';
 import { SelectInput } from '@/components/SelectInput';
+import { StepFooter, StepProgress, useSteps } from '@/components/Steps';
 import { ErrorState } from '@/components/ErrorState';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
@@ -27,14 +30,13 @@ import { useSendOnce } from '@/features/shared/useSendOnce';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
-import { useTheme } from '@/theme/ThemeProvider';
 import { layout } from '@/theme/tokens';
+import { problemText } from '@/features/shared/problem';
 
 export function MasterForm({ definition, id }: { definition: MasterDefinition; id: number | null }) {
   const mode = id === null ? 'create' : 'edit';
   const { t } = useTranslation();
   const router = useRouter();
-  const { colors } = useTheme();
   const client = useQueryClient();
   const { userId, companyId, role, permissions, authenticated } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
@@ -56,10 +58,26 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const guard = useUnsavedGuard(draft !== null);
+  // A driver's app login is set on the same form, with the driver's own mobile number (UAT-014).
+  const loginOffered = definition.kind === 'drivers' && role !== 'driver';
+  const hasLogin = existing.data?.has_pin === true;
+  const [login, setLogin] = useState({ on: false, pin: '', again: '' });
+  const guard = useUnsavedGuard(draft !== null || login.on);
   const stored = existing.data ? initialValues(existing.data, fields) : {};
   const values = draft ?? stored;
   const sendOnce = useSendOnce();
+  // Fields that do not apply to the current choices are neither shown nor sent.
+  const shown = fields.filter((field) => !field.showWhen || values[field.showWhen.key] === field.showWhen.value);
+  const pages = (definition.steps ?? [])
+    .map((page) => ({ titleKey: page.titleKey, fields: shown.filter((field) => page.keys.includes(field.key)) }))
+    .filter((page) => page.fields.length > 0);
+  const steps = useSteps(Math.max(pages.length, 1));
+  const visible = pages[steps.step]?.fields ?? shown;
+  // Optional fields of a short form wait under "More details"; it opens by itself when one of them is refused.
+  const folded = new Set(pages.length > 1 ? [] : definition.more ?? []);
+  const primary = visible.filter((field) => !folded.has(field.key));
+  const extra = visible.filter((field) => folded.has(field.key));
+  const stepOf = (key: string) => Math.max(pages.findIndex((page) => page.fields.some((field) => field.key === key)), 0);
 
   const mutation = useMutation({
     mutationFn: (body: Record<string, string | null>) => submitMaster(definition, mode, id, body),
@@ -80,7 +98,9 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
         }
       }
       setFieldErrors(next);
-      setLocalError(error.message);
+      setLocalError(problemText({ message: error.message, fieldErrors: error.fieldErrors ?? {} }, Object.fromEntries(definition.fields.map((field) => [field.key, t(field.labelKey)]))));
+      const first = Object.keys(next)[0];
+      if (first) steps.goTo(stepOf(first));
     },
   });
 
@@ -106,66 +126,104 @@ export function MasterForm({ definition, id }: { definition: MasterDefinition; i
 
   const failure = mutation.error as ClassifiedError | null;
 
+  /** Marks the first problem among these fields, and opens its step. */
+  const check = (checked: FieldDef[]) => {
+    const missing = checked.find((field) => field.required && (values[field.key] ?? '').trim() === '');
+    const invalid = missing
+      ? { field: missing, message: 'validation.required' }
+      : checked.flatMap((field) => {
+          const message = fieldFormatError(field.key, values[field.key] ?? '');
+          return message ? [{ field, message }] : [];
+        })[0];
+    if (!invalid) {
+      setFieldErrors({});
+      setLocalError(null);
+      return true;
+    }
+    setFieldErrors({ [invalid.field.key]: t(invalid.message) });
+    // The field may be off screen, so the footer names it too.
+    setLocalError(`${t(invalid.field.labelKey)}: ${t(invalid.message)}`);
+    steps.goTo(stepOf(invalid.field.key));
+    return false;
+  };
+  const submit = () => {
+    if (masterMutationBlocked(online)) {
+      setLocalError(t('masters.offline'));
+      return;
+    }
+    if (!check(shown)) return;
+    const loginProblem = login.on ? pinPairProblem(login.pin, login.again) : null;
+    if (loginProblem) {
+      setFieldErrors({ pin: t(loginProblem) });
+      setLocalError(t(loginProblem));
+      steps.goTo(stepOf('mobile'));
+      return;
+    }
+    const hidden = new Set(fields.filter((field) => !shown.includes(field)).map((field) => field.key));
+    const kept = Object.fromEntries(Object.entries(values).filter(([key]) => !hidden.has(key)));
+    const body: Record<string, string | null> = mode === 'edit' ? editPayload(kept, stored, shown) : compactPayload(kept);
+    if (login.on) Object.assign(body, { pin: login.pin, pin_confirmation: login.again });
+    sendOnce((done) => mutation.mutate(body, { onSettled: done }));
+  };
+  const input = (field: FieldDef) => (
+    <FieldInput
+      key={field.key}
+      field={field}
+      value={values[field.key] ?? ''}
+      error={fieldErrors[field.key]}
+      choices={field.optionsFrom ? options.data?.[field.optionsFrom] ?? [] : []}
+      clearable={!field.required && !(field.keep && stored[field.key])}
+      onChange={(next) => {
+        setDraft({ ...values, [field.key]: next });
+        // Its refusal was about the old value, and so was the footer line naming it.
+        if (field.key in fieldErrors) setLocalError(null);
+        setFieldErrors((current) => (field.key in current ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.key)) : current));
+      }}
+    />
+  );
+  // The rest is optional once every required field has a value.
+  const canSaveNow = !steps.last && shown.every((field) => !field.required || (values[field.key] ?? '').trim() !== '');
+
   return (
     <AppScreen
       scroll
       header={header}
       footer={
         <>
-          {localError ? <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{localError}</AppText> : null}
-          <AppButton
-            label={t('masters.save')}
-            trailing="›"
-            loading={mutation.isPending}
-            onPress={() => {
-                if (masterMutationBlocked(online)) {
-                  setLocalError(t('masters.offline'));
-                  return;
-                }
-                const missing = fields.find((field) => field.required && (values[field.key] ?? '').trim() === '');
-                if (missing) {
-                  setFieldErrors({ [missing.key]: t('validation.required') });
-                  // The field may be off screen, so the footer names it too.
-                  setLocalError(`${t(missing.labelKey)}: ${t('validation.required')}`);
-                  return;
-                }
-                const invalid = fields.flatMap((field) => {
-                  const message = fieldFormatError(field.key, values[field.key] ?? '');
-                  return message ? [{ field, message }] : [];
-                })[0];
-                if (invalid) {
-                  setFieldErrors({ [invalid.field.key]: t(invalid.message) });
-                  setLocalError(`${t(invalid.field.labelKey)}: ${t(invalid.message)}`);
-                  return;
-                }
-                setFieldErrors({});
-                setLocalError(null);
-                const body = mode === 'edit' ? editPayload(values, stored, fields) : compactPayload(values);
-                sendOnce((done) => mutation.mutate(body, { onSettled: done }));
-              }}
-          />
+          {canSaveNow ? <AppButton label={t('steps.saveNow')} variant="ghost" loading={mutation.isPending} onPress={submit} /> : null}
+          <StepFooter steps={steps} submitLabel={t('masters.save')} onSubmit={submit} onNext={() => check(visible)} loading={mutation.isPending} message={localError ?? undefined} />
         </>
       }
     >
+        {pages.length > 1 ? <StepProgress step={steps.step} titles={pages.map((page) => t(page.titleKey))} /> : null}
         <AppCard style={{ gap: layout.stackGap }}>
-          {fields.map((field) => (
-            <FieldInput
-              key={field.key}
-              field={field}
-              value={values[field.key] ?? ''}
-              error={fieldErrors[field.key]}
-              choices={field.optionsFrom ? options.data?.[field.optionsFrom] ?? [] : []}
-              clearable={!field.required && !(field.keep && stored[field.key])}
-              onChange={(next) => {
-                setDraft({ ...values, [field.key]: next });
-                // Its refusal was about the old value.
-                setFieldErrors((current) => (field.key in current ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.key)) : current));
-              }}
-            />
-          ))}
+          {primary.map(input)}
         </AppCard>
+        {extra.length > 0 ? (
+          <MoreSection
+            label={t('entry.moreDetails')}
+            forceOpen={extra.some((field) => field.key in fieldErrors)}
+            summary={extra.filter((field) => (values[field.key] ?? '').trim() !== '').map((field) => t(field.labelKey)).join(' · ')}
+          >
+            {extra.map(input)}
+          </MoreSection>
+        ) : null}
+        {loginOffered && visible.some((field) => field.key === 'mobile') ? (
+          hasLogin ? <InfoNote text={t('login.editHasLogin')} /> : (
+            <AppLoginFields
+              on={login.on}
+              onToggle={(on) => { setLogin({ on, pin: '', again: '' }); setFieldErrors(({ pin: _pin, ...rest }) => rest); setLocalError(null); }}
+              pin={login.pin}
+              confirm={login.again}
+              onPin={(pin) => setLogin((current) => ({ ...current, pin }))}
+              onConfirm={(again) => setLogin((current) => ({ ...current, again }))}
+              mobile={values.mobile ?? ''}
+              error={fieldErrors.pin ?? fieldErrors.pin_confirmation}
+            />
+          )
+        ) : null}
         {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
-        {definition.kind === 'drivers' ? <InfoNote text={t('masters.compensationNote')} /> : null}
+        {definition.kind === 'drivers' && visible.some((field) => field.key === 'compensation_type') ? <InfoNote text={t('masters.compensationNote')} /> : null}
         {failure?.kind === 'subscription' ? <SubscriptionBlockedState code={failure.code} /> : null}
       {guard.dialog}
     </AppScreen>

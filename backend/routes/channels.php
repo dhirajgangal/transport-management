@@ -7,6 +7,7 @@ use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\TenantContext;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -16,10 +17,16 @@ use Illuminate\Support\Facades\Broadcast;
 */
 
 Broadcast::channel('gps.company.{companyId}.vehicle.{vehicleId}', function (User $user, int $companyId, int $vehicleId) {
+    // A PIN session is limited to its own company here too.
+    if (($bound = PersonalAccessToken::boundCompanyId($user)) !== null && $bound !== $companyId) {
+        return false;
+    }
+
     $membership = CompanyMembership::query()
         ->where('user_id', $user->id)
         ->where('company_id', $companyId)
         ->where('status', MembershipStatus::Active->value)
+        ->openToSignIn(PersonalAccessToken::isPasswordSession($user))
         ->first();
 
     if ($membership === null) {

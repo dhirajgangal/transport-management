@@ -9,6 +9,7 @@ import { AppText } from '@/components/AppText';
 import { FieldLabel, FieldMessage, fieldFrame, useFieldError } from '@/components/FieldParts';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Glyph } from '@/components/Glyph';
+import { useRevealError } from '@/components/revealError';
 import { usePreferenceStore } from '@/stores/preferenceStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout, radius, space, touchTarget } from '@/theme/tokens';
@@ -37,6 +38,7 @@ export function DateField({
   const { colors, scheme } = useTheme();
   const { t } = useTranslation();
   const shownError = useFieldError(error, required, value);
+  const fieldRef = useRevealError(shownError);
   const locale = usePreferenceStore((state) => state.locale);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => new Date());
@@ -56,7 +58,7 @@ export function DateField({
     setOpen(true);
   };
   return (
-    <View style={{ gap: layout.labelGap }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: layout.labelGap }}>
       <FieldLabel label={label} required={required} />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <AnimatedPressable

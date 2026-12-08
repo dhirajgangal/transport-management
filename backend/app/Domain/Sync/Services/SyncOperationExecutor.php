@@ -9,8 +9,10 @@ use App\Domain\Fleet\Enums\OdometerSource;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Services\OdometerService;
 use App\Domain\Fuel\Services\DieselEntryService;
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
+use App\Domain\Shared\Support\TypedNumber;
 use App\Domain\Sync\Enums\SyncOperationType;
 use App\Domain\Sync\Exceptions\SyncException;
 use App\Domain\Sync\Models\SyncAttachmentUpload;
@@ -122,10 +124,13 @@ final class SyncOperationExecutor
     {
         $this->authorize($this->ops->canManageTrips($actor));
 
-        $data = Validator::make($payload, TripController::rules())->validate();
+        $data = Validator::make(TypedNumber::cleanFields($payload, TripController::NUMBERS), TripController::rules())->validate();
         $data['client_uuid'] = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
         try {
             $trip = $this->trips->create($data, $actor, $companyId);
+        } catch (CodedInvalidArgumentException $e) {
+            // An input the person can correct: refused with its own code, not a conflict.
+            throw $e;
         } catch (InvalidArgumentException $e) {
             throw $this->mapTripConflict($e);
         }
@@ -208,7 +213,7 @@ final class SyncOperationExecutor
     private function tripLoadCreate(array $payload, int $companyId, User $actor, ?string $clientUuid): array
     {
         $trip = $this->resolveTrip($companyId, $payload);
-        $data = Validator::make($payload, TripLoadController::rules())->validate();
+        $data = Validator::make(TypedNumber::cleanFields($payload, TripLoadController::NUMBERS), TripLoadController::rules())->validate();
         $data['client_uuid'] = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
         if ($this->ops->isDriver($actor)) {
             $this->authorizeOwnTrip($trip, $actor);
@@ -246,7 +251,8 @@ final class SyncOperationExecutor
         try {
             $entry = $this->diesel->create($data, $actor);
         } catch (InvalidArgumentException $e) {
-            throw new SyncException($e->getMessage(), 'sync_validation_failed', 422);
+            // A named refusal (odometer_too_low, rate_missing…) lets the phone point at the field to correct.
+            throw new SyncException($e->getMessage(), $e instanceof CodedInvalidArgumentException ? $e->errorCode : 'sync_validation_failed', 422);
         }
         if ((int) $entry->company_id !== $companyId) {
             throw new SyncException('Cross-tenant diesel denied.', 'sync_tenant_denied', 403);
@@ -386,7 +392,8 @@ final class SyncOperationExecutor
                 $payload['correction_reason'] ?? null,
             );
         } catch (InvalidArgumentException $e) {
-            throw new SyncException($e->getMessage(), 'sync_validation_failed', 422);
+            // A named refusal (odometer_too_low, rate_missing…) lets the phone point at the field to correct.
+            throw new SyncException($e->getMessage(), $e instanceof CodedInvalidArgumentException ? $e->errorCode : 'sync_validation_failed', 422);
         }
         $uuid = $clientUuid ?? ($payload['client_uuid'] ?? (string) Str::uuid());
         $version = $this->changes->bumpMapVersion($companyId, 'odometer_log', $uuid, (int) $log->id, $actor);

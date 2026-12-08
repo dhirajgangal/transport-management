@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.33
+  version: 0.23.36
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -99,6 +99,8 @@ paths:
           description: Company and owner created
         '422':
           description: Validation error
+        '503':
+          description: "mail_not_configured (registration with a PIN needs working email)"
   /auth/password/forgot:
     post:
       tags: [Auth]
@@ -272,6 +274,52 @@ paths:
           description: Bearer token issued
         '422':
           description: Invalid credentials / rate limited
+  /auth/mobile/pin-login:
+    post:
+      tags: [Auth]
+      operationId: mobilePinLogin
+      summary: "Mobile sign-in for every role: mobile number and 6-digit PIN"
+      description: "The token works only in the company it was issued for and expires after 90 days. When the number and PIN open several companies, the answer is data.choose_company and no token; send company_id. An owner on an unconfirmed phone gets data.verify_device.email_hint and no token; send the emailed code as email_code. Unknown numbers and wrong PINs are answered alike; five wrong tries lock the number (15 minutes, then 1 hour, then 24 hours). 4-digit PINs set before the 6-digit policy work until the membership first signs in with 6."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mobile, pin]
+              properties:
+                mobile: { type: string, maxLength: 20 }
+                pin: { type: string, pattern: '^([0-9]{4}|[0-9]{6})$' }
+                company_id: { type: integer, nullable: true }
+                email_code: { type: string, pattern: '^[0-9]{6}$' }
+                device_uuid: { type: string, maxLength: 64, description: "Required for an owner." }
+                device_name: { type: string }
+                platform: { type: string }
+      responses:
+        '200': { description: "Bearer token (with has_pin, pin_setup_required), or choose_company, or verify_device" }
+        '422': { description: "pin_invalid, code_invalid or device_check_unavailable" }
+        '429': { description: "pin_locked, code_limit or throttled" }
+        '503': { description: "mail_not_configured or mail_failed" }
+  /auth/mobile/pin/forgot:
+    post:
+      tags: [Auth]
+      operationId: mobilePinForgot
+      summary: Ask for a PIN reset link by email (owners)
+      description: "Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per number. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mobile]
+              properties:
+                mobile: { type: string, maxLength: 20 }
+      responses:
+        '200': { description: Generic acknowledgement }
+        '429': { description: Throttled }
   /auth/mobile/logout:
     post:
       tags: [Auth]
@@ -317,6 +365,89 @@ paths:
       responses:
         '200':
           description: Current user + memberships
+  /me/pin/email-code:
+    post:
+      tags: [Me]
+      operationId: sendPinEmailCode
+      summary: Email the code that confirms an owner's recovery address before their first PIN
+      security:
+        - sanctumBearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: email_hint }
+        '403': { description: Not an owner signed in as themselves }
+        '422': { description: "email_required, email_in_use or email_already_verified" }
+        '503': { description: "mail_not_configured or mail_failed" }
+  /me/pin:
+    post:
+      tags: [Me]
+      operationId: setOwnPin
+      summary: Set (with email_code) or change (with current_pin) the owner's own PIN
+      security:
+        - sanctumBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin, pin_confirmation]
+              properties:
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string }
+                email_code: { type: string, pattern: '^[0-9]{6}$' }
+                current_pin: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { description: has_pin. Other owner sessions end. }
+        '403': { description: Not an owner signed in as themselves }
+        '422': { description: "pin_weak, code_invalid, current_pin_invalid or pin_needs_mobile" }
+        '429': { description: pin_locked or throttled }
+  /me/recovery-email:
+    post:
+      tags: [Me]
+      operationId: changeRecoveryEmail
+      summary: Start changing the recovery email (current PIN, then a code to the new address)
+      security:
+        - sanctumBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_pin, email]
+              properties:
+                current_pin: { type: string, pattern: '^[0-9]{6}$' }
+                email: { type: string, format: email }
+      responses:
+        '200': { description: email_hint }
+        '403': { description: Not an owner signed in as themselves }
+        '422': { description: current_pin_invalid or validation }
+  /me/recovery-email/confirm:
+    post:
+      tags: [Me]
+      operationId: confirmRecoveryEmail
+      summary: Finish changing the recovery email
+      security:
+        - sanctumBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email_code]
+              properties:
+                email_code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { description: The new email. The old address is told. }
+        '422': { description: code_invalid or email_in_use }
   /me/preferences:
     patch:
       tags: [Me]
@@ -415,12 +546,82 @@ paths:
           description: "OK"
         '403':
           description: "Forbidden"
+  /memberships/{membership}/pin:
+    post:
+      tags: [Memberships]
+      operationId: setMembershipPin
+      summary: "Set or reset a staff or driver PIN (owner)"
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string, description: "Optional; when sent it must equal pin. Older apps send the PIN once." }
+      responses:
+        '200': { description: "Updated record with has_pin and login_state (pin, legacy, disabled, none)" }
+        '403': { description: Not allowed }
+        '404': { description: Not found in this company }
+        '422': { description: "pin_weak, pin_not_allowed, pin_needs_mobile or membership_inactive" }
+    delete:
+      tags: [Memberships]
+      operationId: removeMembershipPin
+      summary: "Turn app login off in this company (staff or driver): PIN and old password are refused, sessions end"
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: membership, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: App login off. Records and other companies are unchanged. Setting a PIN turns it on again. }
+        '403': { description: Not allowed }
+  /drivers/{driver}/pin:
+    post:
+      tags: [Masters]
+      operationId: setDriverPin
+      summary: "Create or reset driver PIN sign-in; creates the login for the profile when missing"
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: driver, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string, description: "Optional; when sent it must equal pin. Older apps send the PIN once." }
+      responses:
+        '200': { description: "Updated record with has_pin and login_state (pin, legacy, disabled, none)" }
+        '403': { description: Not allowed }
+        '404': { description: Not found in this company }
+        '422': { description: "pin_weak, pin_not_allowed, pin_needs_mobile or membership_inactive" }
+    delete:
+      tags: [Masters]
+      operationId: removeDriverPin
+      summary: "Remove driver PIN sign-in"
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: driver, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: App login off. Records and other companies are unchanged. Setting a PIN turns it on again. }
+        '403': { description: Not allowed }
   /memberships/{membership}:
     patch:
       tags: [Memberships]
       operationId: changeMemberRole
       summary: "Change a member role"
-      description: "Owner only. 422 last_owner keeps one active owner."
+      description: "Owner only. 422 last_owner keeps one active owner. When the member is or becomes an owner, an owner who has a PIN must send current_pin (422 current_pin_invalid)."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -429,7 +630,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [role], properties: { role: { type: string, enum: [owner, office_staff, driver] } } }
+            schema: { type: object, required: [role], properties: { role: { type: string, enum: [owner, office_staff, driver] }, current_pin: { type: string } } }
       responses:
         '200':
           description: "OK"
@@ -439,7 +640,7 @@ paths:
       tags: [Memberships]
       operationId: revokeMember
       summary: "Revoke access"
-      description: "Owner only. The row is kept as suspended. 422 last_owner."
+      description: "Owner only. The row is kept as suspended. 422 last_owner. Removing an owner needs current_pin in the body when the acting owner has a PIN."
       security: [{ sanctumBearer: [] }]
       parameters:
         - { $ref: '#/components/parameters/XCompanyId' }
@@ -739,6 +940,20 @@ paths:
           description: "OK"
         '403':
           description: "Forbidden"
+  /activity:
+    get:
+      tags: [Company]
+      operationId: listCompanyActivity
+      summary: "Who did what in this company, newest first, 30 per page. Owners only (company.activity.read). Pass subject and subject_id for one record's history."
+      security: [{ sanctumBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/XCompanyId'
+        - { name: subject, in: query, required: false, schema: { type: string, enum: [trip, diesel_entry, trip_expense, vehicle, driver, party, fuel_pump, member] } }
+        - { name: subject_id, in: query, required: false, schema: { type: integer } }
+        - { name: page, in: query, required: false, schema: { type: integer } }
+      responses:
+        '200': { description: "data.activity rows with action, at, actor name, subject and details (reason, role, changes). No addresses or secrets." }
+        '403': { description: Not an owner }
   /memberships/invite:
     post:
       tags: [Memberships]
@@ -1445,11 +1660,24 @@ paths:
     post:
       tags: [Masters]
       operationId: createDriver
+      description: "Optional app login on the same form: `pin` with `pin_confirmation` gives the driver mobile number and PIN sign-in with the driver's own mobile number (no email or password). An existing login with that number is reused, never duplicated. A refused PIN creates nothing. `PATCH /drivers/{driver}` takes the same fields to enable login or change the PIN; other fields never change the login. Changing `mobile` of a driver with a login moves the login to the new number and ends its sessions (422 `login_mobile_shared` when the login is used in another company, `mobile_in_use` when another login has the number). The driver resource adds `login_mobile`."
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                mobile: { type: string }
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string, description: "Required with pin; must equal it." }
       responses:
         '201': { description: Driver created }
+        '403': { description: "Not allowed; a pin needs a non-driver with masters.manage" }
+        '422': { description: "Validation, pin_weak, pin_not_allowed, pin_needs_mobile" }
   /parties:
     get:
       description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
@@ -1513,9 +1741,21 @@ paths:
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
         - { name: fuelPump, in: path, required: true, schema: { type: integer } }
-        - { name: at, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: at, in: query, required: false, schema: { type: string, format: date-time }, description: "Required without date." }
+        - { name: date, in: query, required: false, schema: { type: string, format: date }, description: "Business date; answers the rate a diesel entry on that date would use." }
       responses:
-        '200': { description: Applicable rate or null }
+        '200':
+          description: "Applicable rate or null. With `date`, `last_paid` is the rate on the latest diesel bill at this pump on or before that date (verified, or not entered by a driver), given only when the pump has no rate for that date. It is a suggestion and never pump rate history."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      rate: { type: object, nullable: true, properties: { rate_per_litre: { type: string } } }
+                      last_paid: { type: object, nullable: true, properties: { rate_per_litre: { type: string }, filled_on: { type: string, format: date } } }
   /partners:
     get:
       description: "status=archived lists only archived records and needs masters.manage (403 otherwise)."
@@ -1843,6 +2083,7 @@ paths:
     patch:
       tags: [Operations]
       operationId: updateTrip
+      summary: "odometer_start and odometer_end can be corrected on started or completed, unverified trips with correction_reason."
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1965,6 +2206,7 @@ paths:
       tags: [Operations]
       operationId: createDieselEntry
       description: Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied.
+      summary: "The rate on the bill is stored as typed; no reason is needed (rate_override_reason is optional and kept when sent). save_rate_to_pump needs masters.manage. Responses include trip_number, posted and entry_basis. Send bill_amount to enter by the amount on the bill: it is stored exactly and litres are worked out from it."
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1988,7 +2230,8 @@ paths:
     patch:
       tags: [Operations]
       operationId: updateDieselEntry
-      description: Driver updates require the original fill to be covered by the vehicle assignment that is still current.
+      description: "Driver updates require the original fill to be covered by the vehicle assignment that is still current. When a posted entry changes litres, amount, pump, date or trip, a caller with accounting.reverse or accounting.manage corrects it: the original journal is reversed on its own date, the corrected purchase is posted again and the pump payable follows, keeping what was already paid. Others get diesel_posted. Refused without saving: diesel_posted_mode (cash or credit changed), diesel_correction_paid (pump change on a paid bill, or an amount below what was paid), period_locked, correction_reason_required. Sending the same values again posts nothing."
+      summary: "Correct an entry. bill_amount is stored exactly; unchanged litres and rate keep the stored amount. save_rate_to_pump (needs masters.manage) records the rate in pump history. A verified entry needs correction_reason."
       security: [{ sanctumBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/XCompanyId'
@@ -1996,6 +2239,7 @@ paths:
       responses:
         '200': { description: Diesel entry updated }
         '403': { description: Current driver authorization required }
+        '422': { description: "Validation, or a posted entry refused: diesel_posted, diesel_posted_mode, diesel_correction_paid, period_locked" }
     delete:
       tags: [Operations]
       operationId: archiveDieselEntry
@@ -2324,6 +2568,9 @@ paths:
                   format: date
                 litres:
                   $ref: '#/components/schemas/DecimalString'
+                bill_amount:
+                  type: [string, "null"]
+                  description: "Rupees paid, when the bill is entered by its amount. Stored exactly as amount; litres are worked out to 3 decimals from it and the rate, and litres may then be left out."
                 rate_per_litre:
                   $ref: '#/components/schemas/NullableDecimalString'
                 rate_override_reason:
@@ -2533,6 +2780,7 @@ paths:
                 reason: { type: string }
       responses:
         '200': { description: Reversal posted }
+        '422': { description: "use_diesel_correction: a diesel posting is corrected from its diesel entry, with its pump bill" }
   /accounting/periods:
     get:
       tags: [Accounting]
@@ -9630,7 +9878,8 @@ components:
             platform: { type: string }
     RegisterCompanyRequest:
       type: object
-      required: [company_name, company_code, owner_name, owner_email, owner_mobile, password]
+      required: [company_name, company_code, owner_name, owner_email, owner_mobile]
+      description: "Send pin with pin_confirmation (6 digits). password is still accepted from older apps and is required without pin."
       properties:
         company_name: { type: string }
         company_code: { type: string }
@@ -9638,6 +9887,8 @@ components:
         owner_name: { type: string }
         owner_email: { type: string, format: email }
         owner_mobile: { type: string }
+        pin: { type: string, pattern: '^[0-9]{6}$' }
+        pin_confirmation: { type: string }
         password: { type: string }
         password_confirmation: { type: string }
         locale:
@@ -9645,7 +9896,7 @@ components:
           enum: [en, hi, gu]
     InviteMemberRequest:
       type: object
-      required: [name, role, password]
+      required: [name, role]
       properties:
         name: { type: string }
         email: { type: [string, "null"], format: email }
@@ -9653,7 +9904,10 @@ components:
         role:
           type: string
           enum: [owner, office_staff, driver]
-        password: { type: string }
+        password: { type: string, description: "Needed without pin, unless the role is owner with email and mobile." }
+        pin: { type: string, pattern: '^[0-9]{6}$', description: "Staff or driver mobile sign-in; needs mobile. The member is active at once. Never for an owner." }
+        current_pin: { type: string, pattern: '^[0-9]{6}$', description: "Required when adding an owner by an owner who has a PIN. An owner invited with email and mobile and no password is active at once and gets a set-up link (response setup_email_sent)." }
+        pin_confirmation: { type: string, description: "Optional; when sent it must equal pin." }
     CompanyBranchRequest:
       type: object
       properties:

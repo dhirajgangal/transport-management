@@ -104,6 +104,7 @@ class TripExpense extends CompanyScopedModel
             ->whereHas('trip', fn ($trip) => $trip->whereNotNull('driver_id')->where('driver_id', $driverId));
     }
 
+    /** @return BelongsTo<Trip, $this> */
     public function trip(): BelongsTo
     {
         return $this->belongsTo(Trip::class);

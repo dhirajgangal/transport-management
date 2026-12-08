@@ -66,6 +66,10 @@ class JournalEntryController extends Controller
         ]);
 
         $model = JournalEntry::query()->findOrFail($journalEntry);
+        // A diesel posting carries a pump bill. Reversing only its journal would leave the bill behind.
+        if (in_array($model->source_type, ['diesel_entry', 'diesel_entry_correction'], true)) {
+            return ApiResponse::error('use_diesel_correction', 'Correct the diesel entry instead. Its pump bill is corrected with it.', 422);
+        }
 
         try {
             $reversal = $this->reversals->reverse(

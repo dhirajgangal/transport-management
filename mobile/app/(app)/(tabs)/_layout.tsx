@@ -10,7 +10,8 @@ import { useSessionStore } from '@/stores/sessionStore';
 export default function RootTabs() {
   const { t } = useTranslation();
   const role = useSessionStore((state) => state.active?.role ?? '');
-  const allowed = new Set(tabsForRole(role));
+  const permissions = useSessionStore((state) => state.active?.permissions);
+  const allowed = new Set(tabsForRole(role, permissions));
   const unread = useUnreadNotices();
   return (
     <Tabs

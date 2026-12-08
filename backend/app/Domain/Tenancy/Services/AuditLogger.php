@@ -10,6 +10,28 @@ use Illuminate\Http\Request;
 final class AuditLogger
 {
     /**
+     * What changed between two readings of a record, for its history: field => [old, new].
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     * @param  list<string>  $fields
+     * @return array{changes?: array<string, array{0: mixed, 1: mixed}>}
+     */
+    public static function changes(array $before, array $after, array $fields): array
+    {
+        $changes = [];
+        foreach ($fields as $field) {
+            $old = $before[$field] ?? null;
+            $new = $after[$field] ?? null;
+            if ((string) $old !== (string) $new) {
+                $changes[$field] = [$old, $new];
+            }
+        }
+
+        return $changes === [] ? [] : ['changes' => $changes];
+    }
+
+    /**
      * @param  array<string, mixed>  $meta
      */
     public function log(

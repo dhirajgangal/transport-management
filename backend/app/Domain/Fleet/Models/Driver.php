@@ -108,11 +108,13 @@ class Driver extends CompanyScopedModel
         return DriverFactory::new();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<CompanyMembership, $this> */
     public function membership(): BelongsTo
     {
         return $this->belongsTo(CompanyMembership::class, 'membership_id');

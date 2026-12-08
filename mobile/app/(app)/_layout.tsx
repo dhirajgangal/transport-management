@@ -23,6 +23,7 @@ export default function SignedInStack() {
   const booting = useSessionStore((state) => state.booting);
   const destination = useSessionStore((state) => state.destination);
   const coherent = useSessionStore((state) => state.sessionCoherent);
+  const pinSetupRequired = useSessionStore((state) => state.pinSetupRequired);
   useAutoSync();
   useEffect(() => onPeriodLocked(() => router.push('/(app)/period-locked')), []);
   const animation = useScreenAnimation('push');
@@ -31,6 +32,9 @@ export default function SignedInStack() {
   }
   if (!booting && !active) {
     return <Redirect href="/login" />;
+  }
+  if (!booting && pinSetupRequired) {
+    return <Redirect href="/pin-setup" />;
   }
   return (
     <>

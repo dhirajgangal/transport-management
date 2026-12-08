@@ -117,7 +117,7 @@ erDiagram
 | `trips` | Status machine (`draft/assigned/in_progress/completed/verified/cancelled`); master snapshots; freight; odometer start/end; material qty/unit; loading/unloading; payment_method; client_uuid; soft deletes |
 | `trip_status_histories` | from/to status, reason, actor, created_at |
 | `trip_advances` | amount (string money), payment_mode, advance_date |
-| `diesel_entries` | litres, rate snapshot, server amount, odometer, full_tank, cash/credit, verify; **no** pump ledger posts |
+| `diesel_entries` | litres, rate snapshot, server amount, `entry_basis` (litres or bill amount; ADR-082), odometer, full_tank, cash/credit, verify; **no** pump ledger posts |
 | `trip_expenses` | category, amount, notes, receipt |
 | `vehicle_expenses` | vehicle-scoped non-trip expenses |
 | `vehicle_odometer_logs` | chronological readings; `previous_reading` preserved on corrections (ADR-018) |
@@ -284,3 +284,15 @@ Another environment must apply them in this order, after a backup and `php artis
 | `2026_12_04_110000_account_cash_kind` | `accounts.cash_kind` | Only system codes 1000 (cash) and 1010 (bank) are set |
 
 Rolling back drops the new columns and tables with their data.
+
+## Migration `2026_12_08_100000` (PIN sign-in)
+
+Additive: `company_memberships.pin_hash`, `pin_set_at`, `pin_set_by`; `personal_access_tokens.company_id`; new `pin_login_attempts` (hashed mobile key, failures, lock time). Applied to `transportpro`.
+
+## Migrations `2026_12_08_110000` and `120000` (diesel corrections, PIN keys)
+
+Additive. `diesel_entry_corrections`: company, diesel entry, payable, reversed, reversal and new journal ids (reversed unique), before and after JSON, reason, created by. `company_memberships.pin_key_id`; `pin_known_devices` (user, hashed device key, last success; unique per user and device). Applied to `transportpro`.
+
+## Migration `2026_12_08_130000` (unified PIN sign-in)
+
+Additive. `users.pin_hash`, `pin_key_id`, `pin_set_at` (owner PIN). `company_memberships.pin_length` (existing PINs marked 4), `login_disabled_at`, `pin_migrated_at`. `pin_known_devices.verified_at`. New `account_tokens` (user, purpose, SHA-256 or HMAC of the link or code, email, device key, tries, expiry, used). Applied to `transportpro`.

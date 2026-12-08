@@ -131,7 +131,7 @@ function StopCard({ tripId, stop, canRecord, queryKey }: { tripId: number; stop:
         />
       ))}
       {canRecord && !arrived ? <AppButton label={t('stops.markArrived')} loading={record.isPending} onPress={() => guarded(() => setConfirming('arrive'))} /> : null}
-      {canRecord && arrived && !completed ? <AppButton label={t('stops.markCompleted')} loading={record.isPending} onPress={() => guarded(() => setConfirming('complete'))} /> : null}
+      {canRecord && arrived && !completed ? <AppButton label={t(kind === 'unload' ? 'stops.markUnloaded' : kind === 'load' ? 'stops.markLoaded' : 'stops.markCompleted')} loading={record.isPending} onPress={() => guarded(() => setConfirming('complete'))} /> : null}
       {canRecord && arrived ? (
         <>
           <AppText weight="semibold">{t('stops.evidence')}</AppText>

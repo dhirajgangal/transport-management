@@ -9,7 +9,7 @@ import { canAccessArea, decideSession, driverMaySee } from '@/navigation/roles';
 import { createMemoryStore, readToken, writeToken } from '@/security/memoryStore';
 import { logoutSession, persistLogin, restoreSession } from '@/session/sessionFlow';
 import { colorsFor, resolveScheme } from '@/theme/tokens';
-import { formatInr } from '@/utils/money';
+import { formatInr, litresForAmount, multiplyAmount } from '@/utils/money';
 import { syncEngineStatus } from '@/sync/syncService';
 import type { Membership } from '@/api/types';
 
@@ -47,7 +47,7 @@ describe('locales', () => {
     const gu = await createI18n('gu');
     const hi = await createI18n('hi');
     const en = await createI18n('en');
-    expect(gu.t('auth.loginTitle')).toBe('લૉગિન કરો');
+    expect(gu.t('auth.loginTitle')).toBe('લોગિન કરો');
     expect(gu.t('auth.loginSubtitle')).toBe('તમારા એકાઉન્ટમાં પ્રવેશ કરો');
     expect(hi.t('auth.loginTitle')).toBe('लॉगिन करें');
     expect(en.t('auth.loginTitle')).toBe('Log in');
@@ -239,3 +239,17 @@ function recordingDb(): SqlExecutor & { statements: string[]; applied: boolean }
   };
   return db;
 }
+
+describe('diesel bill entered as an amount', () => {
+  it('finds litres to 3 decimals whose amount matches the bill', () => {
+    expect(litresForAmount('8836', '94')).toBe('94.000');
+    expect(litresForAmount('10434.00', '94.00')).toBe('111.000');
+    const litres = litresForAmount('5000', '94.37');
+    expect(litres).toBe('52.983');
+    // Litres keep 3 decimals, so this bill can only be matched to the paisa nearest it.
+    expect(multiplyAmount(litres ?? '', '94.37')).toBe('5000.01');
+    expect(litresForAmount('0', '94')).toBeNull();
+    expect(litresForAmount('100', '')).toBeNull();
+    expect(litresForAmount('12.345', '94')).toBeNull();
+  });
+});

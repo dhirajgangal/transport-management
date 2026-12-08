@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
+import { isFeatureRefusal } from '@/api/errors';
 import { api } from '@/api/runtime';
 import { AppCard } from '@/components/AppCard';
 import { AppText } from '@/components/AppText';
@@ -12,9 +13,10 @@ import { ListGroup, ListItem } from '@/components/ListItem';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { loadObject, loadRows } from '@/features/accounting/accountingApi';
-import { reportOutstanding } from '@/features/accounting/contract';
 import { periodRange, type Period } from '@/features/home/dashboardData';
 import { textOf } from '@/features/operations/contract';
+import { REPORT_READS } from '@/features/subscription/features';
+import { useFeatures } from '@/features/subscription/useFeatures';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,7 +28,7 @@ const record = (value: unknown): Row | null => (value && typeof value === 'objec
 const SHOWN_ACCOUNTS = 4;
 
 /**
- * Payables, each cash and bank balance, and money in and out for a month. Every amount is a string
+ * Each cash and bank balance, and money in and out for a month. Every amount is a string
  * the server sent: nothing is added up here.
  */
 export function MoneySection() {
@@ -37,11 +39,8 @@ export function MoneySection() {
   const scope = { userId, companyId };
   const [period, setPeriod] = useState<Period>('month');
   const range = periodRange(period);
-  const payables = useQuery({
-    queryKey: tenantKey(scope, 'dashboard', 'payables'),
-    queryFn: async ({ signal }) => reportOutstanding(record((await loadObject('/accounting/reports/payables', signal)).payables_report)),
-    retry: false,
-  });
+  const features = useFeatures();
+  const mayFlow = features.has(...REPORT_READS.cashFlow);
   const accounts = useQuery({
     queryKey: tenantKey(scope, 'payment-accounts'),
     queryFn: ({ signal }) => loadRows('/accounting/payment-accounts', 'payment_accounts', signal),
@@ -58,6 +57,7 @@ export function MoneySection() {
   });
   const flow = useQuery({
     queryKey: tenantKey(scope, 'dashboard', 'cash-flow', range.from, range.to),
+    enabled: features.ready && mayFlow,
     queryFn: async ({ signal }) => {
       const response = await api.request<Row>({ method: 'GET', path: `/reports/tables/cash_flow?from_date=${range.from}&to_date=${range.to}`, signal });
       const chart = record(response.data.report)?.chart;
@@ -66,20 +66,15 @@ export function MoneySection() {
     retry: false,
   });
   const money = (value: string | null | undefined) => (value ? formatInr(value) : t('dashboard.unavailableValue'));
+  const flowLocked = !mayFlow || isFeatureRefusal(flow.error);
   // Bar lengths only compare the two server figures; the amounts beside them are shown as sent.
-  const items = (flow.data ?? []).map((row) => ({ key: textOf(row, 'label'), value: textOf(row, 'value') }));
+  const items = (flowLocked ? [] : flow.data ?? []).map((row) => ({ key: textOf(row, 'label'), value: textOf(row, 'value') }));
   const largest = Math.max(0, ...items.map((item) => Math.abs(Number(item.value)) || 0));
 
   return (
     <>
       <SectionHeader title={t('dash.money')} action={{ label: t('dashboard.seeAll'), onPress: () => router.push('/(app)/accounts') }} />
       <ListGroup>
-        <ListItem
-          art="diesel"
-          title={t('dash.payables')}
-          right={<AppText weight="semibold" tabular>{money(payables.data)}</AppText>}
-          onPress={() => router.push('/(app)/accounts/outstanding?side=payable' as Parameters<typeof router.push>[0])}
-        />
         {shown.map((row, index) => (
           <ListItem
             key={textOf(row, 'id')}
@@ -97,17 +92,20 @@ export function MoneySection() {
           <ListItem icon="wallet" title={t('dash.moreAccounts', { count: active.length - shown.length })} onPress={() => router.push('/(app)/accounts/payments')} />
         ) : null}
       </ListGroup>
+      {accounts.isError ? <AppText variant="caption" muted>{t('dashboard.figureUnavailable')}</AppText> : null}
 
       <AppCard style={{ gap: space.md }}>
         <AppText variant="label">{t('dash.cashFlow')}</AppText>
-        <FilterBar
-          options={[{ id: 'month', label: t('dash.thisMonth') }, { id: 'last', label: t('dash.lastMonth') }]}
-          value={period}
-          onChange={(id) => setPeriod(id as Period)}
-        />
+        {flowLocked ? <AppText variant="caption" muted>{t('dash.notInPlan')}</AppText> : (
+          <FilterBar
+            options={[{ id: 'month', label: t('dash.thisMonth') }, { id: 'last', label: t('dash.lastMonth') }]}
+            value={period}
+            onChange={(id) => setPeriod(id as Period)}
+          />
+        )}
         {flow.isLoading ? <SkeletonLoader rows={2} /> : null}
-        {flow.isError ? <AppText variant="caption" muted>{t('dashboard.figureUnavailable')}</AppText> : null}
-        {flow.isSuccess && largest === 0 ? <AppText variant="caption" muted>{t('dash.noMovement')}</AppText> : null}
+        {!flowLocked && flow.isError ? <AppText variant="caption" muted>{t('dashboard.figureUnavailable')}</AppText> : null}
+        {!flowLocked && flow.isSuccess && largest === 0 ? <AppText variant="caption" muted>{t('dash.noMovement')}</AppText> : null}
         {largest > 0 ? items.map((item) => (
           <View key={item.key} accessible style={{ gap: space.xs }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm }}>

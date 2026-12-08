@@ -19,11 +19,17 @@ final class MembershipSelector
 
     public function select(User $user, int $companyId): CompanyMembership
     {
+        $bound = PersonalAccessToken::boundCompanyId($user);
+        if ($bound !== null && $bound !== $companyId) {
+            throw new AuthorizationException('No active membership for this company.');
+        }
+
         $membership = CompanyMembership::query()
             ->with('company')
             ->where('user_id', $user->id)
             ->where('company_id', $companyId)
             ->where('status', MembershipStatus::Active->value)
+            ->openToSignIn(PersonalAccessToken::isPasswordSession($user))
             ->first();
 
         $company = $membership?->company;
@@ -56,6 +62,15 @@ final class MembershipSelector
             ?? $this->companyIdFromToken($user)
             ?? Session::get('active_company_id');
 
+        // A PIN session names one company; asking for any other is refused, never switched.
+        $bound = PersonalAccessToken::boundCompanyId($user);
+        if ($bound !== null) {
+            if ($companyId !== null && (int) $companyId !== $bound) {
+                return null;
+            }
+            $companyId = $bound;
+        }
+
         if ($companyId === null) {
             return null;
         }
@@ -65,6 +80,7 @@ final class MembershipSelector
             ->where('user_id', $user->id)
             ->where('company_id', $companyId)
             ->where('status', MembershipStatus::Active->value)
+            ->openToSignIn(PersonalAccessToken::isPasswordSession($user))
             ->first();
 
         $company = $membership?->company;

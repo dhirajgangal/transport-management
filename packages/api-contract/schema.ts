@@ -194,6 +194,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/mobile/pin-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mobile sign-in for every role: mobile number and 6-digit PIN
+         * @description The token works only in the company it was issued for and expires after 90 days. When the number and PIN open several companies, the answer is data.choose_company and no token; send company_id. An owner on an unconfirmed phone gets data.verify_device.email_hint and no token; send the emailed code as email_code. Unknown numbers and wrong PINs are answered alike; five wrong tries lock the number (15 minutes, then 1 hour, then 24 hours). 4-digit PINs set before the 6-digit policy work until the membership first signs in with 6.
+         */
+        post: operations["mobilePinLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mobile/pin/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a PIN reset link by email (owners)
+         * @description Always the same answer. A link is sent only to an active owner's verified email, at most 3 times in 15 minutes per number. The link opens GET /account/pin (web, outside /api), works once for 15 minutes, and carries its token after '#'.
+         */
+        post: operations["mobilePinForgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/mobile/logout": {
         parameters: {
             query?: never;
@@ -252,6 +292,74 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/pin/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the code that confirms an owner's recovery address before their first PIN */
+        post: operations["sendPinEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set (with email_code) or change (with current_pin) the owner's own PIN */
+        post: operations["setOwnPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/recovery-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start changing the recovery email (current PIN, then a code to the new address) */
+        post: operations["changeRecoveryEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/recovery-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish changing the recovery email */
+        post: operations["confirmRecoveryEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -346,6 +454,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memberships/{membership}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or reset a staff or driver PIN (owner) */
+        post: operations["setMembershipPin"];
+        /** Turn app login off in this company (staff or driver): PIN and old password are refused, sessions end */
+        delete: operations["removeMembershipPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drivers/{driver}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or reset driver PIN sign-in; creates the login for the profile when missing */
+        post: operations["setDriverPin"];
+        /** Remove driver PIN sign-in */
+        delete: operations["removeDriverPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/memberships/{membership}": {
         parameters: {
             query?: never;
@@ -358,14 +502,14 @@ export interface paths {
         post?: never;
         /**
          * Revoke access
-         * @description Owner only. The row is kept as suspended. 422 last_owner.
+         * @description Owner only. The row is kept as suspended. 422 last_owner. Removing an owner needs current_pin in the body when the acting owner has a PIN.
          */
         delete: operations["revokeMember"];
         options?: never;
         head?: never;
         /**
          * Change a member role
-         * @description Owner only. 422 last_owner keeps one active owner.
+         * @description Owner only. 422 last_owner keeps one active owner. When the member is or becomes an owner, an owner who has a PIN must send current_pin (422 current_pin_invalid).
          */
         patch: operations["changeMemberRole"];
         trace?: never;
@@ -724,6 +868,23 @@ export interface paths {
          * @description masters.manage. History is kept. A future date stays active.
          */
         post: operations["endVehicleGroupMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who did what in this company, newest first, 30 per page. Owners only (company.activity.read). Pass subject and subject_id for one record's history. */
+        get: operations["listCompanyActivity"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1156,6 +1317,7 @@ export interface paths {
         };
         get: operations["listDrivers"];
         put?: never;
+        /** @description Optional app login on the same form: `pin` with `pin_confirmation` gives the driver mobile number and PIN sign-in with the driver's own mobile number (no email or password). An existing login with that number is reused, never duplicated. A refused PIN creates nothing. `PATCH /drivers/{driver}` takes the same fields to enable login or change the PIN; other fields never change the login. Changing `mobile` of a driver with a login moves the login to the new number and ends its sessions (422 `login_mobile_shared` when the login is used in another company, `mobile_in_use` when another login has the number). The driver resource adds `login_mobile`. */
         post: operations["createDriver"];
         delete?: never;
         options?: never;
@@ -1425,6 +1587,7 @@ export interface paths {
         delete: operations["archiveDraftTrip"];
         options?: never;
         head?: never;
+        /** odometer_start and odometer_end can be corrected on started or completed, unverified trips with correction_reason. */
         patch: operations["updateTrip"];
         trace?: never;
     };
@@ -1567,7 +1730,10 @@ export interface paths {
         /** @description Driver access requires a linked profile, an entry attributed to that profile, and a vehicle assignment covering the fill timestamp. Trip-linked fills must match the assigned trip and vehicle. Historical entries are read-only. An unlinked driver receives an empty page. */
         get: operations["listDieselEntries"];
         put?: never;
-        /** @description Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied. */
+        /**
+         * The rate on the bill is stored as typed; no reason is needed (rate_override_reason is optional and kept when sent). save_rate_to_pump needs masters.manage. Responses include trip_number, posted and entry_basis. Send bill_amount to enter by the amount on the bill: it is stored exactly and litres are worked out from it.
+         * @description Driver creation requires a current vehicle assignment covering the fill timestamp and a matching trip assignment when a trip is supplied.
+         */
         post: operations["createDieselEntry"];
         delete?: never;
         options?: never;
@@ -1589,7 +1755,10 @@ export interface paths {
         delete: operations["archiveDieselEntry"];
         options?: never;
         head?: never;
-        /** @description Driver updates require the original fill to be covered by the vehicle assignment that is still current. */
+        /**
+         * Correct an entry. bill_amount is stored exactly; unchanged litres and rate keep the stored amount. save_rate_to_pump (needs masters.manage) records the rate in pump history. A verified entry needs correction_reason.
+         * @description Driver updates require the original fill to be covered by the vehicle assignment that is still current. When a posted entry changes litres, amount, pump, date or trip, a caller with accounting.reverse or accounting.manage corrects it: the original journal is reversed on its own date, the corrected purchase is posted again and the pump payable follows, keeping what was already paid. Others get diesel_posted. Refused without saving: diesel_posted_mode (cash or credit changed), diesel_correction_paid (pump change on a paid bill, or an amount below what was paid), period_locked, correction_reason_required. Sending the same values again posts nothing.
+         */
         patch: operations["updateDieselEntry"];
         trace?: never;
     };
@@ -7508,6 +7677,7 @@ export interface components {
             device_name?: string;
             platform?: string;
         };
+        /** @description Send pin with pin_confirmation (6 digits). password is still accepted from older apps and is required without pin. */
         RegisterCompanyRequest: {
             company_name: string;
             company_code: string;
@@ -7516,7 +7686,9 @@ export interface components {
             /** Format: email */
             owner_email: string;
             owner_mobile: string;
-            password: string;
+            pin?: string;
+            pin_confirmation?: string;
+            password?: string;
             password_confirmation?: string;
             /** @enum {string} */
             locale?: "en" | "hi" | "gu";
@@ -7528,7 +7700,14 @@ export interface components {
             mobile?: string | null;
             /** @enum {string} */
             role: "owner" | "office_staff" | "driver";
-            password: string;
+            /** @description Needed without pin, unless the role is owner with email and mobile. */
+            password?: string;
+            /** @description Staff or driver mobile sign-in; needs mobile. The member is active at once. Never for an owner. */
+            pin?: string;
+            /** @description Required when adding an owner by an owner who has a PIN. An owner invited with email and mobile and no password is active at once and gets a set-up link (response setup_email_sent). */
+            current_pin?: string;
+            /** @description Optional; when sent it must equal pin. */
+            pin_confirmation?: string;
         };
         CompanyBranchRequest: {
             name?: string;
@@ -8913,6 +9092,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description mail_not_configured (registration with a PIN needs working email) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     passwordForgot: {
@@ -9166,6 +9352,89 @@ export interface operations {
             };
         };
     };
+    mobilePinLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mobile: string;
+                    pin: string;
+                    company_id?: number | null;
+                    email_code?: string;
+                    /** @description Required for an owner. */
+                    device_uuid?: string;
+                    device_name?: string;
+                    platform?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bearer token (with has_pin, pin_setup_required), or choose_company, or verify_device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_invalid, code_invalid or device_check_unavailable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_locked, code_limit or throttled */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mail_not_configured or mail_failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mobilePinForgot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mobile: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Generic acknowledgement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Throttled */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     mobileLogout: {
         parameters: {
             query?: never;
@@ -9240,6 +9509,171 @@ export interface operations {
         responses: {
             /** @description Current user + memberships */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendPinEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description email_hint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner signed in as themselves */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description email_required, email_in_use or email_already_verified */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description mail_not_configured or mail_failed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setOwnPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pin: string;
+                    pin_confirmation: string;
+                    email_code?: string;
+                    current_pin?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description has_pin. Other owner sessions end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner signed in as themselves */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_weak, code_invalid, current_pin_invalid or pin_needs_mobile */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_locked or throttled */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeRecoveryEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    current_pin: string;
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description email_hint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner signed in as themselves */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description current_pin_invalid or validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmRecoveryEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email_code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new email. The old address is told. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description code_invalid or email_in_use */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9389,6 +9823,182 @@ export interface operations {
             };
         };
     };
+    setMembershipPin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pin: string;
+                    /** @description Optional; when sent it must equal pin. Older apps send the PIN once. */
+                    pin_confirmation?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated record with has_pin and login_state (pin, legacy, disabled, none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_weak, pin_not_allowed, pin_needs_mobile or membership_inactive */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeMembershipPin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                membership: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description App login off. Records and other companies are unchanged. Setting a PIN turns it on again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setDriverPin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driver: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pin: string;
+                    /** @description Optional; when sent it must equal pin. Older apps send the PIN once. */
+                    pin_confirmation?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated record with has_pin and login_state (pin, legacy, disabled, none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found in this company */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description pin_weak, pin_not_allowed, pin_needs_mobile or membership_inactive */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeDriverPin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path: {
+                driver: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description App login off. Records and other companies are unchanged. Setting a PIN turns it on again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     revokeMember: {
         parameters: {
             query?: never;
@@ -9442,6 +10052,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     role: "owner" | "office_staff" | "driver";
+                    current_pin?: string;
                 };
             };
         };
@@ -10237,6 +10848,41 @@ export interface operations {
                 content?: never;
             };
             /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyActivity: {
+        parameters: {
+            query?: {
+                subject?: "trip" | "diesel_entry" | "trip_expense" | "vehicle" | "driver" | "party" | "fuel_pump" | "member";
+                subject_id?: number;
+                page?: number;
+            };
+            header?: {
+                /**
+                 * @description Optional company id override. Always verified against an active membership.
+                 *     Prefer POST /memberships/select which stores company ability on the device token / session.
+                 */
+                "X-Company-Id"?: components["parameters"]["XCompanyId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description data.activity rows with action, at, actor name, subject and details (reason, role, changes). No addresses or secrets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an owner */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11442,10 +12088,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    mobile?: string;
+                    pin?: string;
+                    /** @description Required with pin; must equal it. */
+                    pin_confirmation?: string;
+                };
+            };
+        };
         responses: {
             /** @description Driver created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not allowed; a pin needs a non-driver with masters.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation, pin_weak, pin_not_allowed, pin_needs_mobile */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11603,8 +12273,11 @@ export interface operations {
     };
     applicableFuelPumpRate: {
         parameters: {
-            query: {
-                at: string;
+            query?: {
+                /** @description Required without date. */
+                at?: string;
+                /** @description Business date; answers the rate a diesel entry on that date would use. */
+                date?: string;
             };
             header?: {
                 /**
@@ -11620,12 +12293,25 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Applicable rate or null */
+            /** @description Applicable rate or null. With `date`, `last_paid` is the rate on the latest diesel bill at this pump on or before that date (verified, or not entered by a driver), given only when the pump has no rate for that date. It is a suggestion and never pump rate history. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data?: {
+                            rate?: {
+                                rate_per_litre?: string;
+                            } | null;
+                            last_paid?: {
+                                rate_per_litre?: string;
+                                /** Format: date */
+                                filled_on?: string;
+                            } | null;
+                        };
+                    };
+                };
             };
         };
     };
@@ -12724,6 +13410,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Validation, or a posted entry refused: diesel_posted, diesel_posted_mode, diesel_correction_paid, period_locked */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     verifyDieselEntry: {
@@ -13475,6 +14168,8 @@ export interface operations {
                     /** Format: date */
                     filled_at?: string | null;
                     litres?: components["schemas"]["DecimalString"];
+                    /** @description Rupees paid, when the bill is entered by its amount. Stored exactly as amount; litres are worked out to 3 decimals from it and the rate, and litres may then be left out. */
+                    bill_amount?: string | null;
                     rate_per_litre?: components["schemas"]["NullableDecimalString"];
                     rate_override_reason?: components["schemas"]["NullableDecimalString"];
                     odometer_reading?: components["schemas"]["DecimalString"];
@@ -13835,6 +14530,13 @@ export interface operations {
         responses: {
             /** @description Reversal posted */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description use_diesel_correction: a diesel posting is corrected from its diesel entry, with its pump bill */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

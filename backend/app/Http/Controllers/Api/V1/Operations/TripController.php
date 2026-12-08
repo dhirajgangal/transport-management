@@ -11,6 +11,7 @@ use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
+use App\Domain\Shared\Support\TypedNumber;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Tenancy\Services\TenantContext;
@@ -119,7 +120,7 @@ class TripController extends Controller
                     (int) $this->tenantContext->companyId(),
                 );
             } catch (InvalidArgumentException $e) {
-                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+                return ApiResponse::refused($e);
             }
 
             $this->auditLogger->log('trip.created', $request->user(), $trip->company_id, $trip);
@@ -161,7 +162,7 @@ class TripController extends Controller
         try {
             $updated = $this->lifecycle->update($model, $data, $request->user());
         } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            return ApiResponse::refused($e);
         }
 
         $this->auditLogger->log('trip.updated', $request->user(), $updated->company_id, $updated);
@@ -208,7 +209,7 @@ class TripController extends Controller
                 $request->user(),
             );
         } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            return ApiResponse::refused($e);
         }
 
         $this->auditLogger->log('trip.assigned', $request->user(), $model->company_id, $model);
@@ -536,8 +537,13 @@ class TripController extends Controller
      */
     private function validatedTripPayload(Request $request, bool $partial = false): array
     {
+        $request->merge(TypedNumber::cleanFields($request->all(), self::NUMBERS));
+
         return $request->validate(self::rules($partial));
     }
+
+    /** Fields people type as numbers. */
+    public const NUMBERS = ['freight_amount', 'material_quantity'];
 
     /**
      * Shared with offline sync so both paths accept the same fields.
@@ -565,9 +571,12 @@ class TripController extends Controller
             'payment_method' => [...$required, 'string', 'max:32'],
             'loading_details' => [...$required, 'string'],
             'unloading_details' => [...$required, 'string'],
-            'freight_amount' => [...$required, 'string'],
+            'freight_amount' => [...$required, 'string', 'regex:'.Money::INPUT_PATTERN],
             'notes' => [...$required, 'string'],
             'correction_reason' => ['nullable', 'string', 'max:500'],
+            // Read by update only, to correct a reading recorded at start or finish.
+            'odometer_start' => ['nullable', 'numeric', 'min:0'],
+            'odometer_end' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 

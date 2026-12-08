@@ -17,6 +17,7 @@ import { DateField } from '@/components/DateField';
 import { SelectInput, type SelectOption } from '@/components/SelectInput';
 import { RecordPicker } from '@/features/accounting/RecordPicker';
 import { AppInput } from '@/components/AppInput';
+import { MoreSection } from '@/components/MoreSection';
 import { AppText } from '@/components/AppText';
 import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
@@ -371,20 +372,20 @@ export function EntryForm({ kind, accountId, presetParty = '' }: { kind: EntryKi
         {kind === 'cash-credit' || kind === 'fastag' || kind === 'fixed' ? <AppInput required label={t('accounts.name')} value={name} onChangeText={set('name')} /> : null}
         {kind === 'fastag' ? <AppInput label={t('accounts.provider')} helper={t('accounts.providerHint')} value={provider} onChangeText={set('provider')} /> : null}
         {kind === 'fastag' ? (
-          <>
+          <MoreSection label={t('entry.moreDetails')} summary={[maskedTag, openingBalance].filter(Boolean).join(' · ')}>
             <SelectInput label={t('fastag.scope')} value={walletScope} onChange={set('walletScope')} options={[{ id: 'individual', label: t('fastag.individual') }, { id: 'shared', label: t('fastag.shared') }]} />
             <AppInput label={t('fastag.maskedTag')} value={maskedTag} onChangeText={set('maskedTag')} />
             <AppInput label={t('fastag.openingBalance')} value={openingBalance} onChangeText={set('openingBalance')} keyboardType="decimal-pad" />
-          </>
+          </MoreSection>
         ) : null}
         {kind === 'loan' || kind === 'cash-credit' ? <AppInput required label={t('accounts.lender')} value={lender} onChangeText={set('lender')} /> : null}
         {kind === 'loan' ? (
-          <>
+          <MoreSection label={t('loan.terms')} summary={[reference, emiAmount, interestRate, installments].filter(Boolean).join(' · ')}>
             <AppInput label={t('loan.reference')} value={reference} onChangeText={set('reference')} />
             <AppInput label={t('loan.emi')} value={emiAmount} onChangeText={set('emiAmount')} keyboardType="decimal-pad" />
             <AppInput label={t('loan.rate')} value={interestRate} onChangeText={set('interestRate')} keyboardType="decimal-pad" />
             <AppInput label={t('loan.installments')} value={installments} onChangeText={set('installments')} keyboardType="number-pad" />
-          </>
+          </MoreSection>
         ) : null}
         {kind === 'transfer' ? (
           <>

@@ -30,7 +30,7 @@ Anything else is **Open** — do not invent implementations.
 ### Fuel & odometer
 
 12. Reject new odometer readings that are chronologically less than the previous accepted reading (unless authorized correction workflow).
-13. Diesel amount = litres × rate (rate from pump snapshot at entry time).
+13. Diesel amount = litres × rate (rate from pump snapshot at entry time). Exception: a bill entered by its amount keeps that amount exactly, and the litres are worked out from it.
 14. Full-tank mileage method (prompt): distance between full-tank readings / fuel added after first through second full tank, including partial fills. Exact edge cases remain partly open (see below).
 14a. **Phase 6.3 parent-trip mileage:** calculate once for the entire parent round trip (all loads + empty travel), never per freight load. Odometer distance is authoritative; GPS distance is observational and separate. Methods: `tank_balance`, `full_tank_to_full_tank`, `purchased_fuel_estimate` — **no unapproved company-wide default**. Missing tank evidence → incomplete/unavailable, never fabricate actual KM/L or substitute zero for unknown litres. Transfers/drains are non-driving movements and excluded from consumption. Consumed litres never create expense journals. Weighted reports use Σdistance / Σeligible fuel — not arithmetic mean of trip KM/L; actual vs estimated never silently combined. Client preferred method = **B-MILE-01**; cross-month calendar allocation = **B-MILE-02**.
 
@@ -143,3 +143,16 @@ Driver operational records require an active profile linked to the authenticated
 ### Business date
 
 "Today", month start/end and default as-of dates are read in the active company's timezone (`companies.timezone`, default `Asia/Kolkata`) through `App\Support\BusinessDate`. Timestamps are stored in UTC. A date the user supplies is never shifted. Approved accounting-period rules and posted records are unchanged. Trip numbers keep their UTC month prefix.
+
+## Diesel and completed-trip corrections (8 December 2026)
+
+- Diesel takes the pump rate of the entry date. Editing keeps the stored rate unless the pump or rate changes.
+- Each diesel entry stores the rate on its bill. A rate different from the pump rate needs no reason (final UAT round, ADR-079); the entry is marked `rate_overridden`. Reasons are still required to correct a verified or posted entry. The mobile app no longer offers to save a bill rate to the pump; the pump rate history is changed only from the pump's rate panel.
+- Posted diesel is corrected by reversal and a new posting, by owner-level users with a reason; the pump payable follows. Verified records are not rewritten. See ADR-077 and BLOCKERS.
+- A fuel pump needs no diesel rate. Each diesel bill keeps its own rate and amount. With no pump rate for the date, the last rate paid at that pump on or before that date is suggested; it never becomes pump rate history and never changes earlier entries. Only `masters.manage` may save a bill rate to the pump; an unverified driver bill is not suggested (UAT-013).
+- Diesel can be entered by litres or by bill amount. By litres, the amount is litres × rate. By bill amount, the typed rupees are stored exactly (₹5,001 stays ₹5,001.00) and litres are worked out to 3 decimals (54.065 L at ₹92.50); editing a note, or sending the same litres and rate back, keeps the amount. Changing litres or rate returns to litres × rate. Owner instruction, 8 December 2026 (UAT-018 brief), replacing the earlier same-day decision to keep litres × rate. Entries already saved are not changed.
+- One person, one login: a driver's app login uses the driver's mobile number and a 4-digit PIN, set on the driver form or the details card (ADR-080). Changing the number moves the login and ends its sessions; a number used in another company or by another user is refused.
+
+## Trip vehicle and driver (recorded 8 December 2026, behaviour unchanged)
+
+A trip takes a vehicle and driver only when that driver is currently linked to that vehicle. The app may create the link from the trip form only when the user confirms it; the server never links them by itself.

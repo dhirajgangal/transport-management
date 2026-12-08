@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
+import { RevealContext, useRevealScroll } from '@/components/revealError';
 import { useTheme } from '@/theme/ThemeProvider';
 import { duration } from '@/theme/motion';
 import { elevation, radius, space } from '@/theme/tokens';
@@ -31,6 +32,7 @@ export function BottomSheet({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  const { scroll, reveal, onScroll } = useRevealScroll();
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim }}>
@@ -45,8 +47,8 @@ export function BottomSheet({
             <IconButton label={t('common.close')} glyph="close" onPress={onClose} />
           </View>
           {header ? <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>{header}</View> : null}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: footer ? space.md : space.lg + insets.bottom, gap: space.md }}>
-            {children}
+          <ScrollView ref={scroll} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: footer ? space.md : space.lg + insets.bottom, gap: space.md }}>
+            <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>
           </ScrollView>
           {footer ? <View style={{ padding: space.lg, paddingBottom: space.lg + insets.bottom, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.line }}>{footer}</View> : null}
         </Animated.View>

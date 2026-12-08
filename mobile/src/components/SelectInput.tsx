@@ -10,6 +10,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Glyph } from '@/components/Glyph';
 import { ListGroup, ListItem } from '@/components/ListItem';
 import { haptic } from '@/motion/haptics';
+import { useRevealError } from '@/components/revealError';
 import { useTheme } from '@/theme/ThemeProvider';
 import { layout, radius, space } from '@/theme/tokens';
 
@@ -46,6 +47,7 @@ export function SelectInput({
   const { colors } = useTheme();
   const { t } = useTranslation();
   const shownError = useFieldError(error, required, value);
+  const fieldRef = useRevealError(shownError);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const chosen = options.find((option) => option.id === value);
@@ -62,7 +64,7 @@ export function SelectInput({
     close();
   };
   return (
-    <View style={{ gap: layout.labelGap }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: layout.labelGap }}>
       <FieldLabel label={label} required={required} />
       <AnimatedPressable
         scale="card"

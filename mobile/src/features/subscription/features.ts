@@ -14,6 +14,14 @@ const BOOKS = ['accounting.core', 'ledger.party', 'ledger.pump', 'loans', 'cash_
 const FASTAG = ['fastag', 'fastag.statement_import', 'fastag.multi_provider', 'fastag.sync.synthetic'];
 const REPORTS = ['reports'];
 
+/** The money reports the home and Accounts screens read, as the server's rules for them. */
+export const REPORT_READS = {
+  receivables: ['reports', 'ledger.party'],
+  payables: ['reports', 'ledger.pump'],
+  unallocated: ['reports', 'ledger.party', 'ledger.pump'],
+  cashFlow: REPORTS,
+};
+
 export type EntitlementState = { mode?: string; allows_operational_access?: boolean; feature_codes?: string[] };
 
 /** Null means nothing is held back here: not under enforcement, not known yet, or locked (handled elsewhere). */
@@ -81,6 +89,8 @@ export function featuresForScreen(path: string, params: Record<string, unknown> 
     if (second === 'opening-balance') return [['ledger.party', 'ledger.pump']];
     if (second === 'online-toll') return [EXPENSE_SETUP];
     if (second === 'reports' || second === 'report' || second === 'fastag-tolls') return [REPORTS];
+    if (second === 'outstanding') return [query.side === 'payable' ? REPORT_READS.payables : REPORT_READS.receivables];
+    if (second === 'unallocated') return [REPORT_READS.unallocated];
     return [];
   }
   return last === 'new' || last === 'edit' ? one(SINGLE[area]) : [];

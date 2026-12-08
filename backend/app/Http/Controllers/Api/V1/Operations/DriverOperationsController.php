@@ -49,6 +49,7 @@ class DriverOperationsController extends Controller
 
         $driverId = $this->access->driverProfileId($request->user());
         $paginator = DieselEntry::visibleToDriver($driverId)
+            ->with(['trip:id,trip_number', 'payable'])
             ->orderByDesc('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
@@ -65,6 +66,7 @@ class DriverOperationsController extends Controller
 
         $driverId = $this->access->driverProfileId($request->user());
         $paginator = TripExpense::visibleToDriver($request->user(), $driverId)
+            ->with('trip:id,trip_number')
             ->orderByDesc('id')
             ->paginate(min(100, max(1, $request->integer('per_page', 20))));
 

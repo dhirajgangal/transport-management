@@ -24,6 +24,7 @@ Platform users, invitations and sessions (ADR-059) are super admin only, reads i
 | Module / field | Owner | Office staff | Driver |
 |----------------|-------|--------------|--------|
 | Company settings | F | R (limited) | N |
+| Company activity log and record history (`company.activity.read`) | R | **N** | **N** |
 | Team / memberships (member list, role change and removal are owner only; anyone may accept their own invitation) | F | N for member list | N |
 | Vehicles | F | F | O read assigned |
 | Vehicle documents | F | F | O read assigned |
@@ -74,7 +75,7 @@ Canonical map: `App\Domain\Tenancy\Services\RolePermissionRegistry` (seeded into
 
 | Role | Notable permissions |
 |------|---------------------|
-| Owner | `company.settings.manage`, `company.team.manage`, `trips.commercial.read`, `reports.profit.read`, `reports.read`, `reports.export`, `partners.distribute`, `period.lock`, `accounting.close`, `accounting.review`, `accounting.reopen` |
+| Owner | `company.activity.read`, `company.settings.manage`, `company.team.manage`, `trips.commercial.read`, `reports.profit.read`, `reports.read`, `reports.export`, `partners.distribute`, `period.lock`, `accounting.close`, `accounting.review`, `accounting.reopen` |
 | Office staff | Masters/trips/diesel/expenses/ledgers/`reports.read`; **no** profit distribution / period lock / `reports.export` / close |
 | Driver | `trips.read.own`, `trips.status.update.own`, `diesel.manage.own`, `expenses.manage.own`, `masters.pumps.read`, `masters.vehicles.read.own`, `masters.drivers.read.own`, `masters.documents.read.own` |
 
@@ -148,3 +149,17 @@ Platform Super Admin / Support: tenant ledgers, GPS history, and FASTag credenti
 Driver operational access requires an active linked profile in the verified company. Drivers read trip expenses they created on trips assigned to them. Drivers read their own attributed diesel entries for fills during a verified vehicle assignment, including after the assignment ends. Trip-linked diesel also requires a matching trip and vehicle. New entries and edits require current authorization. Historical diesel remains read-only. [Current enforcement](mobile-audit/DRIVER_DATA_SCOPE_VERIFICATION.md)
 
 File uploads that name a record (`POST /attachments`, `POST /sync/attachments`) are limited to the active company. Drivers may name only a trip assigned to them, or a diesel entry or trip expense they may currently edit; never a vehicle expense.
+
+## PIN sign-in (8 December 2026)
+
+- Every mobile user signs in with mobile number and 6-digit PIN (UAT-017, ADR-081). Owner PINs are chosen by the owner only; staff and driver PINs by the company.
+- Adding, removing or changing an owner needs the acting owner's PIN again. All owners of a company have the same owner permissions and subscription.
+- Member PINs follow the existing team permissions. Driver PINs may be set, reset or removed by anyone but a driver who can manage driver records.
+- A PIN session works only in the company that gave the PIN and gains no permission.
+- App login on the driver form or details card (enable, change PIN, disable, moving the login to a new mobile number) follows the same rule: users who can manage driver records, never a driver. Unrelated driver edits need no login permission and leave the login unchanged.
+- Office staff see a posted diesel entry with money fields read-only ("Edit Note / Photo"); only `accounting.reverse` or `accounting.manage` correct its figures.
+
+## Posted diesel correction (8 December 2026)
+
+- Needs `accounting.reverse` or `accounting.manage` (owner by default). Office staff see the figures read-only and may still change odometer, notes and photo. Drivers cannot edit a verified entry.
+- Diesel bill rate (UAT-013): anyone who may enter diesel types the rate on the bill. Saving it to the pump's rate history needs `masters.manage` (owner, and staff with that permission); drivers cannot.

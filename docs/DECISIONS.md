@@ -562,3 +562,70 @@
 - **Date:** 7 December 2026
 - **Decision:** Owner instruction: a disabled feature is refused by the backend, not only hidden. One table (`FeatureAccessRules`) maps company routes and offline operations to the existing catalog codes and is applied through the existing `EntitlementService`. A rule lists alternatives, so records shared by modules open with any of them. Parties, fuel pumps and staff have no catalog code of their own: parties open with `trips.manage`, `ledger.party` or `accounting.core`; pumps with `diesel.manage` or `ledger.pump`; staff are held by the users limit. Reads of existing records stay open. Starting, completing, verifying, approving, paying, reversing and closing what exists stays open, and money still owed can be received or paid. Companies without subscription enforcement are unrestricted, and locked subscriptions keep their existing write rules.
 - **Status:** Implemented in API, mobile and Super Admin.
+
+## ADR-076 — Mobile number and PIN for office staff and drivers
+
+- Status: implemented 8 December 2026, waiting for owner approval. Owners and platform admins are unchanged; password sign-in keeps working.
+- The PIN belongs to one company membership, is stored as a peppered hash and is never a default. Common PINs are refused.
+- Five wrong tries lock the number for 15 minutes, then 60, then 24 hours. A PIN session lasts 90 days, works in that one company, and at most 3 devices are kept. Setting or removing a PIN ends those sessions.
+- Giving a PIN while inviting activates the member directly, as creating a driver login already does.
+- Known limits, addressed 8 December 2026: a phone that signed in before has its own lock, so guessing from another phone no longer locks it. See ADR-078 for the key lifecycle.
+
+## ADR-077 — Diesel edits keep historical rates and posted values
+
+- Status: implemented 8 December 2026. Follows ADR-020: a stored rate is a snapshot.
+- The rate is resolved for the entry date. A typed rate is added to the pump history only when asked, with `masters.manage`; earlier rows are never edited.
+- A posted purchase is corrected, never edited in place: the original journal is reversed on its own date, a correction journal is posted, and the pump payable is updated. Owner-level permission (`accounting.reverse` or `accounting.manage`) and a reason are required; before and after are kept. Closed months, cash↔credit, an amount below what was paid, and a pump change on a paid bill are refused until the owner decides (BLOCKERS).
+- A meter reading typed wrongly at start or finish may be corrected until the trip is verified, with a reason; the odometer history keeps both.
+
+## ADR-079 — Diesel rate is the rate on the bill
+
+- Status: implemented 8 December 2026 (UAT-013), waiting for owner approval. Follows ADR-020 and ADR-077.
+- The pump form no longer asks for a rate. The pump rate history (owner panel on the pump) is unchanged and is suggested first.
+- Final UAT round: no reason is asked for a bill rate that differs from the pump rate; the bill rate is always stored and the entry is marked `rate_overridden`. The mobile "Only this entry / Save for pump too" choice is removed; `save_rate_to_pump` still works for older apps (`masters.manage` only). Reasons stay for corrections of verified and posted entries.
+- With no pump rate for the date, the form suggests the last rate paid at that pump on or before the entry date, from verified bills or bills not entered by a driver. Typing another rate needs no reason, because nothing on file is overridden.
+- Offline entries for a pump with no rate carry the typed rate.
+
+## ADR-078 — PIN key lifecycle
+
+- Status: implemented 8 December 2026, waiting for owner approval.
+- Problem: PIN hashes were peppered with `APP_KEY`, so rotating it invalidated every PIN.
+- Each PIN stores `pin_key_id`. `PIN_KEYS` lists `id:secret` pairs and `PIN_KEY_ID` names the one for new PINs; with none set, `APP_KEY` is used as before. PINs without a key id are checked against `APP_KEY` and `APP_PREVIOUS_KEYS`.
+- A successful sign-in re-hashes the PIN with the current key. A retired key may be removed once `php artisan pin:keys` shows no PIN using it.
+- Not built: owner approval of a new device before PIN sign-in. Proposed as an optional company setting (BLOCKERS).
+
+## ADR-080 — One login per driver: mobile number and PIN on the driver record
+
+- Status: implemented 8 December 2026 (UAT-014, final UAT round), waiting for owner approval. Builds on ADR-076 (PIN sign-in) and ADR-078.
+- The driver form has an "Enable app login" switch. With it on, the driver's own mobile number and a PIN typed twice (`pin`, `pin_confirmation`) create or reuse the login in the same transaction as the driver; nothing is saved if either fails. No email or password is asked; the login gets a random password nobody sees.
+- The details card shows whether login is on, the registered mobile and whether a PIN is set, with Enable login, Change PIN or Disable login. The keypad opens only in a bottom sheet. Disable removes the PIN and ends every session; the login and records stay.
+- Editing other driver fields never touches the login. Changing the mobile number moves the login (`user.mobile`), ends its sessions and forgets its known phones, with an audit entry. It is refused with `login_mobile_shared` when that login is used in another company or by a platform admin, and with `mobile_in_use` when another user has the number.
+- Only users who can manage driver access may send a PIN or move a login. Owners and Super Admin sign-in are unchanged. Staff are team members: the invite takes a mobile number and a PIN typed twice, or a password when app login is off.
+- `pin_confirmation` is optional on the existing PIN endpoints so the installed app keeps working; the old `create-login` endpoint is unchanged.
+
+## ADR-081 — One mobile sign-in: mobile number and 6-digit PIN, email recovery for owners (UAT-017)
+
+- Status: implemented 8 December 2026 on the owner's final policy, uncommitted. Supersedes the 4-digit and "owners use a password" parts of ADR-076 and ADR-080. Super Admin sign-in is unchanged.
+- Two credentials, one login screen. Staff and driver PINs stay on the membership and are set by that company. An owner's PIN is on the user, set only by that person, and opens only companies they own. So no company can set, reset or learn an owner PIN, and a company-set PIN never opens another company.
+- Every PIN session is bound to one company (as before). An owner of several companies chooses at login.
+- Owner phones are confirmed with a 6-digit code to the verified email (10 minutes, 5 tries); the same code verifies the email at registration. A device id alone proves nothing.
+- Reset and set-up links: random 64 characters, stored as SHA-256, single use, a new one replaces the old; reset 15 minutes, partner set-up 24 hours. The token travels after `#`, so it is in no server log. Mail is sent after the response (forgot) and never queued.
+- Adding, removing or changing an owner asks for the acting owner's PIN. A number already used by another company cannot be made an owner with a new email unless that person verified an email themselves.
+- Disable login sets `login_disabled_at`: PIN, old password and existing tokens are refused for that company only.
+- Migration: `pin_migrated_at` is set at the first 6-digit sign-in; only then are passwords and 4-digit PINs refused for that membership (`docs/AUTH_MIGRATION.md`).
+- No SMS provider or paid service was added. Co-owners are role `owner`; there is no separate co-owner role.
+
+## ADR-082 — A diesel bill entered by amount keeps that amount
+
+- Status: implemented 8 December 2026 on the owner's instruction. Amends ADR-020.
+- `diesel_entries.entry_basis` (`litres` or `amount`, default `litres`, migration `2026_12_08_140000`). `bill_amount` on create or update stores the amount exactly; litres = amount ÷ rate, 3 decimals.
+- An update that changes neither litres nor rate keeps the stored amount, so older apps editing a note cannot alter it.
+- Consequence: for `amount` entries, litres × rate may differ from the amount by a few paise. Ledgers, payables and reports use the stored amount.
+- Offline diesel entry has no amount mode.
+
+## ADR-083 — Company activity log for owners; dashboard asks only for what the plan includes
+
+- Status: implemented 8 December 2026 (UAT-016, UAT-018), uncommitted. UAT-016 had no specification beyond its title.
+- `GET /activity` reads the existing `audit_events`: company-scoped, optional record filter, 8 record types. Permission `company.activity.read`, owners only. No IP addresses or raw payloads; platform, sync-device and housekeeping events are hidden.
+- Old → new values are recorded for diesel corrections. Offline-applied operations are logged under the person who made them (`via: offline`).
+- Dashboard and Accounts request a money report only when the entitlement list includes it, and show "Not in your plan" otherwise. The API keeps enforcing (ADR-075). Decisions go by feature keys, never plan names.

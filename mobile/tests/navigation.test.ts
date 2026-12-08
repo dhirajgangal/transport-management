@@ -13,7 +13,8 @@ describe('authenticated navigation', () => {
   it('names the last tab for what it holds', () => {
     expect(tabLabelKey('more', 'driver')).toBe('nav.profile');
     expect(tabLabelKey('more', 'owner')).toBe('nav.more');
-    expect(tabLabelKey('trips', 'driver')).toBe('nav.trips');
+    expect(tabLabelKey('trips', 'driver')).toBe('nav.myTrips');
+    expect(tabLabelKey('trips', 'owner')).toBe('nav.trips');
   });
 
   it('shows owner and staff modules and keeps drivers off financial modules', () => {
@@ -23,6 +24,8 @@ describe('authenticated navigation', () => {
     expect(staff).toEqual(owner);
     expect(modulesForRole('driver').map((item) => item.id)).toEqual(['trips', 'diesel', 'expenses']);
     expect(tabsForRole('driver')).not.toContain('accounts');
+    expect(tabsForRole('office_staff', ['trips.read'])).not.toContain('accounts');
+    expect(tabsForRole('office_staff', ['accounting.read'])).toContain('accounts');
     expect(tabsForRole('owner')).toEqual(['home', 'vehicles', 'trips', 'accounts', 'more']);
   });
 });

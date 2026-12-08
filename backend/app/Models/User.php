@@ -19,6 +19,10 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * @property string|null $email
  * @property string|null $mobile
+ * @property string|null $pin_hash
+ * @property string|null $pin_key_id
+ * @property Carbon|null $pin_set_at
+ * @property Carbon|null $email_verified_at
  * @property string $status
  * @property bool $is_platform_admin
  * @property PlatformRole|null $platform_role
@@ -43,11 +47,14 @@ use Laravel\Sanctum\HasApiTokens;
     'mfa_passed_at',
     'last_login_at',
 ])]
-#[Hidden(['password', 'remember_token', 'mfa_secret', 'mfa_pending_secret'])]
+#[Hidden(['password', 'remember_token', 'mfa_secret', 'mfa_pending_secret', 'pin_hash', 'pin_key_id'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    /** A model built in memory still answers for the PIN columns. */
+    protected $attributes = ['pin_hash' => null, 'pin_key_id' => null, 'pin_set_at' => null, 'email_verified_at' => null];
 
     protected function casts(): array
     {
@@ -64,11 +71,13 @@ class User extends Authenticatable
         ];
     }
 
+    /** @return HasMany<CompanyMembership, $this> */
     public function memberships(): HasMany
     {
         return $this->hasMany(CompanyMembership::class);
     }
 
+    /** @return HasMany<CompanyMembership, $this> */
     public function activeMemberships(): HasMany
     {
         return $this->memberships()->where('status', MembershipStatus::Active->value);

@@ -6,6 +6,7 @@ use App\Domain\Fleet\Models\Driver;
 use App\Domain\Shared\Support\DateValue;
 use App\Domain\Shared\Support\EnumValue;
 use App\Domain\Shared\Support\Money;
+use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\FieldVisibility;
 use App\Domain\Tenancy\Services\TenantContext;
 use Illuminate\Http\Request;
@@ -24,6 +25,11 @@ class DriverResource extends JsonResource
         $vehicle = $this->relationLoaded('currentAssignment')
             ? $this->currentAssignment?->vehicle
             : null;
+
+        // Older profiles carry the user but not the membership.
+        $membership = $this->membership ?? ($this->user_id === null ? null : CompanyMembership::query()
+            ->where('company_id', $this->company_id)->where('user_id', $this->user_id)->where('role', 'driver')->first());
+        $login = $membership?->loginState() ?? 'none';
 
         $payload = [
             'id' => $this->id,
@@ -44,6 +50,10 @@ class DriverResource extends JsonResource
             'photo_attachment_id' => $this->photo_attachment_id,
             'user_id' => $this->user_id,
             'membership_id' => $this->membership_id,
+            'has_pin' => $login === 'pin',
+            'login_state' => $login,
+            // The number the driver signs in with (normally the profile's own number).
+            'login_mobile' => $this->user_id !== null && $this->relationLoaded('user') ? $this->user?->mobile : null,
             'employment_status' => EnumValue::toString($this->employment_status),
             'notes' => $this->notes,
             'assigned_vehicle' => $vehicle ? [

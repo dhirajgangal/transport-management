@@ -16,6 +16,7 @@ use App\Domain\Fuel\Services\TripFuelReadingService;
 use App\Domain\Gps\Services\GpsSessionService;
 use App\Domain\Parties\Models\Party;
 use App\Domain\Shared\Enums\MasterStatus;
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Enums\TripStatus;
 use App\Domain\Trips\Models\Trip;
@@ -45,6 +46,8 @@ final class TripLifecycleService
      */
     public function create(array $data, User $actor, int $companyId): Trip
     {
+        $this->assertChoicesExist($data);
+
         return DB::transaction(function () use ($data, $actor, $companyId) {
             $trip = Trip::query()->create([
                 'company_id' => $companyId,
@@ -111,6 +114,8 @@ final class TripLifecycleService
             throw new InvalidArgumentException('Correction reason is required for this trip status.');
         }
 
+        $this->assertChoicesExist($data);
+
         return DB::transaction(function () use ($trip, $data, $actor) {
             $fields = [
                 'branch_id', 'party_id', 'route_id', 'material_id',
@@ -133,6 +138,8 @@ final class TripLifecycleService
             if (! empty($data['correction_reason'])) {
                 $trip->last_correction_reason = $data['correction_reason'];
             }
+
+            $this->correctOdometer($trip, $data, $actor);
 
             $trip->updated_by = $actor->id;
             $trip->save();
@@ -175,11 +182,11 @@ final class TripLifecycleService
             $driver = Driver::query()->findOrFail($driverId);
 
             if ($vehicle->status !== MasterStatus::Active) {
-                throw new InvalidArgumentException('Vehicle must be active.');
+                throw new CodedInvalidArgumentException('vehicle_inactive', 'Vehicle must be active.', 'vehicle_id');
             }
 
             if ($driver->employment_status !== DriverEmploymentStatus::Active) {
-                throw new InvalidArgumentException('Driver must be active.');
+                throw new CodedInvalidArgumentException('driver_inactive', 'Driver must be active.', 'driver_id');
             }
 
             $openAssignment = DriverVehicleAssignment::query()
@@ -189,9 +196,15 @@ final class TripLifecycleService
                 ->exists();
 
             if (! $openAssignment) {
-                throw new InvalidArgumentException(
-                    'An open driver-vehicle assignment is required before trip assignment.',
-                );
+                // One of them already linked elsewhere is a different thing to fix from neither being linked.
+                $linkedElsewhere = DriverVehicleAssignment::query()
+                    ->whereNull('assigned_to')
+                    ->where(fn ($link) => $link->where('vehicle_id', $vehicle->id)->orWhere('driver_id', $driver->id))
+                    ->exists();
+
+                throw $linkedElsewhere
+                    ? new CodedInvalidArgumentException('assignment_conflict', 'This vehicle or driver is linked to someone else. Link this driver to this vehicle first.', 'driver_id')
+                    : new CodedInvalidArgumentException('driver_not_linked', 'This driver is not linked to this vehicle. Link them first.', 'driver_id');
             }
 
             // Overlap is enforced on start (ADR-029), not on assign — multiple assigned drafts allowed.
@@ -372,6 +385,61 @@ final class TripLifecycleService
 
             return $locked->fresh(['vehicle', 'driver', 'party', 'route']);
         });
+    }
+
+    /**
+     * A meter reading typed wrongly at start or finish can be corrected until the trip is verified.
+     * The vehicle's odometer history keeps both the old and the corrected reading.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function correctOdometer(Trip $trip, array $data, User $actor): void
+    {
+        $changes = [];
+        foreach (['odometer_start', 'odometer_end'] as $field) {
+            if (! isset($data[$field])) {
+                continue;
+            }
+            $reading = number_format((float) $data[$field], 1, '.', '');
+            if ($trip->{$field} !== null && $reading === number_format((float) $trip->{$field}, 1, '.', '')) {
+                continue;
+            }
+            if ($trip->{$field} === null) {
+                throw new InvalidArgumentException('There is no recorded odometer reading to correct yet.');
+            }
+            $trip->{$field} = $reading;
+            $changes[$field] = $reading;
+        }
+        if ($changes === []) {
+            return;
+        }
+        if ($trip->odometer_end !== null && (float) $trip->odometer_end < (float) $trip->odometer_start) {
+            throw new InvalidArgumentException('End odometer cannot be less than start odometer.');
+        }
+        $vehicle = Vehicle::query()->findOrFail($trip->vehicle_id);
+        foreach ($changes as $field => $reading) {
+            $at = ($field === 'odometer_start' ? $trip->started_at : $trip->completed_at) ?? now();
+            $this->odometerService->record($vehicle, $reading, $at, OdometerSource::Correction, $actor, $trip, true, (string) $data['correction_reason']);
+        }
+    }
+
+    /**
+     * Every chosen master must belong to this company and still exist; the refusal names its field.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertChoicesExist(array $data): void
+    {
+        $choices = [
+            'vehicle_id' => Vehicle::class, 'driver_id' => Driver::class, 'party_id' => Party::class,
+            'material_id' => Material::class, 'route_id' => Route::class,
+            'origin_location_id' => Location::class, 'destination_location_id' => Location::class,
+        ];
+        foreach ($choices as $field => $model) {
+            if (! empty($data[$field]) && ! $model::query()->whereKey((int) $data[$field])->exists()) {
+                throw new CodedInvalidArgumentException('choice_missing', 'The selected record is no longer available. Choose again.', $field);
+            }
+        }
     }
 
     public function refreshSnapshots(Trip $trip): void

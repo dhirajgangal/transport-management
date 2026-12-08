@@ -1,10 +1,29 @@
 import type { ApiCaller, MobileLoginRequest } from '@/api/client';
-import type { MeData, MobileLoginData, SubscriptionCurrentData } from '@/api/types';
+import type { MeData, MobileLoginData, PinCompany, SubscriptionCurrentData } from '@/api/types';
 
 export function login(api: ApiCaller, body: MobileLoginRequest) {
   return api.request<MobileLoginData>({
     method: 'POST',
     path: '/auth/mobile/login',
+    body,
+    allowDuringIdentityTransition: true,
+  });
+}
+
+export type PinLoginRequest = {
+  mobile: string;
+  pin: string;
+  company_id?: number;
+  email_code?: string;
+  device_uuid: string;
+  device_name: string;
+  platform: string;
+};
+
+export function pinLogin(api: ApiCaller, body: PinLoginRequest) {
+  return api.request<MobileLoginData | { choose_company: PinCompany[] } | { verify_device: { email_hint: string } }>({
+    method: 'POST',
+    path: '/auth/mobile/pin-login',
     body,
     allowDuringIdentityTransition: true,
   });

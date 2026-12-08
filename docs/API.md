@@ -229,3 +229,17 @@ Never use these in production.
 ## Complimentary and lifetime free access
 
 Platform super admins give one company access without payment. It is a normal `active` subscription marked complimentary, so the same entitlement checks apply; lifetime access has no end date. Send a `reason` with every action and exactly one of `lifetime`, `expires_on` (last day, company timezone) or `duration_days` when granting or extending. A limit of `null` is unlimited. Endpoints and bodies are in `openapi.yaml` under `/platform/saas/companies/{company}/complimentary`.
+
+## PIN sign-in and diesel corrections (0.23.34)
+
+A driver's app login is switched on from the driver record: `POST /drivers` or `PATCH /drivers/{id}` with `pin` and `pin_confirmation`, or `POST /drivers/{id}/pin` later (ADR-080). The login uses the driver's mobile number; there is one login per number.
+
+`POST /auth/mobile/pin-login` takes `mobile`, `pin` and device fields. When the number has access to several companies the response lists them and `company_id` chooses one. Request and response shapes are in `openapi.yaml`; behaviour changes are in `API_CHANGELOG.md`.
+
+## Mobile sign-in and recovery (0.23.35)
+
+Everyone signs in with `POST /auth/mobile/pin-login` (mobile number, 6-digit PIN). Owners confirm a new phone with an emailed code and reset a forgotten PIN by an emailed link (`POST /auth/mobile/pin/forgot`, page `/account/pin`). Staff and drivers get a new PIN from their owner. Decisions: ADR-081. Deployment and moving existing users: `docs/AUTH_MIGRATION.md`.
+
+## Activity log (0.23.36)
+
+`GET /activity` lists the active company's recorded actions, newest first, paginated. Owners only (`company.activity.read`). `subject` (`trip`, `diesel_entry`, `trip_expense`, `vehicle`, `driver`, `party`, `fuel_pump`, `member`) with `subject_id` gives one record's history. Diesel create and update also accept `bill_amount`; see the changelog.

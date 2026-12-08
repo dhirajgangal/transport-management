@@ -11,6 +11,7 @@ import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { shouldEndSession } from '@/api/errors';
+import { HistoryLink } from '@/features/activity/HistoryLink';
 import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
@@ -55,8 +56,7 @@ import {
 import { loadTrip, readClassified } from '@/features/operations/operationsApi';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { entryActionArtwork } from '@/features/home/entryActions';
-import { TileGrid } from '@/features/home/QuickActions';
+import { TripEntries } from '@/features/operations/TripEntries';
 import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { tenantKey } from '@/session/identityBoundary';
@@ -120,7 +120,7 @@ export function TripDetail({ id }: { id: number }) {
   });
   const report = useQuery({
     queryKey: tenantKey({ userId, companyId }, 'trip-report', id),
-    enabled: authenticated && profit,
+    enabled: authenticated && profit && features.ready && features.has('reports'),
     queryFn: async ({ signal }) => {
       const response = await api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/round-trip-report`, signal });
       return asRecord(response.data.round_trip_report);
@@ -160,6 +160,7 @@ export function TripDetail({ id }: { id: number }) {
   const [sheetDirty, setSheetDirty] = useState(false);
   const guard = useUnsavedGuard(sheetDirty);
   const sendOnce = useSendOnce();
+  const [tab, setTab] = useState('overview');
 
   const act = useMutation({
     mutationFn: async (action: string) => {
@@ -252,6 +253,16 @@ export function TripDetail({ id }: { id: number }) {
   const statusLabelKey = tripStatusLabelKey(status);
   const route = tripRoute(record);
   const places = tripPlaces(record);
+  const mayReadDiesel = role !== 'driver' || permissions.includes('diesel.manage.own');
+  const addable = (status === 'in_progress' || status === 'completed') && (mayDiesel || mayExpense);
+  // A driver has no advance or settlement figures, so that tab does not exist for them.
+  const tabs = [
+    { id: 'overview', label: t('tripTab.overview') },
+    { id: 'loads', label: t('tripTab.loads') },
+    { id: 'spend', label: t('tripTab.spend') },
+    ...(role === 'driver' ? [] : [{ id: 'advances', label: t('tripTab.advances') }]),
+    { id: 'history', label: t('tripTab.history') },
+  ];
 
   const close = () => {
     setSheet(null);
@@ -289,9 +300,24 @@ export function TripDetail({ id }: { id: number }) {
     <AppScreen
       scroll
       header={header}
-      footer={primary ? <AppButton label={t(actionLabelKey[primary])} trailing="›" onPress={() => open(primary)} /> : undefined}
-      refreshControl={<RefreshControl {...refreshColors} refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit) { void report.refetch(); } }} />}
+      footer={primary || addable ? (
+        <>
+          {addable ? (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {mayDiesel ? <AppButton label={t('ops.addDiesel')} icon="diesel" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} /> : null}
+              {mayExpense ? <AppButton label={t('ops.addExpense')} icon="expense" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} /> : null}
+            </View>
+          ) : null}
+          {primary ? <AppButton label={t(actionLabelKey[primary])} trailing="›" onPress={() => open(primary)} /> : null}
+        </>
+      ) : undefined}
+      refreshControl={<RefreshControl {...refreshColors} refreshing={trip.isRefetching} onRefresh={() => { void trip.refetch(); void history.refetch(); if (commercial) { void advances.refetch(); void settlement.refetch(); } if (profit && features.has('reports')) { void report.refetch(); } }} />}
     >
+      <FilterBar value={tab} onChange={setTab} options={tabs} />
+      {status === 'completed' && role !== 'driver' ? <InfoNote text={t('tripTab.reviewNote')} /> : null}
+      {notice && sheet === null ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
+      {tab === 'overview' ? (
+        <>
       <AppCard variant="premium" style={{ gap: space.md }}>
         <AppText variant="heading" weight="semibold">{route || t('ops.noRoute')}</AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
@@ -316,9 +342,35 @@ export function TripDetail({ id }: { id: number }) {
           <AppButton label={t('ops.editTrip')} variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/edit`)} />
         ) : null}
       </AppCard>
-      {notice && sheet === null ? <AppText style={{ color: colors.error }}>{notice}</AppText> : null}
 
-      <SectionHeader title={t('ops.loads')} subtitle={t('ops.parentExpense')} />
+      {others.length > 0 ? (
+        <>
+          <SectionHeader title={t('ops.actions')} />
+          {others.map((item) => (
+            <AppButton key={item} label={t(actionLabelKey[item])} variant={item === 'cancel' ? 'dangerSoft' : 'secondary'} onPress={() => open(item)} />
+          ))}
+        </>
+      ) : null}
+
+      {role === 'driver' ? null : (
+        <>
+          <SectionHeader title={t('ops.report')} />
+          <AppCard style={{ gap: space.md }}>
+            {!profit ? <AppText muted>{t('ops.reportHidden')}</AppText> : !features.has('reports') ? <AppText muted>{t('dash.notInPlan')}</AppText> : reportTotals ? (
+              <>
+                <AppText variant="caption" muted>{t('ops.countedOnce')}</AppText>
+                <FactRows facts={Object.entries(reportTotals).map(([key, value]) => reportFact(key, value, t))} />
+              </>
+            ) : <AppText muted>{t('ops.emptyBody')}</AppText>}
+          </AppCard>
+        </>
+      )}
+
+        </>
+      ) : null}
+      {tab === 'loads' ? (
+        <>
+      <SectionHeader title={t('ops.loads')}  />
       {loads.length === 0 ? <AppText muted>{t('ops.noLoads')}</AppText> : (
         <ListGroup>
           {loads.map((load) => {
@@ -343,35 +395,18 @@ export function TripDetail({ id }: { id: number }) {
       <StopsSection tripId={id} loads={loads} options={options.data} canWrite={manage && editable && trips} onDirty={setSheetDirty} />
       {role === 'driver' ? <AppButton label={t('stops.title')} icon="route" variant="secondary" onPress={() => router.push(`/(app)/trips/${id}/stops`)} /> : null}
 
-      {role === 'driver' ? (
-        <TileGrid
-          columns={2}
-          tiles={[
-            ...(mayDiesel ? [{ key: 'diesel', label: t('ops.addDiesel'), art: entryActionArtwork.diesel, onPress: () => router.push(`/(app)/diesel/new?trip=${id}`) }] : []),
-            ...(mayExpense ? [{ key: 'expense', label: t('ops.addExpense'), art: entryActionArtwork.expense, onPress: () => router.push(`/(app)/expenses/new?trip=${id}`) }] : []),
-          ]}
-        />
-      ) : (
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {mayDiesel ? <AppButton label={t('ops.addDiesel')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/diesel/new?trip=${id}`)} /> : null}
-          {mayExpense ? <AppButton label={t('ops.addExpense')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/(app)/expenses/new?trip=${id}`)} /> : null}
-        </View>
-      )}
-
-      {trips && mayDiesel && mayExpense ? null : <InfoNote text={t('subscription.featureOff')} />}
-
-      <SectionHeader title={t('ops.expensesTitle')} />
-      <AppCard><ExpenseTotals tripId={id} /></AppCard>
-
-      {others.length > 0 ? (
-        <>
-          <SectionHeader title={t('ops.actions')} />
-          {others.map((item) => (
-            <AppButton key={item} label={t(actionLabelKey[item])} variant={item === 'cancel' ? 'dangerSoft' : 'secondary'} onPress={() => open(item)} />
-          ))}
         </>
       ) : null}
-
+      {tab === 'spend' ? (
+        <>
+      <SectionHeader title={t('ops.expensesTitle')} />
+      <AppCard><ExpenseTotals tripId={id} /></AppCard>
+      <TripEntries tripId={id} diesel={mayReadDiesel} expenses />
+      {trips && mayDiesel && mayExpense ? null : <InfoNote text={t('subscription.featureOff')} />}
+        </>
+      ) : null}
+      {tab === 'advances' ? (
+        <>
       {/* A driver has no advance or profit figures, so those sections are left out for them. */}
       {role === 'driver' ? null : (
         <>
@@ -414,40 +449,6 @@ export function TripDetail({ id }: { id: number }) {
           </AppCard>
         </>
       )}
-
-      <SectionHeader title={t('ops.history')} />
-      <AppCard style={{ gap: space.sm }}>
-        {(history.data ?? []).length === 0 ? <AppText muted>{t('ops.noHistory')}</AppText> : history.data?.map((row) => (
-          <AppText key={String(row.id)}>{statusText(textOf(row, 'from_status'))} → {statusText(textOf(row, 'to_status'))}</AppText>
-        ))}
-      </AppCard>
-
-      <SectionHeader title={t('ops.mileage')} subtitle={t('ops.mileageNote')} />
-      <AppCard style={{ gap: space.md }}>
-        <AppButton label={t('fuel.readingsTitle')} onPress={() => router.push(`/(app)/trips/${id}/fuel`)} />
-        {MILEAGE_METHODS.map((method) => (
-          <View key={method} style={{ gap: space.sm }}>
-            <AppButton
-              label={t(methodKey[method])}
-              variant="secondary"
-              onPress={() => {
-                void api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/fuel-mileage/preview?method=${method}` }).then((response) => {
-                  const preview = asRecord(response.data.mileage_preview);
-                  if (preview) {
-                    setMileage((current) => ({ ...current, [method]: preview }));
-                  }
-                }).catch((error: unknown) => {
-                  const message = failureText(error);
-                  if (message) {
-                    setNotice(message);
-                  }
-                });
-              }}
-            />
-            {mileage[method] ? <MileageFacts record={mileage[method]} method={method} /> : null}
-          </View>
-        ))}
-      </AppCard>
 
       <SectionHeader title={t('ops.quote')} subtitle={quote ? t(textOf(quote, 'additive_to_monthly_salary') === 'true' ? 'ops.allowanceNote' : 'ops.wageNote') : undefined} />
       <AppCard style={{ gap: space.md }}>
@@ -494,20 +495,48 @@ export function TripDetail({ id }: { id: number }) {
         ) : null}
       </AppCard>
 
-      {role === 'driver' ? null : (
-        <>
-          <SectionHeader title={t('ops.report')} />
-          <AppCard style={{ gap: space.md }}>
-            {!profit ? <AppText muted>{t('ops.reportHidden')}</AppText> : reportTotals ? (
-              <>
-                <AppText variant="caption" muted>{t('ops.countedOnce')}</AppText>
-                <FactRows facts={Object.entries(reportTotals).map(([key, value]) => reportFact(key, value, t))} />
-              </>
-            ) : <AppText muted>{t('ops.emptyBody')}</AppText>}
-          </AppCard>
         </>
-      )}
+      ) : null}
+      {tab === 'history' ? (
+        <>
+      <SectionHeader title={t('ops.history')} />
+      <AppCard style={{ gap: space.sm }}>
+        {(history.data ?? []).length === 0 ? <AppText muted>{t('ops.noHistory')}</AppText> : history.data?.map((row) => (
+          <AppText key={String(row.id)}>{statusText(textOf(row, 'from_status'))} → {statusText(textOf(row, 'to_status'))}</AppText>
+        ))}
+      </AppCard>
 
+      <SectionHeader title={t('ops.mileage')} subtitle={t('ops.mileageNote')} />
+      <AppCard style={{ gap: space.md }}>
+        <AppButton label={t('fuel.readingsTitle')} onPress={() => router.push(`/(app)/trips/${id}/fuel`)} />
+        {MILEAGE_METHODS.map((method) => (
+          <View key={method} style={{ gap: space.sm }}>
+            <AppButton
+              label={t(methodKey[method])}
+              variant="secondary"
+              onPress={() => {
+                void api.request<Record<string, unknown>>({ method: 'GET', path: `/trips/${id}/fuel-mileage/preview?method=${method}` }).then((response) => {
+                  const preview = asRecord(response.data.mileage_preview);
+                  if (preview) {
+                    setMileage((current) => ({ ...current, [method]: preview }));
+                  }
+                }).catch((error: unknown) => {
+                  const message = failureText(error);
+                  if (message) {
+                    setNotice(message);
+                  }
+                });
+              }}
+            />
+            {mileage[method] ? <MileageFacts record={mileage[method]} method={method} /> : null}
+          </View>
+        ))}
+      </AppCard>
+
+        </>
+      ) : null}
+
+      {tab === 'history' ? <HistoryLink subject="trip" id={id} /> : null}
       <TripActionSheet
         action={action}
         tripNumber={header.title}
@@ -537,6 +566,7 @@ export function TripDetail({ id }: { id: number }) {
         <LoadSheet
           tripId={id}
           load={editingLoad}
+          number={editingLoad ? undefined : loads.length + 1}
           canDelete={manage && loads.length > 1}
           driver={role === 'driver'}
           options={options.data}
@@ -658,7 +688,7 @@ function MileageFacts({ record, method }: { record: Record<string, unknown>; met
   return (
     <View style={{ gap: space.xs }}>
       <AppText weight="semibold">{estimated ? t('ops.estimated') : t('ops.actual')} · {t(methodKey[method])}</AppText>
-      {status ? <AppText variant="caption" muted>{status.replaceAll('_', ' ')}</AppText> : null}
+      {status ? <AppText variant="caption" muted>{valueLabel(t, status)}</AppText> : null}
       {textOf(record, 'km_per_litre') ? <AppText tabular>{textOf(record, 'km_per_litre')} km/L</AppText> : <AppText muted>{t('ops.missing')}</AppText>}
       {textOf(record, 'message') ? <AppText variant="caption" muted>{textOf(record, 'message')}</AppText> : null}
     </View>

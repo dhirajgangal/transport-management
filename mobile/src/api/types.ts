@@ -50,13 +50,23 @@ export type MobileLoginData = {
   user: AuthUser;
   memberships: Membership[];
   device: DeviceSummary;
+  pin_session?: boolean;
+  has_pin?: boolean;
+  /** An owner still on a password, who is asked to set a PIN. */
+  pin_setup_required?: boolean;
 };
 
 export type MeData = {
   user: AuthUser;
   memberships: Membership[];
   active_membership: Membership | null;
+  /** True after a mobile number and PIN sign-in, which has no password to change. */
+  pin_session?: boolean;
+  has_pin?: boolean;
+  pin_setup_required?: boolean;
 };
+
+export type PinCompany = { id: number; name: string | null; role: string };
 
 export type SubscriptionRead = {
   id: number;

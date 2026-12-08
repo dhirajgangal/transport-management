@@ -27,6 +27,7 @@ import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
+import { categoryName } from '@/features/shared/categoryName';
 
 export function MasterList({
   definition,
@@ -132,7 +133,7 @@ export function MasterList({
             <GroupedRow index={index} count={items.length}>
               <ListItem
                 icon={definition.icon}
-                title={definition.title(item) || t('masters.notLoaded')}
+                title={(definition.kind === 'expense-categories' ? categoryName(t, definition.title(item)) : definition.title(item)) || t('masters.notLoaded')}
                 subtitle={subtitle || undefined}
                 right={statusText ? <StatusBadge label={valueLabel(t, statusText)} tone={statusTone(statusText)} /> : undefined}
                 onPress={() => router.push(detailHref(Number(item.id)) as Href)}

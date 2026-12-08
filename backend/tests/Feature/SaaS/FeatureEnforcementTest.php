@@ -121,6 +121,33 @@ class FeatureEnforcementTest extends TestCase
         $this->asOwnerJson($ctx, 'GET', '/api/v1/trip-expenses')->assertOk();
     }
 
+    #[DataProvider('subscriptionKinds')]
+    public function test_dashboard_money_reports_follow_the_feature_list(string $kind): void
+    {
+        $ctx = $this->company('DASH', ['trips.manage', 'ledger.party'], $kind);
+
+        $this->asOwnerJson($ctx, 'GET', '/api/v1/subscription/entitlements')->assertOk()
+            ->assertJsonPath('data.entitlements.feature_codes', fn (array $codes) => in_array('ledger.party', $codes, true) && ! in_array('reports', $codes, true));
+        $this->asOwnerJson($ctx, 'GET', '/api/v1/accounting/reports/receivables')->assertOk();
+        $this->asOwnerJson($ctx, 'GET', '/api/v1/accounting/reports/unallocated')->assertOk();
+        $this->asOwnerJson($ctx, 'GET', '/api/v1/accounting/reports/payables')
+            ->assertForbidden()->assertJsonPath('error.code', 'subscription_feature_denied');
+        $this->asOwnerJson($ctx, 'GET', '/api/v1/reports/tables/cash_flow')
+            ->assertForbidden()->assertJsonPath('error.code', 'subscription_feature_denied');
+        // The rest of the home screen is open on any plan.
+        foreach (['dashboard/operations', 'vehicles', 'drivers', 'trips', 'accounting/payment-accounts', 'documents/expirations'] as $path) {
+            $this->asOwnerJson($ctx, 'GET', "/api/v1/$path")->assertOk();
+        }
+        // A feature never gives a driver money.
+        $this->asDriverJson($ctx, 'GET', '/api/v1/accounting/reports/receivables')->assertForbidden();
+
+        // Free access can be changed in place; the very next request follows it.
+        if (in_array($kind, ['complimentary', 'lifetime'], true)) {
+            $this->setFeatures($ctx, ['trips.manage', 'reports']);
+            $this->asOwnerJson($ctx, 'GET', '/api/v1/accounting/reports/payables')->assertOk();
+        }
+    }
+
     public function test_switching_features_off_keeps_records_and_lets_existing_work_finish(): void
     {
         $ctx = $this->company('LIFE', $this->operational(), 'lifetime');

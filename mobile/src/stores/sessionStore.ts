@@ -3,10 +3,10 @@ import { create } from 'zustand';
 
 import { usePreferenceStore } from '@/stores/preferenceStore';
 
-import { getMe, login as loginRequest, logout as logoutRequest, selectMembership, updatePreferences } from '@/api/auth';
+import { getMe, login as loginRequest, logout as logoutRequest, pinLogin as pinLoginRequest, selectMembership, updatePreferences } from '@/api/auth';
 import type { ClassifiedError } from '@/api/errors';
 import { classifyHttpError, shouldEndSession } from '@/api/errors';
-import type { AuthUser, Membership } from '@/api/types';
+import type { AuthUser, Membership, MobileLoginData, PinCompany } from '@/api/types';
 import { createOfflineRepository } from '@/database/repository';
 import { appDatabaseExecutor } from '@/database/client';
 import type { AppDestination } from '@/navigation/roles';
@@ -38,6 +38,19 @@ type SessionState = {
   active: Membership | null;
   restore: () => Promise<void>;
   signIn: (login: string, password: string, deviceUuid: string, platform: string) => Promise<void>;
+  /**
+   * Null once signed in. Otherwise the next step: choose a company (the number and PIN open more than
+   * one), or enter the code emailed to an owner on a new phone.
+   */
+  signInWithPin: (input: { mobile: string; pin: string; companyId?: number; emailCode?: string; deviceUuid: string; platform: string }) => Promise<{ companies: PinCompany[] } | { emailHint: string } | null>;
+  /** The owner has a PIN of their own. */
+  hasPin: boolean;
+  /** An owner on a password is asked to set a PIN. */
+  pinSetupRequired: boolean;
+  /** Closes that question, with or without a PIN set. */
+  finishPinSetup: (saved: boolean) => void;
+  /** A PIN sign-in has no password to change. */
+  pinSession: boolean;
   chooseCompany: (companyId: number) => Promise<void>;
   signOut: () => Promise<void>;
   applyUser: (user: AuthUser) => void;
@@ -198,6 +211,51 @@ setSessionExpiryHandler((generation) => {
   });
 });
 
+function pinState(data: { pin_session?: boolean; has_pin?: boolean; pin_setup_required?: boolean }) {
+  return { pinSession: data.pin_session === true, hasPin: data.has_pin === true, pinSetupRequired: data.pin_setup_required === true };
+}
+
+/** Puts away whoever was signed in, then stores the new sign-in. */
+async function replaceSession(request: () => Promise<MobileLoginData>): Promise<void> {
+  const set = (partial: Partial<SessionState>) => useSessionStore.setState(partial);
+  const get = () => useSessionStore.getState();
+  await runExclusive(async () => {
+    const previousUser = get().user;
+    const previousCompany = get().active?.company.id ?? null;
+    if (previousUser) {
+      set({ sessionCoherent: false });
+      pauseProtectedWork();
+      try {
+        hideTenantData();
+        transitionIdentity({ userId: null, companyId: null });
+        await clearPrivateAttachmentCache();
+        if (previousCompany !== null) {
+          await quarantinePending(previousUser.id, previousCompany);
+        }
+        set({ user: null, memberships: [], active: null });
+      } catch (error) {
+        releaseProtectedWork();
+        set({ sessionCoherent: true });
+        throw error;
+      }
+    }
+    try {
+      const data = await request();
+      await persistLogin(secureStore, data.token);
+      set(pinState(data));
+      await finishWithMemberships(set, data.user, data.memberships, null);
+    } catch (error) {
+      if (isProtectedWorkPaused()) {
+        releaseProtectedWork();
+      }
+      if (!get().sessionCoherent) {
+        set({ sessionCoherent: true });
+      }
+      throw error;
+    }
+  });
+}
+
 export const useSessionStore = create<SessionState>((set, get) => ({
   booting: true,
   sessionCoherent: true,
@@ -206,12 +264,19 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   memberships: [],
   active: null,
   offlineSession: false,
+  pinSession: false,
+  hasPin: false,
+  pinSetupRequired: false,
+  finishPinSetup(saved) {
+    set(saved ? { pinSetupRequired: false, hasPin: true } : { pinSetupRequired: false });
+  },
   async revalidate() {
     if (!get().offlineSession) return true;
     try {
       const me = await getMe(api);
       await runExclusive(async () => {
         if (get().offlineSession) {
+          set(pinState(me.data));
           await finishWithMemberships(set, me.data.user, me.data.memberships, me.data.active_membership);
         }
       });
@@ -232,6 +297,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         store: secureStore,
         loadMe: async () => {
           const me = await getMe(api);
+          set(pinState(me.data));
           return {
             user: me.data.user,
             memberships: me.data.memberships,
@@ -286,46 +352,29 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
   },
   async signIn(login, password, deviceUuid, platform) {
-    await runExclusive(async () => {
-      const previousUser = get().user;
-      const previousCompany = get().active?.company.id ?? null;
-      if (previousUser) {
-        set({ sessionCoherent: false });
-        pauseProtectedWork();
-        try {
-          hideTenantData();
-          transitionIdentity({ userId: null, companyId: null });
-          await clearPrivateAttachmentCache();
-          if (previousCompany !== null) {
-            await quarantinePending(previousUser.id, previousCompany);
-          }
-          set({ user: null, memberships: [], active: null });
-        } catch (error) {
-          releaseProtectedWork();
-          set({ sessionCoherent: true });
-          throw error;
-        }
-      }
-      try {
-        const response = await loginRequest(api, {
-          login,
-          password,
-          device_uuid: deviceUuid,
-          device_name: 'TransportPro',
-          platform,
-        });
-        await persistLogin(secureStore, response.data.token);
-        await finishWithMemberships(set, response.data.user, response.data.memberships, null);
-      } catch (error) {
-        if (isProtectedWorkPaused()) {
-          releaseProtectedWork();
-        }
-        if (!get().sessionCoherent) {
-          set({ sessionCoherent: true });
-        }
-        throw error;
-      }
+    await replaceSession(async () => (await loginRequest(api, {
+      login,
+      password,
+      device_uuid: deviceUuid,
+      device_name: 'TransportPro',
+      platform,
+    })).data);
+  },
+  async signInWithPin({ mobile, pin, companyId, emailCode, deviceUuid, platform }) {
+    const response = await pinLoginRequest(api, {
+      mobile,
+      pin,
+      company_id: companyId,
+      email_code: emailCode,
+      device_uuid: deviceUuid,
+      device_name: 'TransportPro',
+      platform,
     });
+    const data = response.data;
+    if ('choose_company' in data) return { companies: data.choose_company };
+    if ('verify_device' in data) return { emailHint: data.verify_device.email_hint };
+    await replaceSession(async () => data);
+    return null;
   },
   async chooseCompany(companyId) {
     await runExclusive(async () => {

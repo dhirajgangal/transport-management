@@ -175,6 +175,9 @@ describe('master form', () => {
   it('offers to clear a stored date and sends it as null', async () => {
     signIn('owner', owner);
     await show(<MasterForm definition={driverMaster} id={5} />);
+    await screen.findByLabelText('Name');
+    await press('Next');
+    await press('Next');
     await fireEvent.press(await screen.findByRole('button', { name: 'Clear the choice: Licence expires' }));
     await press('Save');
     await waitFor(() => expect(writes('/drivers/5')).toHaveLength(1));
@@ -184,7 +187,7 @@ describe('master form', () => {
   it('names the missing field next to the save button and sends nothing', async () => {
     signIn('owner', owner);
     await show(<MasterForm definition={driverMaster} id={null} />);
-    await press('Save');
+    await press('Next');
     expect(screen.getByText('Name: This field is required.')).toBeOnTheScreen();
     expect(writes('/drivers')).toHaveLength(0);
   });
@@ -194,9 +197,13 @@ describe('master form', () => {
     await show(<MasterForm definition={driverMaster} id={null} />);
     await fireEvent.changeText(screen.getByLabelText('Name'), 'New Driver');
     await fireEvent.changeText(screen.getByLabelText('Mobile'), '9000000001');
-    await press('Save');
-    await press('Save');
-    await press('Save');
+    // Going forward and back keeps what was typed.
+    await press('Next');
+    await press('Back');
+    expect(screen.getByDisplayValue('New Driver')).toBeOnTheScreen();
+    await press('Save now, add the rest later');
+    await press('Save now, add the rest later');
+    await press('Save now, add the rest later');
     await waitFor(() => expect(writes('/drivers')).toHaveLength(1));
     expect(writes('/drivers')[0].body).toEqual({ name: 'New Driver', mobile: '9000000001' });
   });
@@ -226,17 +233,20 @@ describe('accounts home', () => {
   it('offers a read-only login no entry actions', async () => {
     signIn('office_staff', ['accounting.read']);
     await show(<AccountsHome />);
+    await press('Books, loans and more');
     for (const name of [/Account transfer/, /EMI payment/, /FASTag/, /Partner capital/, /Advance settlement/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     // Chart, journals, periods, payment accounts, party ledger, receipts, pump ledger, pump payments, two ageing reports, unallocated money and reports.
-    expect(links()).toBe(12);
+    expect(links()).toBe(13);
   });
 
   it('lists each permitted destination once', async () => {
     signIn('owner', ['accounting.read', 'accounting.manage', 'loans.manage', 'cash_credit.manage', 'driver_compensation.manage', 'fastag.manage', 'capital.manage', 'expenses.post', 'trips.commercial.read']);
     await show(<AccountsHome />);
-    expect(links()).toBe(30);
+    expect(screen.queryByRole('button', { name: /Journal/ })).toBeNull();
+    await press('Books, loans and more');
+    expect(links()).toBe(31);
   });
 });
 
@@ -244,7 +254,7 @@ describe('staff home', () => {
   it('starts with the completed trips waiting to be verified', async () => {
     signIn('office_staff', ['trips.read', 'trips.manage']);
     await show(<OwnerDashboard />);
-    expect(await screen.findByText('Trips to verify')).toBeOnTheScreen();
+    expect(await screen.findByText(/^Trips to verify/)).toBeOnTheScreen();
     await waitFor(() => expect(reads.some((path) => path.startsWith('/trips?') && path.includes('status=completed'))).toBe(true));
   });
 
@@ -252,7 +262,7 @@ describe('staff home', () => {
     signIn('office_staff', ['trips.read']);
     await show(<OwnerDashboard />);
     await screen.findByText('QA-T03');
-    expect(screen.queryByText('Trips to verify')).toBeNull();
+    expect(screen.queryByText(/^Trips to verify/)).toBeNull();
     expect(reads.some((path) => path.includes('status=completed'))).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ final class RolePermissionRegistry
             TenantRole::Owner->value => [
                 'company.settings.manage',
                 'company.team.manage',
+                'company.activity.read',
                 'company.team.read',
                 'masters.manage',
                 'masters.read',

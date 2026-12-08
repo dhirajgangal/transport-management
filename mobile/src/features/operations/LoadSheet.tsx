@@ -19,6 +19,9 @@ import { mutationRefusedOffline, textOf } from '@/features/operations/contract';
 import { readClassified } from '@/features/operations/operationsApi';
 import { changedFields, placeFields, toOptions } from '@/features/operations/places';
 import { useSendOnce } from '@/features/shared/useSendOnce';
+import { problemText } from '@/features/shared/problem';
+import { useServerErrors } from '@/features/shared/useServerErrors';
+import { typedNumber } from '@/utils/typedNumber';
 import { useOperationRequest } from '@/session/useOperationRequest';
 import { useConnectivityStore } from '@/stores/connectivityStore';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -34,10 +37,12 @@ type Row = Record<string, unknown>;
  * Adds or edits one load. Mounted only while open, so it always starts from the saved row.
  * The server calculates freight; this sheet only sends the inputs and shows the server's quote.
  */
-export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, onSaved, onDirty }: {
+export function LoadSheet({ tripId, load, number, canDelete, driver, options, onClose, onSaved, onDirty }: {
   tripId: number;
   /** null adds a new load. */
   load: Row | null;
+  /** The place a new load takes, so a refusal is clearly about that one. */
+  number?: number;
   canDelete: boolean;
   /** Drivers enter the route and cargo; freight and party stay with the office. */
   driver: boolean;
@@ -99,7 +104,7 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
       if (calculated) keys.push('freight_basis', 'rate', basis === 'distance_rate' ? 'distance_km' : 'quantity');
     }
     for (const key of keys) {
-      if (form[key]?.trim()) next[key] = form[key].trim();
+      if (form[key]?.trim()) next[key] = ['freight_amount', 'quantity', 'rate', 'distance_km'].includes(key) ? typedNumber(form[key].trim()) : form[key].trim();
     }
     return next;
   };
@@ -136,7 +141,7 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
       const response = await api.request<{ quote: { freight_amount: string } }>({
         method: 'POST',
         path: '/freight/quote',
-        body: { freight_basis: basis, rate: form.rate.trim(), ...(basis === 'distance_rate' ? { distance_km: form.distance_km.trim() } : { quantity: form.quantity.trim() }) },
+        body: { freight_basis: basis, rate: typedNumber(form.rate.trim()), ...(basis === 'distance_rate' ? { distance_km: typedNumber(form.distance_km.trim()) } : { quantity: typedNumber(form.quantity.trim()) }) },
       });
       return response.data.quote.freight_amount;
     },
@@ -152,8 +157,20 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
     setNotice('');
     return true;
   };
-  const failure = notice || readClassified(save.error ?? remove.error ?? calculate.error)?.message;
-  const title = load ? `${t('ops.editLoad')} ${textOf(load, 'sequence')}` : t('ops.addLoad');
+  const refused = save.error ?? remove.error ?? calculate.error;
+  const fieldError = useServerErrors(refused, form);
+  const labels: Record<string, string> = {
+    party_id: t('ops.party'), material_id: t('ops.material'),
+    origin_location_id: t('ops.origin'), origin_name_snapshot: t('ops.originName'),
+    destination_location_id: t('ops.destination'), destination_name_snapshot: t('ops.destinationName'),
+    freight_amount: t('ops.freight'), quantity: t('ops.quantity'), unit: t('ops.unitLabel'), distance_km: t('ops.distanceKm'),
+    rate: t(basis === 'distance_rate' ? 'ops.ratePerKm' : 'ops.ratePerUnit'),
+    loading_date: t('ops.loadingDate'), loading_details: t('ops.loading'),
+    unloading_date: t('ops.unloadingDate'), unloading_details: t('ops.unloading'),
+  };
+  const classified = readClassified(refused);
+  const failure = notice || (classified ? problemText(classified, labels, fieldError) : '');
+  const title = load ? `${t('ops.editLoad')} ${textOf(load, 'sequence')}` : number ? `${t('ops.addLoad')} ${number}` : t('ops.addLoad');
 
   return (
     <RequiredCheck notice={notice}>
@@ -181,8 +198,8 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
       }
     >
       <FilterBar value={form.is_empty_travel} onChange={set('is_empty_travel')} options={[{ id: '0', label: t('ops.loaded') }, { id: '1', label: t('ops.emptyTravel') }]} />
-      {!driver && !empty ? <SelectInput searchable label={t('ops.party')} value={form.party_id} onChange={set('party_id')} options={toOptions(options?.parties)} /> : null}
-      {!driver ? <SelectInput searchable label={t('ops.material')} value={form.material_id} onChange={set('material_id')} options={toOptions(options?.materials)} /> : null}
+      {!driver && !empty ? <SelectInput searchable label={t('ops.party')} error={fieldError('party_id')} value={form.party_id} onChange={set('party_id')} options={toOptions(options?.parties)} /> : null}
+      {!driver ? <SelectInput searchable label={t('ops.material')} error={fieldError('material_id')} value={form.material_id} onChange={set('material_id')} options={toOptions(options?.materials)} /> : null}
       {(['origin', 'destination'] as const).map((end) => (
         <PlaceFields required
           key={end}
@@ -193,21 +210,23 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
           name={form[`${end}_name_snapshot`]}
           onId={set(`${end}_location_id`)}
           onName={set(`${end}_name_snapshot`)}
+          error={fieldError(`${end}_location_id`)}
+          nameError={fieldError(`${end}_name_snapshot`)}
         />
       ))}
       {!driver && !empty ? (
         <>
           <AppText variant="label">{t('ops.freightBasis')}</AppText>
           <FilterBar value={basis} onChange={set('freight_basis')} options={[{ id: 'fixed', label: t('ops.basisFixed') }, { id: 'quantity_rate', label: t('ops.basisQuantity') }, { id: 'distance_rate', label: t('ops.basisDistance') }]} />
-          {basis === 'fixed' ? <AppInput label={t('ops.freight')} value={form.freight_amount} onChangeText={set('freight_amount')} keyboardType="decimal-pad" /> : null}
+          {basis === 'fixed' ? <AppInput label={t('ops.freight')} error={fieldError('freight_amount')} value={form.freight_amount} onChangeText={set('freight_amount')} keyboardType="decimal-pad" /> : null}
         </>
       ) : null}
-      <AppInput required={!driver && !empty && calculated && basis !== 'distance_rate'} label={t('ops.quantity')} value={form.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" />
-      <AppInput label={t('ops.unitLabel')} value={form.unit} onChangeText={set('unit')} />
-      {!driver && !empty && basis === 'distance_rate' ? <AppInput required={calculated} label={t('ops.distanceKm')} value={form.distance_km} onChangeText={set('distance_km')} keyboardType="decimal-pad" /> : null}
+      <AppInput required={!driver && !empty && calculated && basis !== 'distance_rate'} label={t('ops.quantity')} error={fieldError('quantity')} value={form.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" />
+      <AppInput label={t('ops.unitLabel')} error={fieldError('unit')} value={form.unit} onChangeText={set('unit')} />
+      {!driver && !empty && basis === 'distance_rate' ? <AppInput required={calculated} label={t('ops.distanceKm')} error={fieldError('distance_km')} value={form.distance_km} onChangeText={set('distance_km')} keyboardType="decimal-pad" /> : null}
       {!driver && !empty && calculated ? (
         <>
-          <AppInput required label={t(basis === 'distance_rate' ? 'ops.ratePerKm' : 'ops.ratePerUnit')} value={form.rate} onChangeText={set('rate')} keyboardType="decimal-pad" />
+          <AppInput required label={t(basis === 'distance_rate' ? 'ops.ratePerKm' : 'ops.ratePerUnit')} error={fieldError('rate')} value={form.rate} onChangeText={set('rate')} keyboardType="decimal-pad" />
           <AppButton label={t('ops.calculateFreight')} variant="secondary" loading={calculate.isPending} onPress={() => {
             if (!guard()) return;
             if (missingInputs) {
@@ -219,10 +238,10 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
           {quote ? <FactRows facts={[{ label: t('ops.calculatedFreight'), value: formatInr(quote) }]} /> : null}
         </>
       ) : null}
-      <DateField label={t('ops.loadingDate')} value={form.loading_date} onChange={set('loading_date')} />
-      <AppInput label={t('ops.loading')} value={form.loading_details} onChangeText={set('loading_details')} />
-      <DateField label={t('ops.unloadingDate')} value={form.unloading_date} onChange={set('unloading_date')} />
-      <AppInput label={t('ops.unloading')} value={form.unloading_details} onChangeText={set('unloading_details')} />
+      <DateField label={t('ops.loadingDate')} error={fieldError('loading_date')} value={form.loading_date} onChange={set('loading_date')} />
+      <AppInput label={t('ops.loading')} error={fieldError('loading_details')} value={form.loading_details} onChangeText={set('loading_details')} />
+      <DateField label={t('ops.unloadingDate')} error={fieldError('unloading_date')} value={form.unloading_date} onChange={set('unloading_date')} />
+      <AppInput label={t('ops.unloading')} error={fieldError('unloading_details')} value={form.unloading_details} onChangeText={set('unloading_details')} />
       {load && canDelete ? <AppButton label={t('ops.removeLoad')} variant="dangerSoft" loading={remove.isPending} onPress={() => { if (guard()) setRemoving(true); }} /> : null}
       <ConfirmationDialog
         visible={removing}
@@ -243,7 +262,7 @@ export function LoadSheet({ tripId, load, canDelete, driver, options, onClose, o
 }
 
 /** A saved location, or a typed name when the place is not in the list. */
-export function PlaceFields({ required, label, nameLabel, places, id, name, onId, onName }: {
+export function PlaceFields({ required, label, nameLabel, places, id, name, onId, onName, error, nameError }: {
   required?: boolean;
   label: string;
   nameLabel: string;
@@ -252,6 +271,8 @@ export function PlaceFields({ required, label, nameLabel, places, id, name, onId
   name: string;
   onId: (value: string) => void;
   onName: (value: string) => void;
+  error?: string;
+  nameError?: string;
 }) {
   const { role, permissions } = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
@@ -260,8 +281,8 @@ export function PlaceFields({ required, label, nameLabel, places, id, name, onId
   const selector = places.length > 0 || canAdd;
   return (
     <>
-      {selector ? <LocationSelect required={required && !name} label={label} value={id} onChange={onId} fallback={places} canAdd={canAdd} /> : null}
-      {id && selector ? null : canAdd && online ? null : <AppInput required={required} label={nameLabel} value={name} onChangeText={onName} />}
+      {selector ? <LocationSelect error={error} required={required && !name} label={label} value={id} onChange={onId} fallback={places} canAdd={canAdd} /> : null}
+      {id && selector ? null : canAdd && online ? null : <AppInput error={nameError} required={required} label={nameLabel} value={name} onChangeText={onName} />}
     </>
   );
 }

@@ -12,7 +12,7 @@ import { InfoNote } from '@/components/InfoNote';
 import { ListGroup, ListItem } from '@/components/ListItem';
 import { StateCard } from '@/components/StateCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import { entryIcon, entrySummary, entryTitle, entryTone, featureHeld } from '@/features/offline/entryPresentation';
+import { entryIcon, entrySummary, entryTitle, entryTone, featureHeld, stateKey } from '@/features/offline/entryPresentation';
 import { offlineActions } from '@/features/offline/offlineActions';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useConnectivityStore } from '@/stores/connectivityStore';
@@ -64,7 +64,7 @@ export function SyncScreen() {
               icon={entryIcon(row)}
               title={entryTitle(t, row)}
               subtitle={[entrySummary(t, row, bootstrap?.trips), featureHeld(row) ? t('sync.why.feature') : ''].filter(Boolean).join(' · ')}
-              right={<StatusBadge label={t(`sync.state.${row.state}`)} tone={entryTone(row)} />}
+              right={<StatusBadge label={t(stateKey(row))} tone={entryTone(row)} />}
               onPress={row.state === 'applied' ? undefined : () => router.push(`/(app)/sync/${row.operation_uuid}`)}
             />
           ))}

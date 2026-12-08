@@ -28,10 +28,10 @@ export async function loadCollection(
 }
 
 export function loadTrips(
-  input: { page: number; status: string; role: string; search?: string },
+  input: { page: number; status: string; role: string; search?: string; vehicleId?: string },
   signal?: AbortSignal,
 ): Promise<OperationPage> {
-  return loadCollection(tripListPath({ page: input.page, status: input.status, search: input.search }), 'trips', input.role, signal);
+  return loadCollection(tripListPath({ page: input.page, status: input.status, search: input.search, vehicleId: input.vehicleId }), 'trips', input.role, signal);
 }
 
 export function loadRecentTrips(role: string, signal?: AbortSignal): Promise<OperationPage> {

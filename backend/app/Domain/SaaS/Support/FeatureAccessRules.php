@@ -232,6 +232,9 @@ final class FeatureAccessRules
         'PATCH company', 'POST company/logo', 'PUT company/settings',
         'POST company/branches', 'PATCH company/branches/{branch}', 'DELETE company/branches/{branch}',
         'POST memberships/invite', 'PATCH memberships/{membership}', 'DELETE memberships/{membership}',
+        // Resetting or removing a sign-in PIN is account safety, never a paid feature.
+        'POST memberships/{membership}/pin', 'DELETE memberships/{membership}/pin',
+        'POST drivers/{driver}/pin', 'DELETE drivers/{driver}/pin',
         'POST support/tickets', 'POST support/tickets/{ticket}/replies',
         'POST notifications/read-all', 'POST notifications/{notification}/read',
         'POST subscription/trial', 'POST subscription/plan-change-requests', 'POST subscription/checkout', 'POST subscription/renew',

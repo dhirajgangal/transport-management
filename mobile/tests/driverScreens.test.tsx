@@ -76,6 +76,7 @@ function answer(path: string): unknown {
   if (path === '/trips/3') return { trip: onRoad, loads: [] };
   if (path.startsWith('/trips/3/status-history')) return { status_history: [] };
   if (path.startsWith('/vehicles?')) return { vehicles };
+  if (path.startsWith('/fuel-pumps/2/applicable-rate')) return { rate: { rate_per_litre: '94.0000' } };
   if (path === '/masters/dropdowns') {
     return { options: { fuel_pumps: [{ id: 2, name: 'Sample Pump' }], expense_categories: [{ id: 11, name: 'Greasing expense', code: 'greasing' }, { id: 12, name: 'Toll', code: 'toll' }] } };
   }
@@ -193,8 +194,8 @@ describe('driver home', () => {
 describe('driver trip', () => {
   it('leaves out advance and profit sections', async () => {
     await show(<TripDetail id={3} />);
-    await screen.findByText('Loads');
-    expect(screen.queryByText('Advances')).toBeNull();
+    await screen.findByText('Overview');
+    expect(screen.queryByText('Advance & settlement')).toBeNull();
     expect(screen.queryByText('Round-trip report')).toBeNull();
     expect(screen.queryByText(/not shown for this login/)).toBeNull();
     expect(reads.some((path) => path.includes('advance') || path.includes('report'))).toBe(false);
@@ -225,9 +226,7 @@ describe('driver entries', () => {
     await show(<ExpenseForm tripId="3" />);
     await screen.findByRole('button', { name: 'Greasing expense' });
     await press('Greasing expense');
-    await fireEvent.changeText(screen.getByLabelText('Amount'), '350');
-    await press(/Entry date/);
-    await press('Done');
+    await fireEvent.changeText(screen.getByLabelText('How much was spent? (₹)'), '350');
     await press('Photograph or bill');
     await screen.findByText('File selected: bill.jpg');
     await press('Save');
@@ -246,7 +245,7 @@ describe('driver entries', () => {
     expect(await screen.findByLabelText('Vehicle: GJ01AA0001')).toBeOnTheScreen();
     expect(mockGuard.armed).toBe(false);
     await fireEvent.changeText(screen.getByLabelText('Litres'), '10');
-    await fireEvent.changeText(screen.getByLabelText('Odometer'), '500');
+    await fireEvent.changeText(screen.getByLabelText('Odometer (km)'), '500');
     await press(/Fuel pump/);
     await press('Sample Pump');
     await press('Save');
@@ -266,12 +265,9 @@ describe('driver entries', () => {
   it('picks a common category in one tap and sends it as before', async () => {
     await show(<ExpenseForm tripId="3" />);
     await screen.findByRole('button', { name: 'Greasing expense' });
-    expect(screen.getByText(/Filled in for you/)).toBeOnTheScreen();
     await press('Greasing expense');
-    expect(screen.getByLabelText('Category: Greasing expense')).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText('Amount'), '350');
-    await press(/Entry date/);
-    await press('Done');
+    expect(screen.getByRole('button', { name: 'Greasing expense' })).toBeSelected();
+    await fireEvent.changeText(screen.getByLabelText('How much was spent? (₹)'), '350');
     await press('Save');
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].path).toBe('/driver/trip-expenses');

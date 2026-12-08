@@ -6,6 +6,7 @@ use App\Domain\Platform\Services\PlatformMfaRequirement;
 use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Platform\Services\PlatformSessionDirectory;
 use App\Domain\Shared\Support\ApiResponse;
+use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MembershipSelector;
 use App\Domain\Tenancy\Services\TenantContext;
@@ -14,6 +15,7 @@ use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\UpdatePreferencesRequest;
 use App\Http\Resources\MembershipResource;
 use App\Http\Resources\UserResource;
+use App\Models\PersonalAccessToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -34,7 +36,10 @@ class MeController extends Controller
     public function show(Request $request): JsonResponse
     {
         $user = $request->user();
-        $memberships = $user->activeMemberships()->with('company')->get();
+        $bound = PersonalAccessToken::boundCompanyId($user);
+        $memberships = $user->activeMemberships()->with('company')
+            ->openToSignIn(PersonalAccessToken::isPasswordSession($user))
+            ->when($bound !== null, fn ($q) => $q->where('company_id', $bound))->get();
 
         $active = null;
         if ($this->tenantContext->hasCompany()) {
@@ -50,6 +55,11 @@ class MeController extends Controller
             'user' => (new UserResource($user))->resolve(),
             'memberships' => MembershipResource::collection($memberships)->resolve(),
             'active_membership' => $active ? (new MembershipResource($active))->resolve() : null,
+            'pin_session' => $bound !== null,
+            'has_pin' => $user->pin_hash !== null,
+            // An owner still on a password sets a PIN before anything else.
+            'pin_setup_required' => $user->pin_hash === null && ! $user->isPlatformAdmin()
+                && $memberships->contains(fn ($m) => $m->role === TenantRole::Owner),
         ]);
     }
 
@@ -66,6 +76,10 @@ class MeController extends Controller
     public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
         $user = $request->user();
+
+        if (PersonalAccessToken::boundCompanyId($user) !== null) {
+            return ApiResponse::error('forbidden', 'Change your PIN instead.', 403);
+        }
 
         // A platform password is only changed from a session that passed MFA.
         if ($user->isPlatformAdmin() && $this->mfaRequirement->enforced() && ! $this->platformMfa->satisfied($request, $user)) {

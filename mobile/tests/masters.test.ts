@@ -80,3 +80,16 @@ function leafKeys(value: unknown, prefix = ''): string[] {
   }
   return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => leafKeys(child, prefix ? `${prefix}.${key}` : key));
 }
+
+test('the fuel pump form is one short screen without a diesel rate (UAT-013)', () => {
+  const { masterByKind, visibleFields } = jest.requireActual<typeof import('@/features/masters/catalog')>('@/features/masters/catalog');
+  const pump = masterByKind('fuel-pumps');
+  expect(pump?.steps).toBeUndefined();
+  for (const mode of ['create', 'edit'] as const) {
+    const keys = visibleFields(pump!, mode, 'owner').map((field) => field.key);
+    expect(keys).not.toContain('current_diesel_rate');
+    expect(keys.slice(0, 3)).toEqual(['name', 'city', 'mobile']);
+    // Everything after the three main fields is folded, except the status switch when editing.
+    expect(keys.filter((key) => !pump!.more!.includes(key)).slice(3)).toEqual(mode === 'edit' ? ['status'] : []);
+  }
+});

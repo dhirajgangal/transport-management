@@ -1,30 +1,34 @@
-import { useCallback, useRef, useState, useEffect } from 'react';
-import { Keyboard, BackHandler, Platform } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 
-import { Illustration } from '@/components/Illustration';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
-import { AppInput } from '@/components/AppInput';
-import { FormError } from '@/components/FormError';
+import type { AppInputHandle } from '@/components/AppInput';
 import { AppScreen } from '@/components/AppScreen';
+import { AppText } from '@/components/AppText';
+import { FormError } from '@/components/FormError';
+import { Illustration } from '@/components/Illustration';
 import { ListGroup, ListItem } from '@/components/ListItem';
-import { PasswordInput } from '@/components/PasswordInput';
-import type { ClassifiedError } from '@/api/errors';
-import { loginSchema, type LoginFormValues } from '@/features/auth/loginSchema';
-import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
+import { PinInput } from '@/components/PinInput';
+import { EmailCodeStep } from '@/features/auth/EmailCodeStep';
+import { MobileInput } from '@/features/auth/MobileInput';
+import { mobileOk, pinProblem } from '@/features/auth/pin';
+import { MOBILE_KEY, useOpenAfterSignIn, usePinSignIn } from '@/features/auth/usePinSignIn';
 import { secureStore } from '@/security/secureStore';
-import { usePreferenceStore } from '@/stores/preferenceStore';
-import { useSessionStore } from '@/stores/sessionStore';
 import { space } from '@/theme/tokens';
 
+/** The one sign-in for everyone: mobile number and 6-digit PIN. The server decides the role. */
 export function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const role = usePreferenceStore((state) => state.role);
+  const open = useOpenAfterSignIn();
+  const { companies, emailHint, error, busy, submit, reset, setError } = usePinSignIn(open);
+  const [mobile, setMobile] = useState('');
+  const [pin, setPin] = useState('');
+  const [wrong, setWrong] = useState<{ mobile?: string; pin?: string }>({});
+  const pinRef = useRef<AppInputHandle>(null);
   // The drawing steps back while the keyboard is up, so both fields stay in view.
   const [typing, setTyping] = useState(false);
   useEffect(() => {
@@ -35,118 +39,84 @@ export function LoginScreen() {
       hidden.remove();
     };
   }, []);
-  // Back from sign-in always means "pick another role", whatever opened this screen.
-  const toRole = useCallback(() => router.dismissTo('/role'), [router]);
-  useFocusEffect(
-    useCallback(() => {
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        toRole();
-        return true;
-      });
-      return () => subscription.remove();
-    }, [toRole]),
-  );
-  const signIn = useSessionStore((state) => state.signIn);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const inFlight = useRef(false);
-  const { control, handleSubmit, formState } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { login: '', password: '' },
-  });
+  useEffect(() => {
+    let live = true;
+    void secureStore.get(MOBILE_KEY).then((saved) => {
+      if (live && saved) setMobile((current) => current || saved);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
 
-  const signInWith = async (values: LoginFormValues) => {
-    // The keyboard's submit key must not start a second sign-in.
-    if (inFlight.current) {
-      return;
-    }
-    inFlight.current = true;
-    setSubmitting(true);
-    setFormError(null);
-    try {
-      const deviceUuid = await getOrCreateDeviceUuid(secureStore);
-      await signIn(values.login, values.password, deviceUuid, Platform.OS);
-      const destination = useSessionStore.getState().destination;
-      if (destination === 'companies') {
-        router.replace('/companies');
-        return;
-      }
-      if (destination === 'denied') {
-        router.replace('/denied');
-        return;
-      }
-      router.replace('/(app)/home');
-    } catch (error) {
-      const classified = error as ClassifiedError;
-      if (classified.kind === 'validation') {
-        setFormError(t('auth.invalid'));
-        return;
-      }
-      if (classified.kind === 'account_inactive') {
-        setFormError(t('auth.inactive'));
-        return;
-      }
-      if (classified.kind === 'rate_limited') {
-        setFormError(t('auth.rateLimited'));
-        return;
-      }
-      setFormError(classified.message || t('error.body'));
-    } finally {
-      inFlight.current = false;
-      setSubmitting(false);
-    }
+  const login = () => {
+    const found = {
+      mobile: mobileOk(mobile) ? undefined : t('validation.mobile'),
+      pin: pinProblem(pin) ? t('login.pinSix') : undefined,
+    };
+    setWrong(found);
+    if (found.mobile || found.pin) return;
+    setError(null);
+    void submit(mobile, pin);
   };
-  const submit = () => {
-    void handleSubmit(signInWith)();
-  };
+
+  const step = emailHint !== null ? 'code' : companies ? 'company' : 'sign-in';
 
   return (
     <AppScreen
       scroll
       center
-      header={{ title: role ? t('start.loginTitle', { role: t(`team.role_${role}`) }) : t('auth.loginTitle'), subtitle: t('auth.loginSubtitle'), onBack: toRole }}
-      footer={<AppButton label={t('auth.submit')} trailing="›" loading={submitting} onPress={submit} />}
+      header={{ title: t('auth.loginTitle'), subtitle: t('pin.subtitle'), back: false }}
+      footer={step === 'sign-in' ? <AppButton label={t('auth.submit')} trailing="›" loading={busy} onPress={login} /> : undefined}
     >
-      <Illustration scene={role === 'driver' ? 'loginDriver' : role === 'office_staff' ? 'loginStaff' : 'loginOwner'} size={typing ? 'compact' : 'lead'} />
-      <AppCard style={{ gap: space.lg }}>
-        <Controller
-          control={control}
-          name="login"
-          render={({ field }) => (
-            <AppInput
-              label={t('auth.identifier')}
+      {step === 'code' ? (
+        <EmailCodeStep hint={emailHint ?? ''} busy={busy} error={error} onBack={reset} onSubmit={(emailCode) => { void submit(mobile, pin, { emailCode }); }} />
+      ) : step === 'company' ? (
+        <>
+          <AppText variant="title" accessibilityRole="header">{t('pin.chooseCompany')}</AppText>
+          <ListGroup>
+            {(companies ?? []).map((company) => (
+              <ListItem
+                key={company.id}
+                icon="company"
+                title={company.name ?? `#${company.id}`}
+                subtitle={t(`team.role_${company.role}` as 'team.role_driver')}
+                onPress={() => { void submit(mobile, pin, { companyId: company.id }); }}
+              />
+            ))}
+          </ListGroup>
+          <FormError text={error} />
+          <AppButton label={t('common.back')} variant="ghost" onPress={reset} />
+        </>
+      ) : (
+        <>
+          <Illustration scene="loginOwner" size={typing ? 'compact' : 'lead'} />
+          <AppCard style={{ gap: space.lg }}>
+            <MobileInput
               fill="soft"
-              value={field.value}
-              onChangeText={field.onChange}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="username"
-              placeholder={t('auth.identifierPlaceholder')}
-              error={formState.errors.login ? t('validation.required') : undefined}
+              value={mobile}
+              onChangeText={(next) => { setMobile(next); setWrong((current) => ({ ...current, mobile: undefined })); }}
+              returnKeyType="next"
+              onSubmitEditing={() => pinRef.current?.focus()}
+              error={wrong.mobile}
             />
-          )}
-        />
-        <Controller
-          control={control}
-          name="password"
-          render={({ field }) => (
-            <PasswordInput
-              label={t('auth.password')}
+            <PinInput
+              ref={pinRef}
+              label={t('pin.six')}
               fill="soft"
-              value={field.value}
-              onChangeText={field.onChange}
-              textContentType="password"
-              onSubmitEditing={submit}
-              error={formState.errors.password ? t('validation.required') : undefined}
+              value={pin}
+              onChangeText={(next) => { setPin(next); setWrong((current) => ({ ...current, pin: undefined })); }}
+              onSubmitEditing={login}
+              error={wrong.pin}
             />
-          )}
-        />
-        <FormError text={formError} />
-      </AppCard>
-      <ListGroup>
-        <ListItem icon="lock" title={t('auth.forgot')} onPress={() => router.push('/forgot-password')} />
-      </ListGroup>
+            <FormError text={error} />
+          </AppCard>
+          <ListGroup>
+            <ListItem icon="lock" title={t('pin.forgotLink')} onPress={() => router.push('/forgot-pin')} />
+            <ListItem icon="company" title={t('start.registerCompany')} onPress={() => router.push('/register')} />
+            <ListItem icon="language" title={t('start.changeLanguage')} onPress={() => router.push('/language')} />
+            <ListItem icon="shield" title={t('account.oldPassword')} subtitle={t('account.oldPasswordHint')} onPress={() => router.push('/password-sign-in')} />
+          </ListGroup>
+        </>
+      )}
     </AppScreen>
   );
 }

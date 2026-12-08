@@ -14,3 +14,8 @@ export function toDateValue(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
+
+/** Today in the company's business time zone (India has no daylight saving: UTC+05:30). */
+export function businessToday(now: number = Date.now()): string {
+  return new Date(now + 330 * 60_000).toISOString().slice(0, 10);
+}

@@ -43,9 +43,9 @@ export function LanguageScreen() {
                 void syncPreference({ locale: draft });
                 return;
               }
-              // Opened from the role or sign-in screen: go back there. Otherwise carry on to roles.
+              // Opened from the sign-in screen: go back there. Otherwise carry on to sign in.
               if (router.canGoBack()) router.back();
-              else router.replace('/role');
+              else router.replace('/login');
             });
           }}
         />

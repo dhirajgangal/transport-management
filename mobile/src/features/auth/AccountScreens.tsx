@@ -1,6 +1,5 @@
-import { useRef, useState } from 'react';
-import { Platform } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import type { ClassifiedError } from '@/api/errors';
@@ -8,16 +7,18 @@ import { api } from '@/api/runtime';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppInput } from '@/components/AppInput';
-import { FormError } from '@/components/FormError';
 import { AppScreen } from '@/components/AppScreen';
-import { Illustration } from '@/components/Illustration';
+import { FormError } from '@/components/FormError';
 import { InfoNote } from '@/components/InfoNote';
-import { PasswordInput } from '@/components/PasswordInput';
+import { PinInput } from '@/components/PinInput';
+import { StepFooter, StepProgress, useSteps } from '@/components/Steps';
 import { showSuccess } from '@/components/Toast';
-import { getOrCreateDeviceUuid } from '@/security/deviceIdentity';
-import { secureStore } from '@/security/secureStore';
+import { EmailCodeStep } from '@/features/auth/EmailCodeStep';
+import { MobileInput } from '@/features/auth/MobileInput';
+import { pinProblem } from '@/features/auth/pin';
+import { usePinSignIn } from '@/features/auth/usePinSignIn';
+import { useUnsavedGuard } from '@/navigation/useUnsavedGuard';
 import { usePreferenceStore } from '@/stores/preferenceStore';
-import { useSessionStore } from '@/stores/sessionStore';
 import { space } from '@/theme/tokens';
 
 type Values = Record<string, string>;
@@ -59,98 +60,92 @@ function useAccountForm(initial: Values) {
   };
   const required = (...names: string[]): Errors =>
     Object.fromEntries(names.map((name) => [name, values[name].trim() === '' ? t('validation.required') : undefined]));
-  const passwordRules = (): Errors => ({
-    password: values.password.length < 8 ? t('saas.passwordShort') : undefined,
-    password_confirmation: values.password_confirmation !== values.password ? t('saas.passwordMismatch') : undefined,
-  });
-  return { values, field, send, required, passwordRules, busy, problem };
+  const errored = (names: string[]) => names.some((name) => errors[name]);
+  /** Checks one step; true when it may move on. */
+  const check = (found: Errors) => {
+    setProblem(null);
+    setErrors(found);
+    return !Object.values(found).some(Boolean);
+  };
+  return { values, field, send, check, errored, required, busy, problem };
 }
 
 export function RegisterScreen() {
   const { t } = useTranslation();
-  const role = usePreferenceStore((state) => state.role);
   const router = useRouter();
   const locale = usePreferenceStore((state) => state.locale);
-  const signIn = useSessionStore((state) => state.signIn);
-  const form = useAccountForm({ company_name: '', company_code: '', owner_name: '', owner_email: '', owner_mobile: '', password: '', password_confirmation: '' });
+  const form = useAccountForm({ company_name: '', company_code: '', owner_name: '', owner_email: '', owner_mobile: '', pin: '', pin_confirmation: '' });
   const { values } = form;
+  const steps = useSteps(3);
+  const pages = [['company_name', 'company_code'], ['owner_name', 'owner_email', 'owner_mobile'], ['pin', 'pin_confirmation']];
+  const failedPage = pages.findIndex((names) => form.errored(names));
+  const guard = useUnsavedGuard(Object.values(values).some((value) => value !== ''), { signedOut: true });
 
+  const [registered, setRegistered] = useState(false);
+  const signIn = usePinSignIn(() => guard.leave(() => router.replace('/(app)/onboarding')));
+  const pinRules = (): Errors => ({
+    pin: pinProblem(values.pin) ? t('login.pinSix') : undefined,
+    pin_confirmation: values.pin_confirmation !== values.pin ? t('login.mismatch') : undefined,
+  });
   const submit = () =>
-    form.send({ ...form.required('company_name', 'company_code', 'owner_name', 'owner_email', 'owner_mobile'), ...form.passwordRules() }, async () => {
+    form.send({ ...form.required('company_name', 'company_code', 'owner_name', 'owner_email', 'owner_mobile'), ...pinRules() }, async () => {
       await api.request({ method: 'POST', path: '/auth/register-company', body: { ...values, locale }, allowDuringIdentityTransition: true });
       showSuccess(t('saas.registered'));
-      try {
-        await signIn(values.owner_email.trim(), values.password, await getOrCreateDeviceUuid(secureStore), Platform.OS);
-      } catch {
-        // The company exists. Signing in is the only thing left, so do not offer to register again.
-        router.replace('/login');
-        return;
-      }
-      router.replace('/(app)/onboarding');
+      // The company exists; from here only signing in is left, so registering is not offered again.
+      setRegistered(true);
+      await signIn.submit(values.owner_mobile, values.pin);
     });
 
-  // Drivers and office staff join a company; they are never offered one to register.
-  if (role === 'driver' || role === 'office_staff') return <Redirect href="/login" />;
+  // A refusal from the server can name a field of an earlier step; show that step.
+  const refused = form.problem !== null && failedPage >= 0 && failedPage < steps.step ? failedPage : null;
+  const { goTo } = steps;
+  useEffect(() => {
+    if (refused !== null) goTo(refused);
+  }, [refused, goTo]);
+
+  if (registered) {
+    return (
+      <AppScreen scroll header={{ title: t('account.verifyEmail'), subtitle: t('saas.registerTitle') }}>
+        {signIn.emailHint !== null ? (
+          <EmailCodeStep hint={signIn.emailHint} busy={signIn.busy} error={signIn.error} onSubmit={(emailCode) => { void signIn.submit(values.owner_mobile, values.pin, { emailCode }); }} />
+        ) : (
+          <>
+            <FormError text={signIn.error} />
+            <AppButton label={t('account.backToLogin')} loading={signIn.busy} onPress={() => guard.leave(() => router.replace('/login'))} />
+          </>
+        )}
+        {guard.dialog}
+      </AppScreen>
+    );
+  }
 
   return (
-    <AppScreen art="register" scroll header={{ title: t('saas.registerTitle'), subtitle: t('saas.registerSubtitle') }} footer={<AppButton label={t('saas.register')} loading={form.busy} onPress={submit} />}>
+    <AppScreen art="register" scroll header={{ title: t('saas.registerTitle'), subtitle: t('saas.registerSubtitle') }} footer={<StepFooter steps={steps} submitLabel={t('saas.register')} loading={form.busy} onSubmit={submit} onNext={() => form.check(form.required(...pages[steps.step]))} />}>
+      <StepProgress step={steps.step} titles={[t('steps.company'), t('steps.owner'), t('steps.pin')]} />
       <AppCard style={{ gap: space.lg }}>
-        <AppInput required label={t('saas.companyName')} {...form.field('company_name')} />
-        <AppInput required label={t('saas.companyCode')} helper={t('saas.companyCodeHelp')} autoCapitalize="characters" autoCorrect={false} {...form.field('company_code')} />
-        <AppInput required label={t('saas.ownerName')} {...form.field('owner_name')} />
-        <AppInput required label={t('saas.email')} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" autoCapitalize="none" autoCorrect={false} {...form.field('owner_email')} />
-        <AppInput required label={t('saas.mobile')} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" {...form.field('owner_mobile')} />
-        <PasswordInput required label={t('auth.password')} {...form.field('password')} />
-        <PasswordInput required label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
+        {steps.step === 0 ? (
+          <>
+            <AppInput required label={t('saas.companyName')} {...form.field('company_name')} />
+            <AppInput required label={t('saas.companyCode')} helper={t('saas.companyCodeHelp')} autoCapitalize="characters" autoCorrect={false} {...form.field('company_code')} />
+          </>
+        ) : null}
+        {steps.step === 1 ? (
+          <>
+            <AppInput required label={t('saas.ownerName')} {...form.field('owner_name')} />
+            <AppInput required label={t('saas.email')} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" autoCapitalize="none" autoCorrect={false} {...form.field('owner_email')} />
+            <MobileInput required label={t('saas.mobile')} {...form.field('owner_mobile')} />
+          </>
+        ) : null}
+        {steps.step === 2 ? (
+          <>
+            <PinInput required label={t('login.newPin')} {...form.field('pin')} />
+            <PinInput required label={t('login.confirmPin')} {...form.field('pin_confirmation')} />
+            <InfoNote text={t('account.pinForLogin')} />
+          </>
+        ) : null}
         <FormError text={form.problem} />
       </AppCard>
-    </AppScreen>
-  );
-}
-
-export function ForgotPasswordScreen() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const form = useAccountForm({ login: '' });
-  const [sent, setSent] = useState(false);
-  const submit = () =>
-    form.send(form.required('login'), async () => {
-      await api.request({ method: 'POST', path: '/auth/password/forgot', body: { login: form.values.login.trim() }, allowDuringIdentityTransition: true });
-      setSent(true);
-    });
-  return (
-    <AppScreen art="forgot" scroll header={{ title: t('saas.forgotTitle') }} footer={<AppButton label={t('saas.forgotSend')} loading={form.busy} onPress={submit} />}>
-      <AppCard style={{ gap: space.lg }}>
-        <AppInput required label={t('auth.identifier')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
-        <FormError text={form.problem} />
-      </AppCard>
-      {sent ? <Illustration scene="success" size="compact" /> : null}
-      {sent ? <InfoNote text={t('saas.forgotRecorded')} /> : null}
-      <InfoNote text={t('saas.deliveryBlocked')} />
-      <AppButton label={t('saas.haveCode')} variant="secondary" onPress={() => router.push({ pathname: '/reset-password', params: { login: form.values.login.trim() } })} />
-    </AppScreen>
-  );
-}
-
-export function ResetPasswordScreen({ login = '' }: { login?: string }) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const form = useAccountForm({ login, token: '', password: '', password_confirmation: '' });
-  const submit = () =>
-    form.send({ ...form.required('login', 'token'), ...form.passwordRules() }, async () => {
-      await api.request({ method: 'POST', path: '/auth/password/reset', body: form.values, allowDuringIdentityTransition: true });
-      showSuccess(t('saas.resetDone'));
-      router.dismissTo('/login');
-    });
-  return (
-    <AppScreen art="reset" scroll header={{ title: t('saas.resetTitle') }} footer={<AppButton label={t('saas.resetSave')} loading={form.busy} onPress={submit} />}>
-      <AppCard style={{ gap: space.lg }}>
-        <AppInput required label={t('auth.identifier')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} {...form.field('login')} />
-        <AppInput required label={t('saas.code')} autoCapitalize="none" autoCorrect={false} {...form.field('token')} />
-        <PasswordInput required label={t('saas.newPassword')} {...form.field('password')} />
-        <PasswordInput required label={t('saas.passwordAgain')} {...form.field('password_confirmation')} />
-        <FormError text={form.problem} />
-      </AppCard>
+      {guard.dialog}
     </AppScreen>
   );
 }

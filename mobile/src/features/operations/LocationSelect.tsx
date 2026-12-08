@@ -19,6 +19,7 @@ import { readClassified } from '@/features/operations/operationsApi';
 import { useTenantScope } from '@/session/useTenantScope';
 import { tenantKey } from '@/session/identityBoundary';
 import { useConnectivityStore } from '@/stores/connectivityStore';
+import { useRevealError } from '@/components/revealError';
 import { useTheme } from '@/theme/ThemeProvider';
 import { haptic } from '@/motion/haptics';
 import { layout, radius, space } from '@/theme/tokens';
@@ -76,6 +77,7 @@ export function LocationSelect({ label, value, onChange, error, required, disabl
   const scope = useTenantScope();
   const online = useConnectivityStore((state) => state.online);
   const shownError = useFieldError(error, required, value);
+  const fieldRef = useRevealError(shownError);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState<{ name: string; city: string; state: string } | null>(null);
@@ -136,7 +138,7 @@ export function LocationSelect({ label, value, onChange, error, required, disabl
     <ListItem key={place.id} title={placeLabel(place)} selected={place.id === value} onPress={() => choose(place.id)} />
   );
   return (
-    <View style={{ gap: layout.labelGap }}>
+    <View ref={fieldRef} collapsable={false} style={{ gap: layout.labelGap }}>
       <FieldLabel label={label} required={required} />
       <AnimatedPressable
         scale="card"

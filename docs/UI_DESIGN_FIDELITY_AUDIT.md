@@ -310,3 +310,19 @@ The owner approved the redesign from the 495-screenshot set and asked for these 
 Baselines: the 14 macOS light renders were reviewed one by one and accepted, as `docs/ui-baseline-manifest.json` records. The dashboard baseline test now supplies figures, so it covers the approved dashboard rather than its unavailable state. The Windows renders are superseded and still need new approved renders.
 
 Checks: typecheck, lint, 71 unit tests, build, 27 browser tests.
+
+## Mobile simplification — 8 December 2026
+
+Home, entry forms, step forms, menus and trip detail changed for client usability, using the existing components and tokens. They intentionally differ from the V2.1 PNGs. Emulator screenshots are in the git-excluded review zip. No baseline was written or changed; visual approval is pending.
+
+Final UAT round: diesel bill-amount switch, expense category tiles, pump form in 2 steps, Profile logout row, staff read-only posted diesel. Emulator screenshots in `TransportPro_Mobile_UAT_Changed_Screens.zip` (git-excluded), English light, Gujarati light and Hindi dark at 1.3× text. Not compared with a V2.1 PNG baseline; visual approval pending.
+
+UAT-013: the pump form is one screen with a "More details" fold, and the diesel rate box is labelled as the bill's rate with a "Last paid here" line. Emulator screenshots in `TransportPro_Mobile_UAT013_Pump_Diesel.zip` (git-excluded), English, Gujarati and Hindi light. Visual approval pending.
+
+Consolidated final round: App Login switch on the driver form (existing card and input components, React Native switch with a white knob in both themes), App Login card on driver details with bottom-sheet keypad, diesel litres and rate side by side (stacked below 380dp or above 1.15× text), refused-entry correction form with the field marked in the error colour. Emulator screenshots in `TransportPro_Final_Mobile_UAT_Review.zip` (git-excluded): English, Gujarati and Hindi light, Gujarati dark at 1.3× text. The physical vivo (Expo Go) screenshots are in the same zip: side by side at normal text, stacked at 1.3×. Not compared against a V2.1 reference: no V2.1 screen covers these. Visual approval pending.
+
+UAT-017 unified sign-in: one login screen, shared PIN input with the native number keyboard (replaces the custom keypad), three-step registration, Forgot PIN, Set your PIN, Security, App Login card and sheet, using the existing components. The role and welcome screens were removed by the approved policy, so these screens differ from V2.1. Physical vivo screenshots in `TransportPro_UAT017_Review.zip` (git-excluded). No baseline written or changed; visual approval pending.
+
+UAT-018 round: Activity log and record History (new, no V2.1 reference exists), "Not in your plan" state on the dashboard and Accounts cards (existing cards, unchanged layout). Android emulator screenshots in `TransportPro_UAT018_Final_Review.zip` (git-excluded): English, Gujarati and Hindi light. Dark theme and physical phone not captured. No baseline written or changed; visual approval pending.
+
+UAT-020: field error text and red field border on trip, load and entry forms use the existing field components; one secondary button "Link this driver and save" with the existing confirmation dialog. Emulator screenshots, Gujarati light, in `TransportPro_UAT020_Review.zip`. No baseline written or changed.

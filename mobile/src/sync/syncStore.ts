@@ -17,8 +17,8 @@ export type Bootstrap = {
   masters: {
     vehicles: { id: number; registration_number: string; current_odometer: string | null }[];
     drivers?: { id: number; name: string }[];
-    expense_categories: { id: number; name: string; requires_custom_name: boolean; requires_description: boolean }[];
-    fuel_pumps: { id: number; name: string }[];
+    expense_categories: { id: number; code?: string; name: string; requires_custom_name: boolean; requires_description: boolean }[];
+    fuel_pumps: { id: number; name: string; current_diesel_rate?: string | null }[];
   };
   trips: { id: number; trip_number?: string | null; status: string; vehicle_id: number | null; driver_id: number | null }[];
   subscription?: EntitlementState;

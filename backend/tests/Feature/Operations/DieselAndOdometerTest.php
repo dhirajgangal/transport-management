@@ -33,7 +33,8 @@ class DieselAndOdometerTest extends TestCase
         $this->assertFalse($entry['rate_overridden']);
     }
 
-    public function test_rate_override_requires_reason(): void
+    /** Client UAT: the rate on the bill is saved as it is; no reason is asked. An older app's reason is still kept. */
+    public function test_a_different_bill_rate_needs_no_reason(): void
     {
         $ctx = $this->seedOperationalFleet('DO');
 
@@ -42,8 +43,8 @@ class DieselAndOdometerTest extends TestCase
             'fuel_pump_id' => $ctx['pump']->id,
             'litres' => '10.000',
             'rate_per_litre' => '95.00',
-            'odometer_reading' => '1010.0',
-        ])->assertStatus(422);
+            'odometer_reading' => '1005.0',
+        ])->assertCreated()->assertJsonPath('data.diesel_entry.rate_overridden', true);
 
         $this->asOwnerJson($ctx, 'POST', '/api/v1/diesel-entries', [
             'vehicle_id' => $ctx['vehicle']->id,

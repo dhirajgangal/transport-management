@@ -1,5 +1,35 @@
 # API Progress Tracker
 
+## 2026-12-08 — UAT-020 trip save failure and field errors
+
+- Contract 0.23.37, no migration. Local and uncommitted.
+- `php artisan test` (`transportpro_testing`): 495 of 495 passed, 6,726 assertions. Pint passed, PHPStan 0 errors.
+- Mobile: Jest 566 of 566, TypeScript and ESLint passed.
+- Android emulator development build against local API 8000 (QA company). Physical vivo not connected; the installed APK was not run.
+
+## 2026-12-08 — UAT-018 dashboard entitlements, exact diesel amount, activity log (ADR-082, ADR-083)
+
+- Contract 0.23.36, additive migration `2026_12_08_140000`, applied to local `transportpro`. Local and uncommitted, waiting for approval.
+- `php artisan test` (`transportpro_testing`): 492 of 492 passed, 6,663 assertions. Pint passed, PHPStan 0 errors.
+- Mobile: Jest 560 of 560, TypeScript and ESLint passed. Super Admin: TypeScript, ESLint, 71 unit tests and build passed; Playwright not run (no screen change).
+- Android emulator development build against local API 8000. The physical vivo was not connected. Real email delivery not verified.
+
+## 2026-12-08 — UAT-017 unified six-digit PIN and owner email recovery (ADR-081)
+
+- Contract 0.23.35, one additive migration `2026_12_08_130000`, applied to local `transportpro`. Local and uncommitted, waiting for approval. Rollout and mail settings: `AUTH_MIGRATION.md`.
+- `php artisan test` (`transportpro_testing`): 486 of 486 passed, 6,502 assertions, including `UnifiedPinPolicyTest` (9). Pint passed, PHPStan 0 errors.
+- Mobile: Jest 551 of 551, TypeScript and ESLint passed. Super Admin: TypeScript passed against the regenerated contract.
+- Physical vivo V2521 (Expo Go) against local API 8000, with new QA company `QAUAT017A`. Email was captured by a local mail catcher; real delivery is not verified. iOS, emulator, offline and the client's old APK were not run.
+
+## 2026-12-08 — Client UAT and mobile simplification (ADR-076, ADR-077)
+
+- Contract 0.23.34, migrations `2026_12_08_100000`, `110000`, `120000`. Local and uncommitted, waiting for approval. Checklist: `MOBILE_UX_IMPROVEMENT.md`; client items: `CLIENT_UAT_FEEDBACK.md`.
+- Final round (posted diesel correction, PIN keys and per-phone lock): `composer test` (`transportpro_testing`): 467 of 467 passed, 6,128 assertions, including `PostedDieselCorrectionTest` (5) and two new `PinSignInTest` cases. `composer lint` passed, `composer analyse` 0 errors.
+- Mobile: Jest 546 of 546, TypeScript and ESLint passed.
+- UAT-013 (pump without rate, bill rate suggestion): `composer test` 470 of 470 passed, 6,180 assertions, including `PumpWithoutRateDieselTest` (3); `composer lint` passed, `composer analyse` 0 errors. Emulator, and the physical vivo V2521 in Expo Go as the QA owner.
+- Android emulator development build against local API 8000 (`QA-FREE-ACCESS`). The physical phone was connected but locked and was not used.
+- Consolidated final round (UAT-014 one login per driver, ADR-080; no rate reason; offline correction): `composer test` 477 of 477 passed, 6,273 assertions, including `UnifiedAppLoginTest` (5) and `PumpWithoutRateDieselTest` (5); `composer lint` passed; `composer analyse` 0 errors; OpenAPI contract tests passed. No migration. Mobile: Jest 550 of 550 (new: used-key test, PIN pair, offline correction), TypeScript and ESLint passed. Android emulator development build as QA office staff, English, Gujarati, Hindi, Gujarati dark at 1.3× text. Later on 8 December the physical vivo V2521 (Expo Go, about 384dp) was connected: driver created with app login (mismatched PIN refused first), Change PIN, Disable and Enable; that driver then signed in on the phone with the PIN; QA office staff signed in with PIN and saw the posted diesel read-only; owner saved a bill at ₹94.25 against a pump rate of ₹92.50 with no reason asked (pump rate unchanged) and saw the ₹5,001 note; Gujarati and Hindi, and both in dark mode at 1.3× text. Offline correction is not possible in Expo Go (emulator only). The client's installed APK was not run; compatibility was checked by API tests that send the installed app's requests.
+
 ## 2026-12-07 — Subscription features enforced by the API (ADR-075)
 
 - Contract 0.23.33, no migration. `FeatureAccessRules` applied to company routes and offline push; mobile hides or covers unavailable actions; Super Admin shows each feature as Enabled, Disabled, Planned or Test only; offline trips show their trip number.

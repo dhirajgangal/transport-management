@@ -5,6 +5,7 @@ namespace App\Domain\Fleet\Services;
 use App\Domain\Fleet\Enums\OdometerSource;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleOdometerLog;
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -66,13 +67,15 @@ final class OdometerService
 
             if (! $isCorrection) {
                 if ($previous !== null && (float) $normalized < (float) $previous->reading) {
-                    throw new InvalidArgumentException(
+                    throw new CodedInvalidArgumentException(
+                        'odometer_too_low',
                         'Odometer reading cannot be less than the previous chronological reading.',
                     );
                 }
 
                 if ($next !== null && (float) $normalized > (float) $next->reading) {
-                    throw new InvalidArgumentException(
+                    throw new CodedInvalidArgumentException(
+                        'odometer_too_high',
                         'Odometer reading cannot exceed the next chronological reading.',
                     );
                 }

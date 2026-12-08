@@ -12,6 +12,8 @@ export type EntryValues = {
   pumpId: string;
   categoryId: string;
   litres: string;
+  /** The rate on the bill; asked only for a pump with no rate on file. */
+  rate?: string;
   odometer: string;
   amount: string;
   date: string;
@@ -114,6 +116,10 @@ export function buildEntry(action: OfflineAction, values: EntryValues, trips: Tr
       filled_at: now.toISOString(),
       filled_on: v('date'),
     };
+    if (values.rate !== undefined && values.rate.trim() !== '') {
+      if (!money.test(values.rate.trim()) || Number(values.rate) <= 0) return { problem: 'sync.invalidNumber' };
+      payload.rate_per_litre = values.rate.trim();
+    }
     if (trip) Object.assign(payload, tripReference(trip));
     optional(payload, 'notes', v('notes'));
     return { type: 'diesel.create', payload, dependsOn };

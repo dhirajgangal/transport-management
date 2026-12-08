@@ -2,7 +2,9 @@
 
 namespace App\Domain\Shared\Support;
 
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use Illuminate\Http\JsonResponse;
+use InvalidArgumentException;
 
 final class ApiResponse
 {
@@ -22,6 +24,19 @@ final class ApiResponse
         }
 
         return response()->json($payload, $status);
+    }
+
+    /** A refused input: its own code when it has one, and the field it belongs under. */
+    public static function refused(InvalidArgumentException $e): JsonResponse
+    {
+        $coded = $e instanceof CodedInvalidArgumentException ? $e : null;
+
+        return self::error(
+            $coded->errorCode ?? 'validation_error',
+            $e->getMessage(),
+            422,
+            $coded?->field !== null ? [$coded->field => [$e->getMessage()]] : [],
+        );
     }
 
     /**

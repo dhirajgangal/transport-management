@@ -2,10 +2,13 @@
 
 namespace App\Domain\Sync\Services;
 
+use App\Domain\Accounting\Models\VehicleFixedExpense;
+use App\Domain\Fleet\Models\VehicleOdometerLog;
 use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\SaaS\Exceptions\SaaSException as SaaSEntitlementException;
 use App\Domain\SaaS\Services\EntitlementService;
 use App\Domain\SaaS\Support\FeatureAccessRules;
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Sync\Enums\SyncOperationStatus;
 use App\Domain\Sync\Enums\SyncOperationType;
@@ -15,7 +18,10 @@ use App\Domain\Sync\Models\SyncDevice;
 use App\Domain\Sync\Models\SyncOperation;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
+use App\Domain\Trips\Models\Trip;
+use App\Domain\Trips\Models\TripAdvance;
 use App\Domain\Trips\Models\TripExpense;
+use App\Domain\Trips\Models\TripLoad;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -272,6 +278,7 @@ final class SyncPushService
                     'entity_type' => $applied['entity_type'],
                     'processed_at' => now(),
                 ])->save();
+                $this->recordActivity($type, $actor, $companyId, (int) $applied['server_entity_id']);
 
                 return [
                     'operation_uuid' => $uuid,
@@ -291,6 +298,7 @@ final class SyncPushService
                     $caught instanceof SyncException => $caught,
                     $caught instanceof DomainConflictException => new SyncException($caught->getMessage(), $caught->errorCode, $caught->status()),
                     $caught instanceof ModelNotFoundException => new SyncException('A record this entry refers to was not found.', 'sync_reference_missing', 422),
+                    $caught instanceof CodedInvalidArgumentException => new SyncException($caught->getMessage(), $caught->errorCode, 422),
                     default => new SyncException($caught->getMessage(), 'sync_validation_failed', 422),
                 };
                 $status = in_array($e->errorCode, [
@@ -396,5 +404,24 @@ final class SyncPushService
             'result' => ['message' => $message],
             'replayed' => false,
         ];
+    }
+
+    /** An entry made without a connection appears in the company's history like any other, under who made it. */
+    private function recordActivity(SyncOperationType $type, User $actor, int $companyId, int $id): void
+    {
+        [$action, $model] = match ($type) {
+            SyncOperationType::TripCreate => ['trip.created', Trip::class],
+            SyncOperationType::TripStart => ['trip.start', Trip::class],
+            SyncOperationType::TripComplete => ['trip.complete', Trip::class],
+            SyncOperationType::TripCancel => ['trip.cancelled', Trip::class],
+            SyncOperationType::TripLoadCreate => ['trip_load.created', TripLoad::class],
+            SyncOperationType::DieselCreate => ['diesel.created', DieselEntry::class],
+            SyncOperationType::TripExpenseCreate => ['trip_expense.created', TripExpense::class],
+            SyncOperationType::VehicleExpenseEnter => ['vehicle_fixed_expense.entered', VehicleFixedExpense::class],
+            SyncOperationType::OdometerCreate => ['odometer.recorded', VehicleOdometerLog::class],
+            SyncOperationType::TripAdvanceCreate => ['trip.advance_created', TripAdvance::class],
+        };
+        $record = $model::query()->find($id);
+        $this->auditLogger->log($action, $actor, $companyId, $record, ['via' => 'offline']);
     }
 }

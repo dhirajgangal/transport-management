@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
+use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Fuel\Enums\DieselPaymentMode;
 use App\Domain\Fuel\Models\DieselEntry;
 use App\Domain\Fuel\Services\DieselEntryService;
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Services\AuditLogger;
@@ -49,7 +52,7 @@ class DieselEntryController extends Controller
             $query->where('vehicle_id', $request->integer('vehicle_id'));
         }
 
-        $paginator = $query->orderByDesc('id')->paginate(min(100, max(1, $request->integer('per_page', 20))));
+        $paginator = $query->with(['trip:id,trip_number', 'payable'])->orderByDesc('filled_on')->orderByDesc('id')->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
             'diesel_entries' => DieselEntryResource::collection($paginator->items())->resolve(),
@@ -68,7 +71,7 @@ class DieselEntryController extends Controller
             try {
                 $entry = $this->dieselService->create($data, $request->user());
             } catch (InvalidArgumentException $e) {
-                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+                return ApiResponse::error($e instanceof CodedInvalidArgumentException ? $e->errorCode : 'validation_error', $e->getMessage(), 422);
             }
 
             $this->auditLogger->log('diesel.created', $request->user(), $entry->company_id, $entry);
@@ -112,14 +115,23 @@ class DieselEntryController extends Controller
         }
 
         $data = $this->validatedPayload($request, partial: true);
+        $before = $entry->getAttributes();
 
         try {
             $updated = $this->dieselService->update($entry, $data, $request->user());
+        } catch (AccountingException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
         } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            return ApiResponse::error($e instanceof CodedInvalidArgumentException ? $e->errorCode : 'validation_error', $e->getMessage(), 422);
         }
 
-        $this->auditLogger->log('diesel.updated', $request->user(), $updated->company_id, $updated);
+        $this->auditLogger->log('diesel.updated', $request->user(), $updated->company_id, $updated, AuditLogger::changes(
+            $before,
+            $updated->getAttributes(),
+            ['filled_on', 'litres', 'rate_per_litre', 'amount', 'payment_mode', 'odometer_reading', 'fuel_pump_id', 'trip_id', 'notes'],
+        ));
 
         return ApiResponse::success([
             'diesel_entry' => (new DieselEntryResource($updated))->resolve(),
@@ -173,7 +185,8 @@ class DieselEntryController extends Controller
             'fuel_pump_id' => [...$req, 'integer'],
             'filled_on' => ['nullable', 'date'],
             'filled_at' => ['nullable', 'date'],
-            'litres' => [...$req, 'string'],
+            'litres' => $partial ? ['sometimes', 'string'] : ['required_without:bill_amount', 'string'],
+            'bill_amount' => ['nullable', 'string', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
             'rate_per_litre' => ['nullable', 'string'],
             'rate_override_reason' => ['nullable', 'string', 'max:500'],
             'odometer_reading' => [...$req, 'numeric', 'min:0'],
@@ -184,6 +197,7 @@ class DieselEntryController extends Controller
             'receipt_attachment_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:500'],
             'correction_reason' => ['nullable', 'string', 'max:500'],
+            'save_rate_to_pump' => ['nullable', 'boolean'],
         ]);
     }
 

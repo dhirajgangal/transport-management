@@ -1,5 +1,40 @@
 # API Changelog
 
+## 0.23.37 — 8 December 2026 (UAT-020: trip save refusals)
+
+- Trips, trip loads, freight quote and offline trip/load sync read amounts and quantities typed with Indian or western grouping commas, a ₹ sign, spaces, a trailing dot, or Gujarati or Hindi digits. Unclear forms such as `12,5` are still refused.
+- Trip and load refusals now carry `error.details.<field>`. New codes: `driver_not_linked`, `vehicle_inactive`, `driver_inactive`, `choice_missing`, `freight_inputs_missing`; `assignment_conflict` when the vehicle or driver is linked to someone else (all 422; before: `validation_error` without a field). A chosen record from another company or deleted is refused as `choice_missing` instead of being stored or answering 404. Offline trip creation refused for these is `rejected` with the code, not `conflict`.
+- No new required field. Requests from the installed app are accepted as before. No migration.
+
+## 0.23.36 — 8 December 2026
+
+- Diesel create and update accept `bill_amount` (stored exactly); entries return `entry_basis`. Additive migration `2026_12_08_140000`.
+- New: `GET /activity?subject=&subject_id=&page=` (owners, `company.activity.read`). `diesel.updated` events now keep old and new values; offline-applied entries are logged.
+
+## 0.23.35 — 8 December 2026 (UAT-017: mobile number + 6-digit PIN for everyone)
+
+- `POST /auth/mobile/pin-login` now serves owners too, takes 6 digits (4 only for PINs not yet replaced) and `email_code`; it may answer `verify_device`.
+- New: `POST /auth/mobile/pin/forgot`, `POST /me/pin/email-code`, `POST /me/pin`, `POST /me/recovery-email`, `POST /me/recovery-email/confirm`; web page `/account/pin`.
+- `POST /auth/register-company` accepts `pin` + `pin_confirmation` instead of `password`.
+- Staff and driver PINs must be 6 digits. `DELETE .../pin` turns app login off for that company (PIN and old password refused). Driver and team rows add `login_state`.
+- Owner changes (`POST /memberships/invite` role owner, `PATCH|DELETE /memberships/{id}`) need `current_pin` when the caller has a PIN. An owner invite with email and mobile needs no password and sends a set-up link.
+- `POST /auth/mobile/login` answers 422 `pin_required` once all of a person's memberships use a PIN. Sign-in and `GET /me` add `has_pin`, `pin_setup_required`.
+- Migration `2026_12_08_130000` (additive), applied to `transportpro`. Email must be configured: see `docs/AUTH_MIGRATION.md`.
+
+## 0.23.34 — 8 December 2026 (client UAT: diesel, corrections, PIN sign-in)
+
+- New: `POST /auth/mobile/pin-login` (mobile + 4-digit PIN, office staff and drivers), `POST|DELETE /memberships/{membership}/pin`, `POST|DELETE /drivers/{driver}/pin`. `POST /memberships` accepts `pin`; `password` is not needed with it. Sign-in and `GET /me` add `pin_session`.
+- Diesel: `GET .../applicable-rate` accepts `date`; create and update accept `save_rate_to_pump` (needs `masters.manage`). A back-dated entry takes that day's rate. An edit keeps the stored rate unless the pump or rate changes.
+- Diesel: a posted entry is corrected by `PATCH /diesel-entries/{id}` with `correction_reason`, for callers with `accounting.reverse` or `accounting.manage`. The original journal is reversed, one `diesel_entry_correction` journal is posted and the pump payable is updated; `diesel_entry_corrections` keeps before and after. Others get 422 `diesel_posted`. Also 422 `correction_reason_required`, `diesel_posted_mode` (cash↔credit), `diesel_correction_paid` (below the paid amount, or pump change on a paid bill), `period_locked`. `POST /journal-entries/{id}/reverse` refuses diesel journals with 422 `use_diesel_correction`. A driver cannot edit a verified entry (422 `diesel_verified`). New codes `rate_missing`, `rate_reason_required`, `odometer_too_low`, `odometer_too_high`.
+- Diesel lists are ordered by entry date. Diesel and trip expense rows add `trip_number`; diesel rows add `posted` and expense rows `locked`. The diesel report adds a trip column.
+- `PATCH /trips/{trip}` accepts `odometer_start` and `odometer_end` corrections before verification.
+- Fixed: invalid `compensation_type` on salary history now answers 422, not 500; the first load of a new trip keeps its place ids and names.
+- Final UAT round: `POST /drivers` and `PATCH /drivers/{id}` accept `pin` and `pin_confirmation` to switch on app login in the same request (one login per mobile number, reused when it exists). A changed mobile number moves the login and ends its sessions; 422 `login_mobile_shared` or `mobile_in_use` when it cannot. Driver resources add `login_mobile`. `POST /drivers/{id}/pin`, `POST /memberships/{id}/pin` and `POST /memberships` accept an optional `pin_confirmation`. Sending a PIN needs driver-access management.
+- Final UAT round: a diesel rate that differs from the pump rate no longer needs `rate_override_reason` (still accepted and kept); `rate_reason_required` is no longer returned on create. Offline diesel may carry `rate_per_litre`. Offline refusals now carry the specific code (`odometer_too_low`, `rate_missing`, …) instead of `sync_validation_failed`.
+- `GET /fuel-pumps/{id}/applicable-rate?date=` adds `last_paid` (`rate_per_litre`, `filled_on`): the rate on the latest bill at that pump on or before the date, when the pump has no rate for it. Verified bills and bills not entered by a driver only. A suggestion; pump rate history is unchanged. A pump may be created without `current_diesel_rate` (it already could); the mobile form no longer asks for it.
+- PIN: wrong tries from a phone that signed in before no longer lock that phone; other phones share the number's lock. PINs carry a key id (`PIN_KEYS`, `PIN_KEY_ID`); PINs set before survive an `APP_KEY` change through `APP_PREVIOUS_KEYS` and move to the current PIN key at the next sign-in. `php artisan pin:keys` lists PINs per key.
+- Migrations `2026_12_08_100000`, `110000` (diesel corrections) and `120000` (PIN key id, known devices), all additive. Applied to `transportpro`. Run them before serving this code.
+
 ## 0.23.33 — 7 December 2026 (subscription features enforced by the API)
 
 - Behaviour change: company routes now answer 403 `subscription_feature_denied` (`details.feature_code`, `details.feature_codes`) when the plan holds none of the features that open them. Applies to paid, trial, complimentary and lifetime access. Reading existing records and finishing them stays open; report endpoints need `reports` (ledger lists also open with their ledger), export create and download need `exports`.

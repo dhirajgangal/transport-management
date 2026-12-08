@@ -2,6 +2,7 @@
 
 namespace App\Domain\Trips\Services;
 
+use App\Domain\Shared\Exceptions\CodedInvalidArgumentException;
 use App\Domain\Shared\Support\Money;
 use App\Domain\Trips\Enums\FreightBasis;
 use InvalidArgumentException;
@@ -41,7 +42,7 @@ final class FreightQuoteService
     {
         $freightAmount = $input['freight_amount'] ?? null;
         if ($freightAmount === null || $freightAmount === '') {
-            throw new InvalidArgumentException('freight_amount is required for fixed freight basis.');
+            throw new CodedInvalidArgumentException('freight_inputs_missing', 'freight_amount is required for fixed freight basis.', 'freight_amount');
         }
 
         $amount = Money::normalize((string) $freightAmount);
@@ -60,7 +61,7 @@ final class FreightQuoteService
     private function quantityRate(array $input): array
     {
         if (empty($input['quantity']) || empty($input['rate'])) {
-            throw new InvalidArgumentException('quantity and rate are required for quantity_rate freight basis.');
+            throw new CodedInvalidArgumentException('freight_inputs_missing', 'quantity and rate are required for quantity_rate freight basis.', empty($input['quantity']) ? 'quantity' : 'rate');
         }
 
         $quantity = Money::normalizeQuantity((string) $input['quantity'], 3);
@@ -81,7 +82,7 @@ final class FreightQuoteService
     private function distanceRate(array $input): array
     {
         if (empty($input['distance_km']) || empty($input['rate'])) {
-            throw new InvalidArgumentException('distance_km and rate are required for distance_rate freight basis.');
+            throw new CodedInvalidArgumentException('freight_inputs_missing', 'distance_km and rate are required for distance_rate freight basis.', empty($input['distance_km']) ? 'distance_km' : 'rate');
         }
 
         $distance = number_format((float) $input['distance_km'], 1, '.', '');

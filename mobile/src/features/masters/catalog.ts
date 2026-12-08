@@ -15,6 +15,8 @@ export type FieldDef = {
   decimal?: boolean;
   options?: { value: string; labelKey: string }[];
   optionsFrom?: 'vehicle_types' | 'drivers' | 'locations' | 'partners';
+  /** Shown only while another field holds this value. */
+  showWhen?: { key: string; value: string };
 };
 
 export type MasterDefinition = {
@@ -36,6 +38,10 @@ export type MasterDefinition = {
   searchable?: boolean;
   filters: { value: string; labelKey: string }[];
   fields: FieldDef[];
+  /** A long form is split into these; fields keep their order inside each step. */
+  steps?: { titleKey: string; keys: string[] }[];
+  /** A short form keeps these optional fields folded under "More details" instead of using steps. */
+  more?: string[];
   title: (row: Record<string, unknown>) => string;
   subtitle: (row: Record<string, unknown>) => string;
 };
@@ -83,6 +89,11 @@ export const vehicleMaster: MasterDefinition = {
   filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'registration_number'),
   subtitle: (row) => [nested(row, 'vehicle_type', 'name'), nested(row, 'assigned_driver', 'name')].filter(Boolean).join(' • '),
+  steps: [
+    { titleKey: 'steps.basic', keys: ['registration_number', 'ownership_type', 'vehicle_type_id', 'rented_owner_name', 'rented_owner_mobile', 'rented_owner_address'] },
+    { titleKey: 'steps.details', keys: ['model', 'opening_odometer', 'assign_driver_id', 'brand', 'manufacturing_year', 'loading_capacity', 'capacity_unit', 'fuel_type'] },
+    { titleKey: 'steps.documents', keys: ['insurance_provider', 'insurance_policy_number', 'insurance_expires_on', 'fitness_certificate_number', 'fitness_expires_on', 'permit_number', 'permit_expires_on', 'puc_number', 'puc_expires_on', 'notes', 'status'] },
+  ],
   fields: [
     { key: 'registration_number', labelKey: 'masters.registration', required: true },
     { key: 'ownership_type', labelKey: 'masters.ownership', required: true, options: [
@@ -98,18 +109,18 @@ export const vehicleMaster: MasterDefinition = {
     { key: 'loading_capacity', labelKey: 'masters.capacity', decimal: true, when: 'edit' },
     { key: 'capacity_unit', labelKey: 'masters.unit', when: 'edit' },
     { key: 'fuel_type', labelKey: 'masters.fuelType', when: 'edit' },
-    { key: 'rented_owner_name', labelKey: 'masters.rentedOwnerName', when: 'edit' },
-    { key: 'rented_owner_mobile', labelKey: 'masters.rentedOwnerMobile', when: 'edit' },
-    { key: 'rented_owner_address', labelKey: 'masters.rentedOwnerAddress', when: 'edit' },
-    { key: 'insurance_provider', labelKey: 'masters.insuranceProvider', when: 'edit' },
-    { key: 'insurance_policy_number', labelKey: 'masters.policyNumber', when: 'edit' },
-    { key: 'insurance_expires_on', labelKey: 'masters.insurance', when: 'edit' },
-    { key: 'fitness_certificate_number', labelKey: 'masters.fitnessNumber', when: 'edit' },
-    { key: 'fitness_expires_on', labelKey: 'masters.fitness', when: 'edit' },
-    { key: 'permit_number', labelKey: 'masters.permitNumber', when: 'edit' },
-    { key: 'permit_expires_on', labelKey: 'masters.permit', when: 'edit' },
-    { key: 'puc_number', labelKey: 'masters.pucNumber', when: 'edit' },
-    { key: 'puc_expires_on', labelKey: 'masters.puc', when: 'edit' },
+    { key: 'rented_owner_name', labelKey: 'masters.rentedOwnerName', showWhen: { key: 'ownership_type', value: 'rented' } },
+    { key: 'rented_owner_mobile', labelKey: 'masters.rentedOwnerMobile', showWhen: { key: 'ownership_type', value: 'rented' } },
+    { key: 'rented_owner_address', labelKey: 'masters.rentedOwnerAddress', showWhen: { key: 'ownership_type', value: 'rented' } },
+    { key: 'insurance_provider', labelKey: 'masters.insuranceProvider' },
+    { key: 'insurance_policy_number', labelKey: 'masters.policyNumber' },
+    { key: 'insurance_expires_on', labelKey: 'masters.insurance' },
+    { key: 'fitness_certificate_number', labelKey: 'masters.fitnessNumber' },
+    { key: 'fitness_expires_on', labelKey: 'masters.fitness' },
+    { key: 'permit_number', labelKey: 'masters.permitNumber' },
+    { key: 'permit_expires_on', labelKey: 'masters.permit' },
+    { key: 'puc_number', labelKey: 'masters.pucNumber' },
+    { key: 'puc_expires_on', labelKey: 'masters.puc' },
     { key: 'notes', labelKey: 'masters.notes', when: 'edit' },
     { key: 'status', labelKey: 'masters.active', when: 'edit', options: statusOptions },
   ],
@@ -138,6 +149,11 @@ export const driverMaster: MasterDefinition = {
   ],
   title: (row) => text(row, 'name'),
   subtitle: (row) => [text(row, 'mobile'), nested(row, 'assigned_vehicle', 'registration_number')].filter(Boolean).join(' • '),
+  steps: [
+    { titleKey: 'steps.basic', keys: ['name', 'mobile'] },
+    { titleKey: 'steps.pay', keys: ['compensation_type', 'salary_type', 'salary_amount'] },
+    { titleKey: 'steps.licence', keys: ['licence_number', 'licence_type', 'licence_issued_on', 'licence_expires_on', 'joined_on', 'emergency_contact_name', 'emergency_contact_mobile', 'address', 'employment_status', 'notes'] },
+  ],
   fields: [
     { key: 'name', labelKey: 'masters.name', required: true },
     { key: 'mobile', labelKey: 'masters.mobile', required: true },
@@ -188,6 +204,11 @@ export const partyMaster: MasterDefinition = {
   filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'city') || text(row, 'mobile'),
+  steps: [
+    { titleKey: 'steps.nameContact', keys: ['name', 'contact_person', 'mobile', 'email'] },
+    { titleKey: 'steps.addressGst', keys: ['billing_address', 'city', 'state', 'pin_code', 'gstin'] },
+    { titleKey: 'steps.money', keys: ['credit_limit', 'opening_balance', 'opening_balance_type', 'opening_balance_date', 'payment_terms_days', 'notes', 'status'] },
+  ],
   fields: [
     { key: 'name', labelKey: 'masters.name', required: true },
     { key: 'contact_person', labelKey: 'masters.contact' },
@@ -229,16 +250,17 @@ export const pumpMaster: MasterDefinition = {
   filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'city'),
+  // One short screen. Diesel prices change often, so the rate is asked on each diesel bill, not here (UAT-013).
+  more: ['contact_person', 'address', 'state', 'pin_code', 'location_id', 'credit_limit', 'opening_payable_balance', 'opening_balance_date', 'payment_terms_days', 'notes'],
   fields: [
     { key: 'name', labelKey: 'masters.name', required: true },
-    { key: 'contact_person', labelKey: 'masters.contact' },
+    { key: 'city', labelKey: 'masters.villageCity' },
     { key: 'mobile', labelKey: 'masters.mobile' },
-    { key: 'city', labelKey: 'masters.city' },
+    { key: 'contact_person', labelKey: 'masters.contact' },
     { key: 'address', labelKey: 'masters.address' },
     { key: 'state', labelKey: 'masters.state' },
     { key: 'pin_code', labelKey: 'masters.pin' },
     { key: 'location_id', labelKey: 'masters.locationsTitle', optionsFrom: 'locations' },
-    { key: 'current_diesel_rate', labelKey: 'masters.rate', decimal: true, when: 'create' },
     { key: 'credit_limit', labelKey: 'masters.creditLimit', decimal: true, restricted: true },
     { key: 'opening_payable_balance', labelKey: 'masters.payable', decimal: true, restricted: true, keep: true },
     { key: 'opening_balance_date', labelKey: 'masters.balanceDate', restricted: true },
@@ -266,6 +288,10 @@ export const partnerMaster: MasterDefinition = {
   filters: [...statusFilters, archivedFilter],
   title: (row) => text(row, 'name'),
   subtitle: (row) => text(row, 'partner_type'),
+  steps: [
+    { titleKey: 'steps.basic', keys: ['name', 'partner_type', 'mobile'] },
+    { titleKey: 'steps.more', keys: ['email', 'address', 'joined_on', 'notes', 'status'] },
+  ],
   fields: [
     { key: 'name', labelKey: 'masters.name', required: true },
     { key: 'partner_type', labelKey: 'masters.partnerType', options: [

@@ -13,10 +13,13 @@ import { ErrorState } from '@/components/ErrorState';
 import { FilterBar } from '@/components/FilterBar';
 import { ListGroup, ListItem } from '@/components/ListItem';
 import { PermissionDeniedState } from '@/components/PermissionDeniedState';
+import { PinInput } from '@/components/PinInput';
 import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { showSuccess } from '@/components/Toast';
+import { pinProblem } from '@/features/auth/pin';
 import { masterMutationBlocked } from '@/features/masters/contract';
+import { AppLoginCard } from '@/features/team/AppLogin';
 import { readClassified } from '@/features/operations/operationsApi';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -26,7 +29,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const ROLES = ['owner', 'office_staff', 'driver'] as const;
 type Role = (typeof ROLES)[number];
-type Member = { id: number; name: string | null; email: string | null; mobile: string | null; role: Role; status: 'active' | 'invited' | 'suspended'; is_self: boolean };
+type Member = { id: number; name: string | null; email: string | null; mobile: string | null; role: Role; status: 'active' | 'invited' | 'suspended'; is_self: boolean; has_pin?: boolean; login_state?: string };
 
 /** Owners see and manage every member; others see their own access and what each role may do. */
 export function TeamScreen() {
@@ -42,6 +45,11 @@ export function TeamScreen() {
   const [nextRole, setNextRole] = useState<Role>('driver');
   const [confirm, setConfirm] = useState<'role' | 'revoke' | null>(null);
   const [notice, setNotice] = useState('');
+  const [myPin, setMyPin] = useState('');
+  const hasPin = useSessionStore((state) => state.hasPin);
+  // Changing who owns the company asks for the owner's PIN again.
+  const needsPin = hasPin && (chosen?.role === 'owner' || nextRole === 'owner');
+  const proof = needsPin ? { current_pin: myPin } : {};
   const membersKey = tenantKey({ userId, companyId }, 'team');
   const members = useQuery({
     queryKey: membersKey,
@@ -51,8 +59,8 @@ export function TeamScreen() {
   });
   const change = useMutation({
     mutationFn: (action: 'role' | 'revoke') => action === 'role'
-      ? api.request({ method: 'PATCH', path: `/memberships/${chosen?.id}`, body: { role: nextRole } })
-      : api.request({ method: 'DELETE', path: `/memberships/${chosen?.id}` }),
+      ? api.request({ method: 'PATCH', path: `/memberships/${chosen?.id}`, body: { role: nextRole, ...proof } })
+      : api.request({ method: 'DELETE', path: `/memberships/${chosen?.id}`, ...(needsPin ? { body: proof } : {}) }),
     onSuccess: async (_data, action) => {
       setChosen(null);
       showSuccess(t(action === 'role' ? 'team.roleSaved' : 'team.revoked'));
@@ -66,12 +74,18 @@ export function TeamScreen() {
   const open = (member: Member) => {
     change.reset();
     setNotice('');
+    setMyPin('');
     setNextRole(member.role);
     setChosen(member);
   };
   const ask = (action: 'role' | 'revoke') => {
     if (masterMutationBlocked(online)) {
       setNotice(t('masters.offline'));
+      return;
+    }
+    const problem = needsPin ? pinProblem(myPin) : null;
+    if (problem) {
+      setNotice(t(problem));
       return;
     }
     setNotice('');
@@ -129,10 +143,24 @@ export function TeamScreen() {
         }
       >
         <AppText weight="semibold">{chosen?.name}</AppText>
-        <AppText muted>{chosen?.email ?? chosen?.mobile}</AppText>
+        <AppText muted>{chosen?.mobile ?? chosen?.email}</AppText>
+        {chosen && chosen.role !== 'owner' && chosen.status === 'active' ? (
+          <AppLoginCard
+            key={chosen.id}
+            path={`/memberships/${chosen.id}/pin`}
+            state={chosen.login_state ?? (chosen.has_pin ? 'pin' : 'legacy')}
+            mobile={chosen.mobile ?? ''}
+            onChanged={async () => {
+              setChosen(null);
+              await client.invalidateQueries({ queryKey: membersKey });
+            }}
+          />
+        ) : null}
         <AppText variant="label">{t('team.role')}</AppText>
         <FilterBar value={nextRole} onChange={(value) => setNextRole(value as Role)} options={ROLES.map((id) => ({ id, label: t(`team.role_${id}`) }))} />
         <AppText muted>{t(`team.about_${nextRole}`)}</AppText>
+        {chosen?.role === 'owner' ? <AppText muted>{t('team.ownerOwnPin')}</AppText> : null}
+        {needsPin ? <PinInput label={t('account.myPin')} value={myPin} onChangeText={setMyPin} /> : null}
         <ConfirmationDialog
           visible={confirm !== null}
           title={t(confirm === 'revoke' ? 'team.revoke' : 'team.saveRole')}

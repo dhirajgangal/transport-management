@@ -281,6 +281,7 @@ final class ReportTableService
     {
         $vehicles = DB::table('vehicles')->where('company_id', $companyId)->pluck('registration_number', 'id');
         $pumps = DB::table('fuel_pumps')->where('company_id', $companyId)->pluck('name', 'id');
+        $trips = DB::table('trips')->where('company_id', $companyId)->pluck('trip_number', 'id');
         $rows = DieselEntry::query()->where('company_id', $companyId)
             ->whereDate('filled_on', '>=', $from)->whereDate('filled_on', '<=', $to)
             ->when($f['vehicle_id'] ?? null, fn ($q, $id) => $q->where('vehicle_id', $id))
@@ -289,6 +290,7 @@ final class ReportTableService
             ->map(fn (DieselEntry $d): array => [
                 'date' => DateValue::toDateString($d->filled_on),
                 'vehicle' => (string) ($vehicles[$d->vehicle_id] ?? ''),
+                'trip' => (string) ($trips[$d->trip_id] ?? ''),
                 'pump' => (string) ($pumps[$d->fuel_pump_id] ?? ''),
                 'payment' => EnumValue::toString($d->payment_mode) ?? '',
                 'litres' => (string) $d->litres,
@@ -298,7 +300,7 @@ final class ReportTableService
         $rows = $this->search($rows, $f);
 
         return [
-            'columns' => $this->columns('date:date vehicle:text pump:text payment:code litres:number rate:number amount:money'),
+            'columns' => $this->columns('date:date vehicle:text trip:text pump:text payment:code litres:number rate:number amount:money'),
             'rows' => $rows,
             'summary' => [
                 $this->count('entries', $rows),

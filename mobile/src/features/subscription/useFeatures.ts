@@ -27,6 +27,8 @@ export function useFeatures() {
   const held = heldFeatures(current.data ?? saved);
   return {
     held,
+    /** False only until the first answer: a screen waits before asking for something restricted. */
+    ready: current.isFetched || saved !== undefined,
     has: (...codes: string[]) => holdsAny(held, codes),
     allows: (path: string) => screenAllowed(held, path),
   };

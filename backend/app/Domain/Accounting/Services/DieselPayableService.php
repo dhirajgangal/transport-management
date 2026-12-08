@@ -3,6 +3,7 @@
 namespace App\Domain\Accounting\Services;
 
 use App\Domain\Accounting\Exceptions\AccountingException;
+use App\Domain\Accounting\Models\JournalEntry;
 use App\Domain\Accounting\Models\Payable;
 use App\Domain\Accounting\Models\PaymentAccount;
 use App\Domain\Accounting\Support\CreditTerms;
@@ -52,30 +53,7 @@ final class DieselPayableService
                 : DieselPaymentMode::from((string) $locked->payment_mode);
 
             if ($mode === DieselPaymentMode::Credit) {
-                $journal = $this->poster->post([
-                    'company_id' => (int) $locked->company_id,
-                    'accounting_date' => $date,
-                    'source_type' => 'diesel_entry',
-                    'source_id' => (string) $locked->id,
-                    'purpose' => 'credit_purchase',
-                    'description' => 'Credit diesel purchase',
-                    'lines' => [
-                        [
-                            'account_code' => '5000',
-                            'debit' => $amount,
-                            'fuel_pump_id' => $locked->fuel_pump_id,
-                            'vehicle_id' => $locked->vehicle_id,
-                            'trip_id' => $locked->trip_id,
-                        ],
-                        [
-                            'account_code' => '2000',
-                            'credit' => $amount,
-                            'fuel_pump_id' => $locked->fuel_pump_id,
-                            'vehicle_id' => $locked->vehicle_id,
-                            'trip_id' => $locked->trip_id,
-                        ],
-                    ],
-                ], $actor);
+                $journal = $this->purchaseJournal($locked, 'diesel_entry', (string) $locked->id, null, $actor);
 
                 $payable = Payable::query()->create([
                     'company_id' => $locked->company_id,
@@ -112,31 +90,7 @@ final class DieselPayableService
                     ->whereKey($paymentAccountId)
                     ->firstOrFail();
 
-                $journal = $this->poster->post([
-                    'company_id' => (int) $locked->company_id,
-                    'accounting_date' => $date,
-                    'source_type' => 'diesel_entry',
-                    'source_id' => (string) $locked->id,
-                    'purpose' => 'cash_purchase',
-                    'description' => 'Cash diesel purchase',
-                    'lines' => [
-                        [
-                            'account_code' => '5000',
-                            'debit' => $amount,
-                            'fuel_pump_id' => $locked->fuel_pump_id,
-                            'vehicle_id' => $locked->vehicle_id,
-                            'trip_id' => $locked->trip_id,
-                        ],
-                        [
-                            'account_id' => $paymentAccount->gl_account_id,
-                            'credit' => $amount,
-                            'payment_account_id' => $paymentAccount->id,
-                            'fuel_pump_id' => $locked->fuel_pump_id,
-                            'vehicle_id' => $locked->vehicle_id,
-                            'trip_id' => $locked->trip_id,
-                        ],
-                    ],
-                ], $actor);
+                $journal = $this->purchaseJournal($locked, 'diesel_entry', (string) $locked->id, $paymentAccount, $actor);
 
                 // History row — does not increase credit payable outstanding.
                 $payable = Payable::query()->create([
@@ -165,5 +119,32 @@ final class DieselPayableService
 
             return $payable;
         });
+    }
+
+    /**
+     * The journal of one diesel purchase: diesel expense against the pump payable (credit) or the
+     * paying account (cash). A correction posts the same journal under its own source.
+     */
+    public function purchaseJournal(DieselEntry $entry, string $sourceType, string $sourceId, ?PaymentAccount $paymentAccount, User $actor): JournalEntry
+    {
+        $amount = Money::toApiString($entry->amount);
+        $dimensions = [
+            'fuel_pump_id' => $entry->fuel_pump_id,
+            'vehicle_id' => $entry->vehicle_id,
+            'trip_id' => $entry->trip_id,
+        ];
+        $credit = $paymentAccount === null
+            ? ['account_code' => '2000', 'credit' => $amount] + $dimensions
+            : ['account_id' => $paymentAccount->gl_account_id, 'credit' => $amount, 'payment_account_id' => $paymentAccount->id] + $dimensions;
+
+        return $this->poster->post([
+            'company_id' => (int) $entry->company_id,
+            'accounting_date' => DateValue::toDateString($entry->filled_on) ?? BusinessDate::today(),
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'purpose' => $paymentAccount === null ? 'credit_purchase' : 'cash_purchase',
+            'description' => $paymentAccount === null ? 'Credit diesel purchase' : 'Cash diesel purchase',
+            'lines' => [['account_code' => '5000', 'debit' => $amount] + $dimensions, $credit],
+        ], $actor);
     }
 }

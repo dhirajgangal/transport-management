@@ -126,10 +126,16 @@ afterEach(async () => {
   appQueryClient.clear();
 });
 
+/** The new-trip form is filled in steps; this walks forward to the wanted one. */
+async function toStep(step: number) {
+  for (let index = 1; index < step; index += 1) await press('Next');
+}
+
 describe('create trip', () => {
   it('asks before saving an empty draft and sends nothing until confirmed', async () => {
     signIn('owner', owner);
     await show(<TripForm id={null} />);
+    await toStep(4);
     await press('Save');
     expect(screen.getByText('Save an empty draft?')).toBeOnTheScreen();
     expect(writes('/trips')).toHaveLength(0);
@@ -146,8 +152,10 @@ describe('create trip', () => {
     signIn('owner', owner);
     holdWrites = true;
     await show(<TripForm id={null} />);
+    await toStep(3);
     await fireEvent.changeText(screen.getByLabelText('Freight'), '1200');
     expect(mockGuard.armed).toBe(true);
+    await press('Next');
     await press('Save');
     await press('Save');
     await press('Save');
@@ -158,6 +166,7 @@ describe('create trip', () => {
   it('drops the unsaved-changes guard as soon as the identity changes', async () => {
     signIn('owner', owner);
     await show(<TripForm id={null} />);
+    await toStep(3);
     await fireEvent.changeText(screen.getByLabelText('Freight'), '1200');
     expect(mockGuard.armed).toBe(true);
     await act(async () => { transitionIdentity({ userId: 7, companyId: 9 }); });
@@ -176,7 +185,7 @@ describe('trip details', () => {
     signIn('owner', owner);
     holdWrites = true;
     await show(<TripDetail id={3} />);
-    await screen.findByText('Loads');
+    await screen.findByText('Overview');
     await press('Cancel trip');
     expect(writes('/trips/3/cancel')).toHaveLength(0);
     expect(screen.getByText('A cancelled trip cannot be edited.')).toBeOnTheScreen();
@@ -188,7 +197,7 @@ describe('trip details', () => {
   it('shows a driver no freight, party or driver name, and no cancel or verify', async () => {
     signIn('driver', driver);
     await show(<TripDetail id={3} />);
-    await screen.findByText('Loads');
+    await screen.findByText('Overview');
     expect(screen.queryByText(/2,500/)).toBeNull();
     expect(screen.queryByText(/1,500/)).toBeNull();
     expect(screen.queryByText('Sample Party')).toBeNull();
@@ -196,6 +205,7 @@ describe('trip details', () => {
     expect(screen.queryByText('Cancel trip')).toBeNull();
     expect(screen.queryByText('Record advance')).toBeNull();
     expect(screen.queryByText('Edit trip')).toBeNull();
+    expect(screen.queryByText('Advance & settlement')).toBeNull();
   });
 });
 
@@ -218,6 +228,9 @@ describe('dashboard', () => {
       expect(screen.getAllByRole('button', { name }).length).toBeGreaterThan(0);
     }
     expect(screen.getByText('Outstanding collection')).toBeOnTheScreen();
+    // Charts and secondary figures wait behind one button.
+    expect(screen.queryByText('Recognised monthly income')).toBeNull();
+    await press('Charts and more figures');
     expect(screen.getByText('Recognised monthly income')).toBeOnTheScreen();
   });
 });

@@ -29,6 +29,11 @@ function MoreHub() {
   const logout = useLogout();
   const unread = useUnreadNotices();
 
+  const daily: Row[] = [
+    { key: 'trips', icon: 'trip', title: t('modules.trips'), subtitle: t('more.tripsHint'), onPress: () => router.push('/(app)/trips') },
+    { key: 'diesel', icon: 'diesel', title: t('modules.diesel'), subtitle: t('more.dieselHint'), onPress: () => router.push('/(app)/diesel') },
+    { key: 'expenses', icon: 'expense', title: t('modules.expenses'), subtitle: t('more.expensesHint'), onPress: () => router.push('/(app)/expenses') },
+  ];
   const business: Row[] = [
     { key: 'drivers', icon: 'driver', title: t('masters.driversTitle'), subtitle: t('masters.driversSubtitle'), onPress: () => router.push('/(app)/drivers') },
     { key: 'parties', icon: 'party-ledger', title: t('masters.partiesTitle'), subtitle: t('masters.partiesSubtitle'), onPress: () => router.push('/(app)/parties') },
@@ -39,6 +44,9 @@ function MoreHub() {
   ];
   if (active?.permissions.includes('company.team.read')) {
     business.push({ key: 'team', icon: 'team', title: t('team.title'), subtitle: t('team.subtitle'), onPress: () => router.push('/(app)/team') });
+  }
+  if (active?.permissions.includes('company.activity.read')) {
+    business.push({ key: 'activity', icon: 'document', title: t('activity.title'), subtitle: t('activity.subtitle'), onPress: () => router.push('/(app)/activity' as Parameters<typeof router.push>[0]) });
   }
   const account: Row[] = [
     { key: 'profile', icon: 'profile', title: t('profile.title'), subtitle: t('profile.contact'), onPress: () => router.push('/(app)/profile') },
@@ -63,6 +71,8 @@ function MoreHub() {
   return (
     <AppScreen scroll edges={['top']} header={{ title: t('more.title'), subtitle: active?.company.name, back: false, icon: 'dashboard' }}>
       <AccountCard onPress={() => router.push('/(app)/profile')} />
+      <SectionHeader title={t('more.daily')} />
+      <ListGroup>{daily.map(render)}</ListGroup>
       <SectionHeader title={t('more.business')} />
       <ListGroup>{business.map(render)}</ListGroup>
       <SectionHeader title={t('more.account')} />

@@ -166,6 +166,31 @@ export function retryEntry(db: SqlExecutor, scope: Scope, uuid: string, nextUuid
   }));
 }
 
+/** Marks an entry the user corrected after a refusal, until the server accepts it. */
+export const CORRECTED_CODE = 'corrected_on_phone';
+
+/**
+ * Sends a definitively refused entry again with the user's corrections. Only a `rejected` entry qualifies:
+ * nothing was saved for it, so a new operation id with the same entry id cannot make a second record.
+ * Its receipt stays attached. Anything else (pending, conflicting, unclear) is left untouched.
+ */
+export function correctEntry(db: SqlExecutor, scope: Scope, uuid: string, nextUuid: string, payload: Record<string, unknown>): Promise<boolean> {
+  return exclusive(() => withTransaction(db, async () => {
+    const tail = [uuid, scope.userId, scope.companyId];
+    const rows = await db.all<{ state: string; last_error_code: string | null }>(
+      'SELECT state, last_error_code FROM pending_operations WHERE operation_uuid = ? AND user_id = ? AND company_id = ?', tail);
+    if (rows.length !== 1 || rows[0].state !== 'rejected' || rows[0].last_error_code === 'sync_idempotency_payload_conflict') return false;
+    await db.run(
+      `UPDATE pending_operations SET operation_uuid = ?, payload_json = ?, state = 'pending', last_error_code = ?, error_message = NULL
+       WHERE operation_uuid = ? AND user_id = ? AND company_id = ? AND state = 'rejected'`,
+      [nextUuid, JSON.stringify(payload), CORRECTED_CODE, ...tail],
+    );
+    await db.run('UPDATE pending_attachments SET operation_uuid = ? WHERE operation_uuid = ? AND user_id = ? AND company_id = ?', [nextUuid, ...tail]);
+    await db.run('UPDATE pending_operations SET depends_on_operation_uuid = ? WHERE depends_on_operation_uuid = ? AND user_id = ? AND company_id = ?', [nextUuid, ...tail]);
+    return true;
+  }));
+}
+
 export function pruneApplied(db: SqlExecutor, scope: Scope, keep = 20): Promise<void> {
   return exclusive(async () => {
     const params = [scope.userId, scope.companyId];

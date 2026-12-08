@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Masters;
 
 use App\Domain\Fuel\Models\FuelPump;
 use App\Domain\Fuel\Models\FuelPumpRate;
+use App\Domain\Fuel\Services\DieselEntryService;
 use App\Domain\Fuel\Services\FuelPumpRateService;
 use App\Domain\Shared\Enums\MasterStatus;
 use App\Domain\Shared\Support\ApiResponse;
@@ -217,10 +218,22 @@ class FuelPumpController extends Controller
         }
 
         $data = $request->validate([
-            'at' => ['required', 'date'],
+            'at' => ['required_without:date', 'date'],
+            'date' => ['required_without:at', 'date_format:Y-m-d'],
         ]);
 
         $pump = FuelPump::query()->findOrFail($fuelPump);
+        // `date` answers what a diesel entry on that business date would use.
+        if (isset($data['date'])) {
+            $diesel = app(DieselEntryService::class);
+            $onDate = $diesel->rateForDate($pump, $data['date']);
+
+            return ApiResponse::success([
+                'rate' => $onDate === null ? null : ['rate_per_litre' => Money::toApiString($onDate)],
+                // Only a suggestion for the rate on the bill; the pump's rate history is unchanged.
+                'last_paid' => $onDate === null ? $diesel->lastPaidRate($pump, $data['date']) : null,
+            ]);
+        }
         $rate = $this->rateService->applicableRate($pump, Carbon::parse($data['at']));
 
         return ApiResponse::success([

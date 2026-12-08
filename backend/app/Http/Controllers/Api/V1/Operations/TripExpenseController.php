@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Operations;
 
+use App\Domain\Fleet\Models\ExpenseCategory;
 use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
@@ -63,7 +64,7 @@ class TripExpenseController extends Controller
             $query->where('approval_status', $request->string('approval_status')->toString());
         }
 
-        $paginator = $query->paginate(min(100, max(1, $request->integer('per_page', 20))));
+        $paginator = $query->with('trip:id,trip_number')->paginate(min(100, max(1, $request->integer('per_page', 20))));
 
         return ApiResponse::success([
             'trip_expenses' => TripExpenseResource::collection($paginator->items())->resolve(),
@@ -154,6 +155,8 @@ class TripExpenseController extends Controller
             'expense_category_id' => ['sometimes', 'integer'],
             'amount' => ['sometimes', 'string'],
             'expense_date' => ['sometimes', 'date'],
+            'expense_name' => ['nullable', 'string', 'max:160'],
+            'expense_description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:500'],
             'receipt_attachment_id' => ['nullable', 'integer'],
             'correction_reason' => ['nullable', 'string', 'max:500'],
@@ -173,6 +176,15 @@ class TripExpenseController extends Controller
         }
 
         $expense->fill($data);
+        if (isset($data['expense_category_id'])) {
+            $category = ExpenseCategory::query()->findOrFail($data['expense_category_id']);
+            if ($category->requires_custom_name && ! $expense->expense_name) {
+                return ApiResponse::error('validation_error', 'expense_name is required for this category.', 422);
+            }
+            if ($category->requires_description && ! $expense->expense_description) {
+                return ApiResponse::error('validation_error', 'expense_description is required for this category.', 422);
+            }
+        }
         $expense->updated_by = $request->user()->id;
         $expense->save();
 

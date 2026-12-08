@@ -11,7 +11,7 @@ import { ConfirmationDialog } from '@/components/ConfirmationDialog';
 import { FactRows } from '@/components/FactRows';
 import { StateCard } from '@/components/StateCard';
 import { appDatabaseExecutor } from '@/database/client';
-import { entrySummary, entryTitle, featureHeld, refusalKey } from '@/features/offline/entryPresentation';
+import { correctableAction, entrySummary, entryTitle, featureHeld, refusalKey, stateKey } from '@/features/offline/entryPresentation';
 import { useSendOnce } from '@/features/shared/useSendOnce';
 import { discardEntry, retryEntry } from '@/sync/outbox';
 import { currentScope, useSyncStore } from '@/sync/syncStore';
@@ -45,6 +45,8 @@ export function ConflictScreen({ operationUuid }: { operationUuid: string }) {
   const refused = row.state === 'rejected' || row.state === 'conflict';
   // The same id with different contents may already be saved on the server, so it is never resent.
   const retryable = refused && row.last_error_code !== 'sync_idempotency_payload_conflict';
+  // A definite refusal of something the person typed is fixed in the form, not sent again unchanged.
+  const correctable = correctableAction(row) !== null;
   const act = (work: () => Promise<void>) => sendOnce((done) => {
     void work().finally(done);
   });
@@ -74,14 +76,15 @@ export function ConflictScreen({ operationUuid }: { operationUuid: string }) {
       header={header}
       footer={
         <>
-          {retryable ? <AppButton label={t('sync.retry')} trailing="›" onPress={retry} /> : null}
+          {correctable ? <AppButton label={t('sync.correct')} trailing="›" onPress={() => router.push(`/(app)/sync/correct?op=${row.operation_uuid}`)} /> : null}
+          {retryable ? <AppButton label={t('sync.retry')} variant={correctable ? 'secondary' : undefined} trailing="›" onPress={retry} /> : null}
           <AppButton label={t('sync.discard')} variant="dangerSoft" onPress={() => setConfirming(true)} />
         </>
       }
     >
       <StateCard
         icon="offline"
-        title={refused ? t('sync.check') : t(`sync.state.${row.state}`)}
+        title={refused ? t('sync.check') : t(stateKey(row))}
         body={row.state === 'pending' && !featureHeld(row) ? t('sync.pendingBody') : t(refusalKey(row))}
       />
       <AppCard>

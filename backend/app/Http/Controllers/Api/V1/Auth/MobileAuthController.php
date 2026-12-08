@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Support\ApiResponse;
+use App\Domain\Tenancy\Enums\TenantRole;
+use App\Domain\Tenancy\Models\CompanyMembership;
+use App\Domain\Tenancy\Services\AccountRecoveryService;
 use App\Domain\Tenancy\Services\AuditLogger;
+use App\Domain\Tenancy\Services\PinAccessService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\DeviceTokenResource;
 use App\Http\Resources\MembershipResource;
 use App\Http\Resources\UserResource;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -42,33 +49,148 @@ class MobileAuthController extends Controller
 
         RateLimiter::clear($this->throttleKey($request));
 
-        $deviceUuid = $request->input('device_uuid', (string) Str::uuid());
+        // Once every company of this person is on a PIN (or turned off), the password opens nothing.
+        if (! $user->isPlatformAdmin() && $user->activeMemberships()->exists()
+            && ! $user->activeMemberships()->openToSignIn(true)->exists()) {
+            return ApiResponse::error('pin_required', 'Sign in with your mobile number and 6-digit PIN. Update the app if you cannot.', 422);
+        }
+
+        return $this->signedIn($request, $user);
+    }
+
+    /**
+     * Mobile number + PIN for everyone. Companies are named only after the PIN has opened them, and an
+     * owner confirms a new phone with the code sent to their email.
+     */
+    public function pinLogin(Request $request, PinAccessService $pins, AccountRecoveryService $recovery): JsonResponse
+    {
+        $data = $request->validate([
+            'mobile' => ['required', 'string', 'max:20'],
+            // 4 digits only for PINs set before the 6-digit policy.
+            'pin' => ['required', 'string', 'regex:/^(\d{4}|\d{6})$/'],
+            'email_code' => ['nullable', 'string', 'digits:6'],
+            'company_id' => ['nullable', 'integer'],
+            // Not every phone can make a UUID; accepted as password sign-in accepts it.
+            'device_uuid' => ['nullable', 'string', 'max:64'],
+            'device_name' => ['nullable', 'string', 'max:255'],
+            'platform' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        try {
+            $matched = $pins->attempt($data['mobile'], $data['pin'], $data['device_uuid'] ?? null);
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
+        if (isset($data['company_id'])) {
+            $matched = $matched->where('company_id', (int) $data['company_id'])->values();
+        }
+        if ($matched->isEmpty()) {
+            return ApiResponse::error('pin_invalid', 'The mobile number or PIN is not correct.', 422);
+        }
+
+        // Companies are named only after the PIN has opened them.
+        if ($matched->count() > 1) {
+            return ApiResponse::success(['choose_company' => $matched->map(fn (CompanyMembership $m): array => [
+                'id' => $m->company_id, 'name' => $m->company?->name, 'role' => $m->role->value,
+            ])->all()]);
+        }
+
+        $membership = $matched->first();
+        $user = User::query()->findOrFail($membership->user_id);
+
+        if ($membership->role === TenantRole::Owner && config('auth_policy.owner_device_check')) {
+            $deviceUuid = trim((string) ($data['device_uuid'] ?? ''));
+            if ($deviceUuid === '' || $user->email === null) {
+                return ApiResponse::error('device_check_unavailable', 'This phone cannot be confirmed. Update the app and try again.', 422);
+            }
+            try {
+                $challenge = $this->confirmOwnerDevice($user, (int) $membership->company_id, hash('sha256', $deviceUuid), $data['email_code'] ?? null, $recovery);
+            } catch (DomainConflictException $e) {
+                return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+            }
+            if ($challenge !== null) {
+                return $challenge;
+            }
+        }
+
+        if (strlen($data['pin']) === PinAccessService::LENGTH && $membership->pin_migrated_at === null) {
+            // This phone signs in with 6 digits: from now on the old ways are refused here.
+            $membership->forceFill(['pin_migrated_at' => now()])->save();
+        }
+
+        return $this->signedIn($request, $user, (int) $membership->company_id);
+    }
+
+    /** Null when the phone is confirmed; otherwise the answer asking for the emailed code. */
+    private function confirmOwnerDevice(User $user, int $companyId, string $device, ?string $code, AccountRecoveryService $recovery): ?JsonResponse
+    {
+        $row = DB::table('pin_known_devices')->where('user_id', $user->id)->where('device_key', $device);
+        if ($user->email_verified_at !== null && (clone $row)->whereNotNull('verified_at')->exists()) {
+            return null;
+        }
+        if ($code === null) {
+            $recovery->sendCode($user, (string) $user->email, 'device', $device);
+
+            return ApiResponse::success(['verify_device' => ['email_hint' => AccountRecoveryService::hint($user->email)]]);
+        }
+        if ($recovery->useCode($user, 'device', $code, $device) === null) {
+            return ApiResponse::error('code_invalid', 'The code is not correct or has expired.', 422);
+        }
+        if ($user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $this->auditLogger->log('auth.email_verified', $user, $companyId, $user);
+        } else {
+            $recovery->notify($user, 'new_device');
+        }
+        $row->update(['verified_at' => now(), 'updated_at' => now()]);
+        $this->auditLogger->log('auth.device_authorized', $user, $companyId, $user);
+
+        return null;
+    }
+
+    /** @param  int|null  $companyId  set for a PIN sign-in, which is limited to that company */
+    private function signedIn(Request $request, User $user, ?int $companyId = null): JsonResponse
+    {
+        $deviceUuid = $request->input('device_uuid') ?? (string) Str::uuid();
 
         $user->tokens()
             ->where('device_uuid', $deviceUuid)
             ->delete();
 
         $newToken = $user->createToken(
-            name: $request->input('device_name', 'mobile'),
+            name: $request->input('device_name') ?? 'mobile',
             abilities: ['access'],
+            expiresAt: $companyId === null ? null : now()->addDays(PinAccessService::SESSION_DAYS),
         );
 
         $newToken->accessToken->forceFill([
             'device_uuid' => $deviceUuid,
-            'device_name' => $request->input('device_name', 'mobile'),
+            'device_name' => $request->input('device_name') ?? 'mobile',
             'platform' => $request->input('platform'),
+            'company_id' => $companyId,
         ])->save();
 
+        if ($companyId !== null) {
+            $keep = $user->tokens()->where('company_id', $companyId)->orderByDesc('id')->limit(PinAccessService::DEVICES)->pluck('id');
+            $user->tokens()->where('company_id', $companyId)->whereNotIn('id', $keep)->delete();
+        }
+
         $user->forceFill(['last_login_at' => now()])->save();
-        $this->auditLogger->log('auth.mobile.login', $user, meta: [
+        $this->auditLogger->log($companyId === null ? 'auth.mobile.login' : 'auth.mobile.pin_login', $user, $companyId, meta: [
             'device_uuid' => $deviceUuid,
         ]);
 
-        $memberships = $user->activeMemberships()->with('company')->get();
+        $memberships = $user->activeMemberships()->with('company')
+            ->openToSignIn($companyId === null)
+            ->when($companyId !== null, fn ($q) => $q->where('company_id', $companyId))->get();
 
         return ApiResponse::success([
             'token' => $newToken->plainTextToken,
             'token_type' => 'Bearer',
+            'pin_session' => $companyId !== null,
+            'has_pin' => $user->pin_hash !== null,
+            'pin_setup_required' => $user->pin_hash === null && ! $user->isPlatformAdmin()
+                && $memberships->contains(fn (CompanyMembership $m): bool => $m->role === TenantRole::Owner),
             'user' => (new UserResource($user))->resolve(),
             'memberships' => MembershipResource::collection($memberships)->resolve(),
             'device' => (new DeviceTokenResource($newToken->accessToken->fresh()))->resolve(),
@@ -91,7 +213,8 @@ class MobileAuthController extends Controller
 
     public function devices(Request $request): JsonResponse
     {
-        $tokens = $request->user()->tokens()->latest()->get();
+        $bound = PersonalAccessToken::boundCompanyId($request->user());
+        $tokens = $request->user()->tokens()->when($bound !== null, fn ($q) => $q->where('company_id', $bound))->latest()->get();
 
         return ApiResponse::success([
             'devices' => DeviceTokenResource::collection($tokens)->resolve(),
@@ -100,7 +223,8 @@ class MobileAuthController extends Controller
 
     public function revokeDevice(Request $request, int $tokenId): JsonResponse
     {
-        $token = $request->user()->tokens()->whereKey($tokenId)->first();
+        $bound = PersonalAccessToken::boundCompanyId($request->user());
+        $token = $request->user()->tokens()->whereKey($tokenId)->when($bound !== null, fn ($q) => $q->where('company_id', $bound))->first();
 
         if ($token === null) {
             return ApiResponse::error('not_found', 'Device token not found.', 404);

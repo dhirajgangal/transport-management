@@ -19,6 +19,8 @@ use App\Http\Controllers\Api\V1\Accounting\Phase4G1Controller;
 use App\Http\Controllers\Api\V1\Accounting\PumpAccountingController;
 use App\Http\Controllers\Api\V1\Accounting\ReconciliationController;
 use App\Http\Controllers\Api\V1\Accounting\VehicleAcquisitionController;
+use App\Http\Controllers\Api\V1\ActivityController;
+use App\Http\Controllers\Api\V1\Auth\AccountPinController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Auth\MobileAuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
@@ -122,6 +124,10 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::prefix('mobile')->group(function (): void {
             Route::post('/login', [MobileAuthController::class, 'login'])
                 ->middleware('throttle:10,1');
+            Route::post('/pin-login', [MobileAuthController::class, 'pinLogin'])
+                ->middleware('throttle:10,1,pin-login');
+            Route::post('/pin/forgot', [AccountPinController::class, 'forgot'])
+                ->middleware('throttle:5,1,pin-forgot');
 
             Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
                 Route::post('/logout', [MobileAuthController::class, 'logout']);
@@ -138,6 +144,14 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::post('/me/password', [MeController::class, 'changePassword'])
             ->middleware('throttle:5,1');
 
+        // An owner's own PIN and recovery email.
+        Route::middleware('throttle:10,1,account-pin')->group(function (): void {
+            Route::post('/me/pin/email-code', [AccountPinController::class, 'emailCode']);
+            Route::post('/me/pin', [AccountPinController::class, 'setPin']);
+            Route::post('/me/recovery-email', [AccountPinController::class, 'changeEmail']);
+            Route::post('/me/recovery-email/confirm', [AccountPinController::class, 'confirmEmail']);
+        });
+
         Route::get('/memberships', [MembershipController::class, 'index']);
         Route::post('/memberships/select', [MembershipController::class, 'select']);
         Route::get('/memberships/invitations', [MembershipController::class, 'invitations']);
@@ -146,12 +160,17 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
     });
 
     Route::middleware(['auth:sanctum', 'account.active', 'tenant', 'subscription.records', 'subscription.features'])->group(function (): void {
+        Route::get('/activity', [ActivityController::class, 'index']);
         Route::post('/memberships/invite', [MembershipController::class, 'invite'])
             ->middleware('subscription:,users');
 
         Route::get('/memberships/team', [MembershipController::class, 'team']);
         Route::patch('/memberships/{membership}', [MembershipController::class, 'changeRole'])->whereNumber('membership');
         Route::delete('/memberships/{membership}', [MembershipController::class, 'revoke'])->whereNumber('membership');
+        Route::post('/memberships/{membership}/pin', [MembershipController::class, 'setPin'])->whereNumber('membership');
+        Route::delete('/memberships/{membership}/pin', [MembershipController::class, 'removePin'])->whereNumber('membership');
+        Route::post('/drivers/{driver}/pin', [DriverController::class, 'setPin'])->whereNumber('driver');
+        Route::delete('/drivers/{driver}/pin', [DriverController::class, 'removePin'])->whereNumber('driver');
 
         Route::get('/company', [CompanyController::class, 'show']);
         Route::patch('/company', [CompanyController::class, 'update']);

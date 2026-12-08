@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 
-import { AppButton } from '@/components/AppButton';
 import { AppScreen } from '@/components/AppScreen';
 import { AppText } from '@/components/AppText';
 import { type KitIconName } from '@/components/KitIcon';
@@ -49,22 +48,25 @@ export function ProfileScreen({ root = false }: { root?: boolean }) {
 
   const driverRows: Row[] = active?.role === 'driver'
     ? [
-        { key: 'type', icon: 'driver', title: t('profile.driverType'), subtitle: type ? valueLabel(t, type) : t('profile.notRecorded'), onPress: () => router.push('/(app)/pay') },
-        { key: 'licence', icon: 'document', title: t('profile.licence'), subtitle: licence || t('profile.notRecorded'), onPress: () => router.push('/(app)/masters/expirations') },
         { key: 'language', icon: 'language', title: t('profile.language'), subtitle: { en: 'English', hi: 'हिन्दी', gu: 'ગુજરાતી' }[locale], onPress: () => router.push('/(app)/settings') },
+        { key: 'pay', icon: 'wallet', title: t('pay.mine'), subtitle: type ? valueLabel(t, type) : t('pay.mineSubtitle'), onPress: () => router.push('/(app)/pay') },
+        { key: 'diesel', icon: 'diesel', title: t('more.myDiesel'), subtitle: t('more.dieselHint'), onPress: () => router.push('/(app)/diesel') },
+        { key: 'expenses', icon: 'expense', title: t('more.myExpenses'), subtitle: t('more.expensesHint'), onPress: () => router.push('/(app)/expenses') },
+        { key: 'licence', icon: 'document', title: t('profile.licence'), subtitle: licence || t('profile.notRecorded'), onPress: () => router.push('/(app)/masters/expirations') },
+        { key: 'offline', icon: 'sync', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
+        { key: 'settings', icon: 'settings', title: t('settings.title'), subtitle: t('settings.rowSubtitle'), onPress: () => router.push('/(app)/settings') },
         ...(memberships.length > 1
           ? [{ key: 'company', icon: 'company' as const, title: t('profile.switchCompany'), subtitle: t('company.note'), onPress: () => router.push('/companies') }]
           : []),
-        { key: 'pay', icon: 'wallet', title: t('pay.mine'), subtitle: t('pay.mineSubtitle'), onPress: () => router.push('/(app)/pay') },
-        { key: 'settings', icon: 'settings', title: t('settings.title'), subtitle: t('settings.rowSubtitle'), onPress: () => router.push('/(app)/settings') },
-        { key: 'expirations', icon: 'document', title: t('masters.expirations'), subtitle: t('masters.expirationsSubtitle'), onPress: () => router.push('/(app)/masters/expirations') },
-        { key: 'offline', icon: 'sync', title: t('offline.title'), subtitle: t('offline.subtitle'), onPress: () => router.push('/(app)/sync') },
       ]
     : [];
 
+  const pinSession = useSessionStore((state) => state.pinSession);
   const rows: Row[] = [
     { key: 'personal', icon: 'profile', title: t('profile.personal'), subtitle: t('profile.contact'), onPress: say('personal', [user?.mobile, user?.email].filter(Boolean).join(' · ') || t('profile.contact')) },
-    { key: 'password', icon: 'lock', title: t('profile.password'), subtitle: t('password.subtitle'), onPress: () => router.push('/(app)/change-password') },
+    // An owner manages their own PIN; staff and drivers get theirs from the owner.
+    ...(role === 'owner' ? [{ key: 'security', icon: 'lock' as const, title: t('account.security'), subtitle: t('account.securityHint'), onPress: () => router.push('/(app)/security') }] : []),
+    ...(pinSession ? [] : [{ key: 'password', icon: 'lock' as const, title: t('profile.password'), subtitle: t('password.subtitle'), onPress: () => router.push('/(app)/change-password') }]),
     { key: 'devices', icon: 'shield', title: t('profile.devices'), subtitle: t('devices.subtitle'), onPress: () => router.push('/(app)/devices') },
   ];
 
@@ -84,11 +86,14 @@ export function ProfileScreen({ root = false }: { root?: boolean }) {
       scroll
       edges={root ? ['top'] : ['top', 'bottom']}
       header={{ title: t('profile.title'), subtitle: t('profile.subtitle'), back: !root, fallback: '/(app)/more', icon: 'profile' }}
-      footer={<AppButton icon="logout" label={t('common.logout')} trailing="›" onPress={logout.request} />}
     >
       <AccountCard />
-      <ListGroup>{rows.map(render)}</ListGroup>
       {driverRows.length > 0 ? <ListGroup>{driverRows.map(render)}</ListGroup> : null}
+      <ListGroup>{rows.map(render)}</ListGroup>
+      {/* A plain last row: always reachable by scrolling, without a large button over the screen. */}
+      <ListGroup>
+        <ListItem icon="logout" title={t('common.logout')} onPress={logout.request} />
+      </ListGroup>
       {logout.error ? <AppText>{logout.error}</AppText> : null}
       {logout.dialog}
     </AppScreen>

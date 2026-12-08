@@ -14,6 +14,9 @@ final class Money
 {
     public const SCALE = 2;
 
+    /** What a typed amount may look like: it must fit DECIMAL(14,2). */
+    public const INPUT_PATTERN = '/^-?\d{1,12}(\.\d{1,2})?$/';
+
     public static function normalize(string $amount): string
     {
         if (! preg_match('/^-?\d+(\.\d{1,'.self::SCALE.'})?$/', $amount)) {

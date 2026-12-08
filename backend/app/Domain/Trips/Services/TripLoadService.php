@@ -312,6 +312,8 @@ final class TripLoadService
 
         return $this->create($trip, [
             'sequence' => 1,
+            'origin_location_id' => $trip->origin_location_id,
+            'destination_location_id' => $trip->destination_location_id,
             'party_id' => $trip->party_id,
             'material_id' => $trip->material_id,
             'quantity' => $trip->material_quantity !== null ? (string) $trip->material_quantity : null,

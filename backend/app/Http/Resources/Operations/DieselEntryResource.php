@@ -23,6 +23,7 @@ class DieselEntryResource extends JsonResource
             'id' => $this->id,
             'uuid' => $this->uuid,
             'trip_id' => $this->trip_id,
+            'trip_number' => $this->trip?->trip_number,
             'vehicle_id' => $this->vehicle_id,
             'driver_id' => $this->driver_id,
             'fuel_pump_id' => $this->fuel_pump_id,
@@ -31,6 +32,7 @@ class DieselEntryResource extends JsonResource
             'litres' => (string) $this->litres,
             'rate_per_litre' => Money::toApiString($this->rate_per_litre),
             'amount' => Money::toApiString($this->amount),
+            'entry_basis' => $this->entry_basis ?? 'litres',
             'rate_overridden' => (bool) $this->rate_overridden,
             'rate_override_reason' => $this->rate_override_reason,
             'odometer_reading' => (string) $this->odometer_reading,
@@ -39,6 +41,7 @@ class DieselEntryResource extends JsonResource
             'receipt_attachment_id' => $this->receipt_attachment_id,
             'notes' => $this->notes,
             'verified_at' => DateValue::toIso8601($this->verified_at),
+            'posted' => $this->payable !== null,
             'created_at' => DateValue::toIso8601($this->created_at),
             'updated_at' => DateValue::toIso8601($this->updated_at),
         ];

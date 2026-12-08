@@ -1,7 +1,8 @@
 import { migrate, type SqlExecutor, type SqlValue } from '@/database/migrate';
 import { buildEntry, tripsAfterQueue, type EntryValues } from '@/features/offline/buildEntry';
 import { runSync, type SyncDeps } from '@/sync/engine';
-import { discardEntry, discardedReceipts, listQueue, markReceiptStored, queueEntry, retryEntry, type Scope } from '@/sync/outbox';
+import { CORRECTED_CODE, correctEntry, discardEntry, discardedReceipts, listQueue, markReceiptStored, queueEntry, retryEntry, type QueueRow, type Scope } from '@/sync/outbox';
+import { correctableAction, refusalField, refusalKey, stateKey, valuesFromEntry } from '@/features/offline/entryPresentation';
 
 // The queue runs on real SQLite here. Encryption itself can only be proved on a device.
 const { DatabaseSync } = jest.requireActual('node:sqlite') as {
@@ -101,6 +102,36 @@ describe('offline outbox', () => {
     expect((await listQueue(db, a))[0]).toMatchObject({ operation_uuid: 'op-2', client_entity_uuid: 'e-op-1', state: 'pending' });
   });
 
+  it('corrects a refused entry with its receipt and sends it once under the same record id', async () => {
+    const db = await database();
+    const remote = server({ refuse: true });
+    const receipt = { uuid: 'r-1', bytes: new Uint8Array([1]), checksum: 'c', name: 'r.jpg', mimeType: 'image/jpeg', purpose: 'diesel_receipt' };
+    await entry(db, a, 'op-1', { type: 'diesel.create', payload: { vehicle_id: 1, fuel_pump_id: 2, litres: '50', rate_per_litre: '92.50', odometer_reading: '900' }, receipt });
+    expect(await correctEntry(db, a, 'op-1', 'op-x', {})).toBe(false);
+    await runSync(deps(db, remote.api));
+    const refused = (await listQueue(db, a))[0] as QueueRow;
+    expect(correctableAction(refused)).toBe('diesel');
+    expect(valuesFromEntry(refused)).toMatchObject({ vehicleId: '1', pumpId: '2', litres: '50', rate: '92.50', odometer: '900' });
+
+    expect(await correctEntry(db, a, 'op-1', 'op-2', { vehicle_id: 1, fuel_pump_id: 2, litres: '50', rate_per_litre: '92.50', odometer_reading: '1300' })).toBe(true);
+    const corrected = (await listQueue(db, a))[0] as QueueRow;
+    expect(corrected).toMatchObject({ operation_uuid: 'op-2', client_entity_uuid: 'e-op-1', state: 'pending', last_error_code: CORRECTED_CODE, attachments: 1 });
+    expect(stateKey(corrected)).toBe('sync.state.corrected');
+    expect(correctableAction(corrected)).toBeNull();
+    // A second correction of the same refusal finds nothing to change.
+    expect(await correctEntry(db, a, 'op-1', 'op-3', {})).toBe(false);
+    expect(await listQueue(db, a)).toHaveLength(1);
+  });
+
+  it('names the field a refusal is about and never offers to edit an unclear outcome', () => {
+    const row = (code: string, message = '') => ({ state: 'rejected', last_error_code: code, error_message: message, operation_type: 'diesel.create' }) as QueueRow;
+    expect(refusalField(row('odometer_too_low'))).toBe('odometer');
+    expect(refusalKey(row('odometer_too_low'))).toBe('sync.why.odometerLow');
+    expect(refusalField(row('sync_validation_failed', 'The litres must be more than 0.'))).toBe('litres');
+    expect(correctableAction(row('sync_idempotency_payload_conflict'))).toBeNull();
+    expect(correctableAction({ ...row('x'), state: 'conflict' })).toBeNull();
+  });
+
   it('stops without recording anything when the identity changes mid-sync', async () => {
     const db = await database();
     const remote = server();
@@ -140,4 +171,13 @@ test('a trip created offline can be loaded, and a deleted entry asks the server 
   await discardEntry(db, a, 'x1');
   expect(await discardedReceipts(db, b)).toHaveLength(0);
   expect(await discardedReceipts(db, a)).toEqual([{ client_attachment_uuid: 'r1' }]);
+});
+
+test('an offline diesel bill at a pump with no rate carries its own rate (UAT-013)', () => {
+  const base = { tripId: '', vehicleId: '4', pumpId: '9', litres: '50', odometer: '1100', date: '2026-12-08', payment: 'cash', fullTank: false, notes: '' } as EntryValues;
+  const withRate = buildEntry('diesel', { ...base, rate: '94.50' }, [], new Date());
+  expect(withRate).toMatchObject({ type: 'diesel.create', payload: { fuel_pump_id: 9, litres: '50', rate_per_litre: '94.50' } });
+  // A pump with a rate on file sends none: the server uses that day's rate.
+  expect(buildEntry('diesel', { ...base, rate: '' }, [], new Date())).not.toHaveProperty('payload.rate_per_litre');
+  expect(buildEntry('diesel', { ...base, rate: '94.555' }, [], new Date())).toEqual({ problem: 'sync.invalidNumber' });
 });

@@ -28,6 +28,7 @@ import { loadDropdowns } from '@/features/masters/masterApi';
 import { readableDate } from '@/features/masters/presentation';
 import { textOf } from '@/features/operations/contract';
 import { readClassified } from '@/features/operations/operationsApi';
+import { categoryName } from '@/features/shared/categoryName';
 import { valueLabel } from '@/features/shared/labels';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
@@ -146,7 +147,7 @@ export function ReportScreen({ type }: { type: string }) {
     if (kind === 'money') return formatInr(value);
     if (kind === 'date') return readableDate(value, locale);
     if (kind === 'code') return t(`rep.code.${value}`, { defaultValue: valueLabel(t, value) });
-    return value;
+    return key === 'category' ? categoryName(t, value) : value;
   };
   const title = columns.find((column) => column.key !== 'date' && column.kind === 'text' && column.key !== 'code') ?? columns[0];
   const names = (key: 'vehicles' | 'drivers') => (options.data?.[key] ?? []).map((item) => ({ id: String(item.id), label: item.label }));
@@ -176,13 +177,13 @@ export function ReportScreen({ type }: { type: string }) {
             <FactRows facts={list(first.summary).map((item) => ({ label: t(`rep.col.${textOf(item, 'key')}`), value: show(textOf(item, 'key'), textOf(item, 'kind'), textOf(item, 'value')) }))} />
           </AppCard>
           {(Array.isArray(first.notes) ? first.notes as string[] : []).map((note) => <AppText key={note} variant="caption" muted>{t(`rep.notes.${note}`)}</AppText>)}
-          <Bars items={list(first.chart).map((item) => ({ label: t(`rep.col.${textOf(item, 'label')}`, { defaultValue: textOf(item, 'label') }), value: textOf(item, 'value') }))} />
+          <Bars items={list(first.chart).map((item) => ({ label: t(`rep.col.${textOf(item, 'label')}`, { defaultValue: categoryName(t, textOf(item, 'label')) }), value: textOf(item, 'value') }))} />
           <ExportButtons type={`table_${type}`} from={from} to={to} filters={filters} />
           <SectionHeader title={t('rep.detail', { count: Number(first.total_rows ?? 0) })} />
           {rows.length === 0 ? <AppText muted>{t('ledger.none')}</AppText> : null}
           {rows.map((row, index) => (
             <AppCard key={index} style={{ gap: space.sm }}>
-              <AppText weight="semibold">{show(textOf(title ?? {}, 'key'), textOf(title ?? {}, 'kind'), textOf(row, textOf(title ?? {}, 'key'))) || textOf(row, 'category') || '—'}</AppText>
+              <AppText weight="semibold">{show(textOf(title ?? {}, 'key'), textOf(title ?? {}, 'kind'), textOf(row, textOf(title ?? {}, 'key'))) || categoryName(t, textOf(row, 'category')) || '—'}</AppText>
               <FactRows facts={columns.filter((column) => column !== title).map((column) => ({ label: t(`rep.col.${textOf(column, 'key')}`), value: show(textOf(column, 'key'), textOf(column, 'kind'), textOf(row, textOf(column, 'key'))) }))} />
             </AppCard>
           ))}

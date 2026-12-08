@@ -17,6 +17,7 @@ use App\Domain\Accounting\Services\FinancialReadinessService;
 use App\Domain\Accounting\Services\PostingIntent;
 use App\Domain\Accounting\Services\VehicleFixedExpenseService;
 use App\Domain\Accounting\Services\VehicleLoanService;
+use App\Domain\Fleet\Enums\DriverCompensationType;
 use App\Domain\Fleet\Models\DriverCompensationEntry;
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class Phase4EController extends Controller
 {
@@ -461,7 +463,7 @@ class Phase4EController extends Controller
             return $deny;
         }
         $data = $request->validate([
-            'compensation_type' => ['required', 'string'],
+            'compensation_type' => ['required', Rule::enum(DriverCompensationType::class)],
             'monthly_salary_amount' => ['nullable', 'string'],
             'daily_allowance_amount' => ['nullable', 'string'],
             'daily_wage_amount' => ['nullable', 'string'],

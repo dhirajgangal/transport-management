@@ -2,6 +2,7 @@
 
 namespace App\Domain\Fuel\Models;
 
+use App\Domain\Accounting\Models\Payable;
 use App\Domain\Fleet\Models\Driver;
 use App\Domain\Fleet\Models\DriverVehicleAssignment;
 use App\Domain\Fleet\Models\Vehicle;
@@ -15,6 +16,7 @@ use Database\Factories\DieselEntryFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -28,6 +30,7 @@ use Illuminate\Support\Str;
  * @property string $litres
  * @property string $rate_per_litre
  * @property string $amount
+ * @property string|null $entry_basis
  * @property string $odometer_reading
  * @property bool $is_full_tank
  * @property bool $rate_overridden
@@ -52,6 +55,7 @@ class DieselEntry extends CompanyScopedModel
         'litres',
         'rate_per_litre',
         'amount',
+        'entry_basis',
         'rate_overridden',
         'rate_override_reason',
         'odometer_reading',
@@ -120,6 +124,13 @@ class DieselEntry extends CompanyScopedModel
                     ->whereColumn('trips.vehicle_id', 'diesel_entries.vehicle_id')));
     }
 
+    /** The pump posting of this entry. While it exists the posted values cannot be edited. */
+    public function payable(): HasOne
+    {
+        return $this->hasOne(Payable::class, 'diesel_entry_id');
+    }
+
+    /** @return BelongsTo<Trip, $this> */
     public function trip(): BelongsTo
     {
         return $this->belongsTo(Trip::class);

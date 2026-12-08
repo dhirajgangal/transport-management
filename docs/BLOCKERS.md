@@ -251,3 +251,36 @@ Behaviour chosen in code; owner or accountant to confirm.
 - Offline entry needs a development or release build: Expo Go has no encrypted database, so the app does not keep entries there.
 - Fixed 7 December 2026: a second invoice for one subscription in the same second now takes a `-2`, `-3` … suffix. Existing invoice numbers are unchanged.
 - Mocked Super Admin Playwright tests, 7 December 2026: 14 need macOS screenshot baselines (only `win32` ones are committed and they predate the current plan editor). Review copies are generated locally in `super-admin/visual-review/macos/` (ignored by Git); they become baselines only with human approval. The installed Playwright browser is older than the package expects, so runs used a temporary config.
+
+## Client UAT corrections — open 8 December 2026
+
+Safeguards are kept until the owner decides. No rule was invented.
+
+- Posted diesel is now corrected by reversal (ADR-077). Four cases are refused until decided: (1) the original month is closed: post the correction in the current open month instead? (2) cash ↔ credit change; (3) new amount below what was already paid to the pump: record a pump refund or credit? (4) pump change on a bill that is partly or fully paid.
+- Posted or settled trip expenses stay locked (`expense_locked`). Decide whether a similar reversal is allowed, especially when settled against a driver advance.
+- Driver allowance and pay entries are recorded once. A correction needs a reversal or adjustment rule.
+- Verified trips stay locked. Decide whether an owner may reopen one.
+- Optional: owner approval of a new phone before a staff or driver PIN works on it.
+- The physical phone was locked during verification and the client APK points at the production API, so neither was tested here.
+- Closed. Exact bill amount (UAT-018, replaces the same-day litres × rate decision): amount-based entry keeps the entered amount (ADR-082).
+- Final UAT round: offline correction was checked on the Android emulator development build only (not possible in Expo Go). Later on 8 December the physical vivo V2521 (Expo Go, about 384dp) was connected: driver created with app login (mismatched PIN refused first), Change PIN, Disable and Enable; that driver then signed in on the phone with the PIN; QA office staff signed in with PIN and saw the posted diesel read-only; owner saved a bill at ₹94.25 against a pump rate of ₹92.50 with no reason asked (pump rate unchanged) and saw the ₹5,001 note (since removed); Gujarati and Hindi, and both in dark mode at 1.3× text. Offline correction is not possible in Expo Go (emulator only).
+
+## UAT-017 sign-in — open items (8 December 2026)
+
+- Production SMTP and a public HTTPS address are required before deployment (`docs/AUTH_MIGRATION.md`). Real email delivery has not been verified; locally only the development mail catcher on port 2525 was used.
+- UAT-016 is built (ADR-083) from its title only. To confirm: owners only (staff cannot see it); old → new values for diesel corrections only; no export or search.
+- UAT-015 is covered for sign-in, shared records and attribution; any further partner requirements are not specified.
+- An owner of several companies chooses one at login and signs in again to switch.
+- Installed-APK compatibility was checked through its API requests in tests, not by running the old APK.
+
+## UAT-018 — open before release (8 December 2026)
+
+- The vivo phone was not connected for the final screen checks: Activity log, History, the plan-limited dashboard and the exact bill amount are verified on the emulator only.
+- Real email delivery and the public HTTPS reset page are not verified (owner approval and SMTP needed).
+- The client's installed APK was not run against the new API.
+
+## UAT-020 — owner decisions (8 December 2026)
+
+- Should creating a trip link a vehicle and driver automatically when neither is linked to anyone? It would let the installed APK save such trips after a server-only deploy. Not done: it changes the linking rule.
+- UAT-019 (freight cash or credit): no specification in the project. Needed: the field's values and default for old apps, and what each does in the party ledger.
+- Until the new APK: link the driver on the vehicle (Vehicles → the vehicle → Driver and history → Assign driver), then save the trip.

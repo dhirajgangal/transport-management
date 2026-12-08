@@ -13,19 +13,16 @@ import { KitIcon } from '@/components/KitIcon';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { InfoNote } from '@/components/InfoNote';
-import { ListGroup } from '@/components/ListItem';
-import { SectionHeader } from '@/components/SectionHeader';
 import { SkeletonLoader } from '@/components/SkeletonLoader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { entryActionArtwork, entryActionLabelKey } from '@/features/home/entryActions';
 import { useRefreshOnFocus } from '@/features/home/useRefreshOnFocus';
 import { TileGrid } from '@/features/home/QuickActions';
 import { canReadTrips, textOf } from '@/features/operations/contract';
-import { loadRecentTrips, loadTrips } from '@/features/operations/operationsApi';
-import { TripRow } from '@/features/operations/TripRow';
+import { loadTrips } from '@/features/operations/operationsApi';
 import { RouteTimeline } from '@/features/operations/RouteTimeline';
 import { isRoundTrip, tripPlaces, tripRoute, tripStatusLabelKey, tripStatusTone } from '@/features/operations/tripPresentation';
-import { modulesForRole, quickActionsFor } from '@/navigation/shell';
+import { quickActionsFor } from '@/navigation/shell';
 import { tenantKey } from '@/session/identityBoundary';
 import { useTenantScope } from '@/session/useTenantScope';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -34,7 +31,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { iconSize, space } from '@/theme/tokens';
 
 /**
- * The driver's home: the trip to work on, the two entries made on the road, and recent trips. It
+ * The driver's home: the trip to work on, the two entries made on the road, and a way to My Trips. It
  * reads only trip lists, which are stripped of freight, party and other drivers' details.
  */
 export function DriverHome() {
@@ -62,12 +59,6 @@ export function DriverHome() {
     queryFn: ({ signal }) => loadTrips({ page: 1, status: 'assigned', role }, signal),
     retry: false,
   });
-  const recent = useQuery({
-    queryKey: tenantKey({ userId, companyId }, 'trips', 'home-recent', role),
-    enabled: authenticated,
-    queryFn: ({ signal }) => loadRecentTrips(role, signal),
-    retry: false,
-  });
 
   const onRoad = running.data?.items ?? [];
   const current = onRoad[0] ?? (nothingRunning ? assigned.data?.items[0] : undefined);
@@ -79,9 +70,7 @@ export function DriverHome() {
   // An expense needs a trip. It is filled in only when exactly one trip is on the road.
   const onlyRunning = onRoad.length === 1 && running.data?.total !== undefined && (running.data.total ?? 1) <= 1 ? textOf(onRoad[0], 'id') : '';
   const quick = quickActionsFor(permissions).filter((action) => features.allows(action.href));
-  const trips = recent.data?.items ?? [];
   const refresh = () => {
-    void recent.refetch();
     if (readable) { void running.refetch(); }
     if (readable && nothingRunning) { void assigned.refetch(); }
   };
@@ -100,7 +89,7 @@ export function DriverHome() {
       }}
       refreshControl={
         <RefreshControl {...refreshColors}
-          refreshing={running.isRefetching || assigned.isRefetching || recent.isRefetching}
+          refreshing={running.isRefetching || assigned.isRefetching}
           onRefresh={refresh}
         />
       }
@@ -116,7 +105,7 @@ export function DriverHome() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
             <KitIcon name="route" size={iconSize.md} color={colors.primaryText} />
-            <AppText variant="display" style={{ flex: 1 }}>{tripRoute(current) || t('ops.noRoute')}</AppText>
+            <AppText variant="title" style={{ flex: 1 }}>{tripRoute(current) || t('ops.noRoute')}</AppText>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
             {isRoundTrip(tripPlaces(current)) ? <StatusBadge label={t('ops.roundTrip')} tone="neutral" /> : null}
@@ -138,7 +127,6 @@ export function DriverHome() {
 
       {quick.length > 0 ? (
         <>
-          <SectionHeader title={t('dashboard.modules')} />
           <TileGrid
             columns={2}
             large
@@ -159,20 +147,6 @@ export function DriverHome() {
         </>
       ) : null}
 
-      <SectionHeader title={t('dashboard.today')} action={{ label: t('dashboard.seeAll'), onPress: () => router.push('/(app)/trips') }} />
-      {recent.isLoading ? <SkeletonLoader rows={3} /> : null}
-      {recent.isError ? <ErrorState onRetry={() => { void recent.refetch(); }} /> : null}
-      {recent.isSuccess && trips.length === 0 ? <EmptyState scene="trips" plain icon="trip" title={t('ops.emptyTitle')} body={t('dashboard.noWork')} /> : null}
-      {trips.length > 0 ? (
-        <ListGroup>
-          {trips.map((item) => (
-            <TripRow key={textOf(item, 'id')} trip={item} role={role} onPress={() => router.push(`/(app)/trips/${textOf(item, 'id')}`)} />
-          ))}
-        </ListGroup>
-      ) : null}
-
-      <SectionHeader title={t('dashboard.allModules')} />
-      <TileGrid tiles={modulesForRole(role).map((item) => ({ key: item.id, label: t(`modules.${item.id}`), icon: item.icon, onPress: () => router.push(item.href) }))} />
     </AppScreen>
   );
 }

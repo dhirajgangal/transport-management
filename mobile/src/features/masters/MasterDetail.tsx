@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useFeatures } from '@/features/subscription/useFeatures';
 import type { ClassifiedError } from '@/api/errors';
+import { HistoryLink } from '@/features/activity/HistoryLink';
 import { AppButton } from '@/components/AppButton';
 import { AppCard } from '@/components/AppCard';
 import { AppScreen } from '@/components/AppScreen';
@@ -25,7 +26,7 @@ import { showSuccess } from '@/components/Toast';
 import type { MasterDefinition } from '@/features/masters/catalog';
 import { asRecord, canManageMasters, masterMutationBlocked, roleMayOpenMaster } from '@/features/masters/contract';
 import { archiveMaster, loadDropdowns, loadMasterRecord, restoreMaster } from '@/features/masters/masterApi';
-import { AssignmentPanel, CompensationRatesPanel, DocumentsPanel, DriverLoginPanel, GroupMembersPanel, PartnershipPanel, PumpRatesPanel } from '@/features/masters/MasterPanels';
+import { AssignmentPanel, CompensationRatesPanel, DocumentsPanel, GroupMembersPanel, PartnershipPanel, PumpRatesPanel } from '@/features/masters/MasterPanels';
 import { recordFacts } from '@/features/masters/presentation';
 import { statusTone, valueLabel } from '@/features/shared/labels';
 import { useSendOnce } from '@/features/shared/useSendOnce';
@@ -38,8 +39,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useRefreshColors } from '@/theme/useRefreshColors';
 import { layout, space } from '@/theme/tokens';
 import { formatInr } from '@/utils/money';
+import { AppLoginCard } from '@/features/team/AppLogin';
 
-type Section = 'assignment' | 'documents' | 'partnership' | 'rates' | 'login' | 'pump-rates' | 'members';
+type Section = 'assignment' | 'documents' | 'partnership' | 'rates' | 'pump-rates' | 'members';
 
 export function MasterDetail({ definition, id, editHref }: { definition: MasterDefinition; id: number; editHref: string }) {
   const { t } = useTranslation();
@@ -161,6 +163,9 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
       )}
       {definition.kind === 'partners' ? <InfoNote text={t('masters.partnerLogin')} /> : null}
       {facts.length > 0 ? <AppCard variant="premium"><FactRows facts={facts} /></AppCard> : null}
+      {driver && manage && role !== 'driver' && !archived ? (
+        <AppLoginCard path={`/drivers/${id}/pin`} state={String(row.login_state ?? (row.has_pin ? 'pin' : 'none'))} mobile={String(row.login_mobile ?? row.mobile ?? '')} onChanged={() => record.refetch()} />
+      ) : null}
 
       {definition.kind === 'vehicle-groups' && !archived ? (
         <ListGroup>
@@ -176,7 +181,6 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
             {driver ? <ListItem icon="wallet" title={t('masters.rates')} onPress={open('rates')} /> : null}
             {vehicle || driver ? <ListItem icon="document" title={t('masters.documents')} subtitle={t('masters.documentsHelp')} onPress={open('documents')} /> : null}
             {vehicle && role !== 'driver' ? <ListItem icon="partner" title={t('masters.partnershipRow')} onPress={open('partnership')} /> : null}
-            {driver && manage && row.user_id == null ? <ListItem icon="lock" title={t('masters.createLogin')} onPress={open('login')} /> : null}
             {definition.kind === 'fuel-pumps' ? <ListItem icon="fuel-pump" title={t('masters.rateHistory')} onPress={open('pump-rates')} /> : null}
           </ListGroup>
           {vehicle && role !== 'driver' ? <InfoNote text={t('masters.fastagUnavailable')} /> : null}
@@ -210,10 +214,13 @@ export function MasterDetail({ definition, id, editHref }: { definition: MasterD
           {permissions.includes('accounting.read') ? <AppButton label={t('pay.title')} variant="secondary" onPress={() => router.push(`/(app)/drivers/${id}/pay`)} /> : null}
           <CompensationRatesPanel driverId={id} enabled={role !== 'driver' || asRecord(row)?.user_id !== undefined} visible={section === 'rates'} onClose={close} />
           <DocumentsPanel path={`/drivers/${id}/documents`} manage={manage && role !== 'driver'} kinds={['photo', 'licence', 'aadhaar', 'other']} visible={section === 'documents'} onClose={close} onDraft={report} />
-          {manage && row.user_id == null ? <DriverLoginPanel driverId={id} visible={section === 'login'} onClose={close} onDraft={report} /> : null}
         </>
       ) : null}
       {definition.kind === 'fuel-pumps' && role !== 'driver' ? <PumpRatesPanel pumpId={id} manage={manage} visible={section === 'pump-rates'} onClose={close} onDraft={report} /> : null}
+
+      {definition.kind === 'vehicles' || definition.kind === 'drivers' || definition.kind === 'parties' || definition.kind === 'fuel-pumps' ? (
+        <HistoryLink subject={definition.kind === 'vehicles' ? 'vehicle' : definition.kind === 'drivers' ? 'driver' : definition.kind === 'parties' ? 'party' : 'fuel_pump'} id={id} />
+      ) : null}
 
       {definition.kind === 'vehicle-groups' ? <GroupMembersPanel groupId={id} manage={manage} visible={section === 'members'} onClose={close} onDraft={report} /> : null}
 

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Operations;
 
 use App\Domain\Shared\Services\IdempotencyService;
 use App\Domain\Shared\Support\ApiResponse;
+use App\Domain\Shared\Support\Money;
+use App\Domain\Shared\Support\TypedNumber;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\OperationalAccess;
 use App\Domain\Trips\Enums\FreightBasis;
@@ -64,7 +66,7 @@ class TripLoadController extends Controller
             try {
                 $load = $this->loads->create($tripModel, $data, $request->user());
             } catch (InvalidArgumentException $e) {
-                return ApiResponse::error('validation_error', $e->getMessage(), 422);
+                return ApiResponse::refused($e);
             }
 
             $this->auditLogger->log('trip_load.created', $request->user(), $load->company_id, $load);
@@ -93,7 +95,7 @@ class TripLoadController extends Controller
         try {
             $updated = $this->loads->update($model, $data, $request->user());
         } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            return ApiResponse::refused($e);
         }
 
         $this->auditLogger->log('trip_load.updated', $request->user(), $updated->company_id, $updated);
@@ -115,7 +117,7 @@ class TripLoadController extends Controller
         try {
             $this->loads->delete($model, $request->user());
         } catch (InvalidArgumentException $e) {
-            return ApiResponse::error('validation_error', $e->getMessage(), 422);
+            return ApiResponse::refused($e);
         }
 
         $this->auditLogger->log('trip_load.deleted', $request->user(), $model->company_id, $model);
@@ -128,8 +130,13 @@ class TripLoadController extends Controller
      */
     private function validated(Request $request, bool $partial = false): array
     {
+        $request->merge(TypedNumber::cleanFields($request->all(), self::NUMBERS));
+
         return $request->validate(self::rules($partial));
     }
+
+    /** Fields people type as numbers. */
+    public const NUMBERS = ['freight_amount', 'quantity', 'estimated_weight', 'rate', 'distance_km'];
 
     /**
      * Shared with offline sync so both paths accept the same fields.
@@ -148,12 +155,12 @@ class TripLoadController extends Controller
             'destination_name_snapshot' => [...$required, 'string', 'max:160'],
             'party_id' => [...$required, 'integer'],
             'material_id' => [...$required, 'integer'],
-            'quantity' => [...$required, 'numeric', 'min:0'],
-            'estimated_weight' => [...$required, 'numeric', 'min:0'],
+            'quantity' => [...$required, 'numeric', 'min:0', 'decimal:0,3'],
+            'estimated_weight' => [...$required, 'numeric', 'min:0', 'decimal:0,3'],
             'estimated_weight_unit' => [...$required, 'string', 'max:32'],
             'unit' => [...$required, 'string', 'max:32'],
             'freight_basis' => [...$required, Rule::enum(FreightBasis::class)], // optional when freight omitted
-            'freight_amount' => [...$required, 'nullable', 'string'],
+            'freight_amount' => [...$required, 'nullable', 'string', 'regex:'.Money::INPUT_PATTERN],
             'rate' => [...$required, 'numeric', 'min:0'],
             'distance_km' => [...$required, 'numeric', 'min:0'],
             'payment_status' => [...$required, Rule::enum(LoadPaymentStatus::class)],

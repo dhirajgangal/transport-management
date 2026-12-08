@@ -8,12 +8,14 @@ use App\Domain\Fleet\Enums\SalaryType;
 use App\Domain\Fleet\Models\Driver;
 use App\Domain\Fleet\Models\DriverVehicleAssignment;
 use App\Domain\SaaS\Services\EntitlementService;
+use App\Domain\Shared\Exceptions\DomainConflictException;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Models\CompanyMembership;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MasterAccess;
+use App\Domain\Tenancy\Services\PinAccessService;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Api\V1\Masters\Concerns\PaginatesMasters;
 use App\Http\Controllers\Controller;
@@ -23,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -43,7 +46,7 @@ class DriverController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed to list drivers.', 403);
         }
 
-        $query = Driver::query()->with(['currentAssignment.vehicle']);
+        $query = Driver::query()->with(['currentAssignment.vehicle', 'membership']);
 
         if ($this->masterAccess->isDriver($request->user())) {
             $query->where('user_id', $request->user()->id);
@@ -77,7 +80,7 @@ class DriverController extends Controller
         ], $this->paginationMeta($paginator));
     }
 
-    private const LOGIN_ONLY_FIELDS = ['create_login', 'password', 'user_id', 'email'];
+    private const LOGIN_ONLY_FIELDS = ['create_login', 'password', 'user_id', 'email', 'pin', 'pin_confirmation'];
 
     public function store(Request $request): JsonResponse
     {
@@ -87,8 +90,28 @@ class DriverController extends Controller
 
         $companyId = $this->tenantContext->companyId();
         $data = $this->validateDriver($request, $companyId);
+        $pin = isset($data['pin']) && $data['pin'] !== '' ? (string) $data['pin'] : null;
+        if ($pin !== null && ! $this->mayManageDriverAccess($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed to manage driver sign-in.', 403);
+        }
 
-        $driver = DB::transaction(function () use ($data, $request, $companyId) {
+        try {
+            $driver = $this->createDriver($request, $data, $companyId, $pin);
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
+
+        return ApiResponse::success([
+            'driver' => (new DriverResource($driver))->resolve(),
+        ], status: 201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function createDriver(Request $request, array $data, int $companyId, ?string $pin): Driver
+    {
+        return DB::transaction(function () use ($data, $request, $companyId, $pin) {
             $userId = null;
             $membershipId = null;
 
@@ -123,13 +146,13 @@ class DriverController extends Controller
             ]);
 
             $this->auditLogger->log('driver.created', $request->user(), $companyId, $driver);
+            // App login is part of the same save: a refused PIN leaves no driver half made.
+            if ($pin !== null) {
+                $this->enableLogin($request, $driver, $pin);
+            }
 
-            return $driver->load(['currentAssignment.vehicle']);
+            return $driver->load(['currentAssignment.vehicle', 'membership', 'user']);
         });
-
-        return ApiResponse::success([
-            'driver' => (new DriverResource($driver))->resolve(),
-        ], status: 201);
     }
 
     public function show(Request $request, int $driver): JsonResponse
@@ -138,7 +161,7 @@ class DriverController extends Controller
             return ApiResponse::error('forbidden', 'Not allowed.', 403);
         }
 
-        $model = Driver::query()->withTrashed($this->masterAccess->canManage($request->user()))->with(['currentAssignment.vehicle'])->findOrFail($driver);
+        $model = Driver::query()->withTrashed($this->masterAccess->canManage($request->user()))->with(['currentAssignment.vehicle', 'membership', 'user'])->findOrFail($driver);
 
         if ($this->masterAccess->isDriver($request->user()) && $model->user_id !== $request->user()->id) {
             return ApiResponse::error('forbidden', 'Not your driver profile.', 403);
@@ -157,16 +180,34 @@ class DriverController extends Controller
 
         $model = Driver::query()->findOrFail($driver);
         $data = $this->validateDriver($request, $this->tenantContext->companyId(), $model->id, partial: true);
+        $pin = isset($data['pin']) && $data['pin'] !== '' ? (string) $data['pin'] : null;
+        $movesLogin = isset($data['mobile']) && $model->user_id !== null
+            && PinAccessService::normalizeMobile((string) $data['mobile']) !== PinAccessService::normalizeMobile((string) $model->mobile);
+        if (($pin !== null || $movesLogin) && ! $this->mayManageDriverAccess($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed to manage driver sign-in.', 403);
+        }
 
-        $model->fill([
-            ...collect($data)->except(self::LOGIN_ONLY_FIELDS)->all(),
-            'updated_by' => $request->user()->id,
-        ])->save();
-
-        $this->auditLogger->log('driver.updated', $request->user(), $model->company_id, $model);
+        try {
+            DB::transaction(function () use ($request, $model, $data, $pin, $movesLogin): void {
+                // Other details never touch the login. A new number moves the login with it.
+                if ($movesLogin) {
+                    $this->moveLoginMobile($request, $model, (string) $data['mobile']);
+                }
+                $model->fill([
+                    ...collect($data)->except(self::LOGIN_ONLY_FIELDS)->all(),
+                    'updated_by' => $request->user()->id,
+                ])->save();
+                $this->auditLogger->log('driver.updated', $request->user(), $model->company_id, $model);
+                if ($pin !== null) {
+                    $this->enableLogin($request, $model, $pin);
+                }
+            });
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
 
         return ApiResponse::success([
-            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle'])))->resolve(),
+            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle', 'membership', 'user'])))->resolve(),
         ]);
     }
 
@@ -179,6 +220,12 @@ class DriverController extends Controller
         $model = Driver::query()->findOrFail($driver);
         $model->forceFill(['employment_status' => DriverEmploymentStatus::Archived])->save();
         $model->delete();
+        // A removed driver can no longer sign in with the PIN.
+        $membership = $model->user_id === null ? null : CompanyMembership::query()
+            ->where('company_id', $model->company_id)->where('user_id', $model->user_id)->where('role', TenantRole::Driver)->first();
+        if ($membership !== null) {
+            app(PinAccessService::class)->remove($membership, $request->user());
+        }
 
         $this->auditLogger->log('driver.archived', $request->user(), $model->company_id, $model);
 
@@ -202,7 +249,7 @@ class DriverController extends Controller
         $this->auditLogger->log('driver.restored', $request->user(), $model->company_id, $model);
 
         return ApiResponse::success([
-            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle'])))->resolve(),
+            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle', 'membership', 'user'])))->resolve(),
         ]);
     }
 
@@ -248,8 +295,105 @@ class DriverController extends Controller
         $this->auditLogger->log('driver.login_created', $request->user(), $model->company_id, $model);
 
         return ApiResponse::success([
-            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle'])))->resolve(),
+            'driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle', 'membership', 'user'])))->resolve(),
         ], status: 201);
+    }
+
+    /**
+     * Gives a driver mobile number + PIN sign-in, creating the login for this driver profile first
+     * when there is none. The same call resets a forgotten PIN.
+     */
+    public function setPin(Request $request, int $driver, PinAccessService $pins): JsonResponse
+    {
+        if (! $this->mayManageDriverAccess($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed to manage driver sign-in.', 403);
+        }
+        $data = $request->validate([
+            'pin' => ['required', 'string', 'digits:6'],
+            // Optional, so older apps that send the PIN once keep working.
+            'pin_confirmation' => ['sometimes', 'string', 'same:pin'],
+        ]);
+        $model = Driver::query()->findOrFail($driver);
+
+        try {
+            DB::transaction(fn () => $this->enableLogin($request, $model, (string) $data['pin']));
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
+
+        return ApiResponse::success(['driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle', 'membership', 'user'])))->resolve()]);
+    }
+
+    /**
+     * Mobile number and PIN sign-in for this driver. The login is made from the driver's own number the first
+     * time (an existing user with that number is reused, never duplicated); afterwards the same call changes the PIN.
+     */
+    private function enableLogin(Request $request, Driver $model, string $pin): void
+    {
+        $pins = app(PinAccessService::class);
+        if ($model->user_id === null) {
+            $login = $this->createDriverLogin($request, $model->company_id, [
+                'name' => $model->name,
+                'mobile' => $model->mobile,
+                'password' => Str::random(48),
+            ]);
+            $model->forceFill(['user_id' => $login['user']->id, 'membership_id' => $login['membership']->id])->save();
+        }
+        $membership = CompanyMembership::query()->where('company_id', $model->company_id)->where('user_id', $model->user_id)->first();
+        if ($membership === null || $membership->role !== TenantRole::Driver) {
+            throw new DomainConflictException('pin_not_allowed', 'This login is not a driver login.', [], 422);
+        }
+        $pins->set($membership, $pin, $request->user());
+        // Older profiles carry the user but not the membership.
+        $model->forceFill(['membership_id' => $membership->id])->save();
+    }
+
+    /**
+     * A driver who signs in keeps one number: the login follows the profile's new number. Refused when the
+     * login is shared with another company or another person already has the number. Sessions end.
+     */
+    private function moveLoginMobile(Request $request, Driver $model, string $mobile): void
+    {
+        $user = User::query()->findOrFail($model->user_id);
+        $elsewhere = CompanyMembership::query()->where('user_id', $user->id)->where('company_id', '!=', $model->company_id)->exists();
+        if ($elsewhere || $user->isPlatformAdmin()) {
+            throw new DomainConflictException('login_mobile_shared', 'This login is also used in another company. Turn off app login first, or keep the number.', [], 422);
+        }
+        $ten = PinAccessService::normalizeMobile($mobile);
+        $taken = User::query()->where('id', '!=', $user->id)
+            ->where(fn ($q) => $q->where('mobile', $mobile)->orWhere('mobile', $ten)->orWhere('mobile', '+91'.$ten))->exists();
+        if ($taken) {
+            throw new DomainConflictException('mobile_in_use', 'Another login already uses this mobile number.', [], 422);
+        }
+        $user->forceFill(['mobile' => $mobile])->save();
+        $membership = CompanyMembership::query()->where('company_id', $model->company_id)->where('user_id', $user->id)->first();
+        if ($membership !== null) {
+            app(PinAccessService::class)->revokeSessions($membership);
+        }
+        DB::table('pin_known_devices')->where('user_id', $user->id)->whereNull('verified_at')->delete();
+        $this->auditLogger->log('driver.login_mobile_changed', $request->user(), $model->company_id, $model);
+    }
+
+    public function removePin(Request $request, int $driver, PinAccessService $pins): JsonResponse
+    {
+        if (! $this->mayManageDriverAccess($request)) {
+            return ApiResponse::error('forbidden', 'Not allowed to manage driver sign-in.', 403);
+        }
+        $model = Driver::query()->findOrFail($driver);
+        $membership = CompanyMembership::query()->where('company_id', $model->company_id)->where('user_id', $model->user_id)
+            ->where('role', TenantRole::Driver)->first();
+        if ($membership !== null) {
+            $pins->disable($membership, $request->user());
+        }
+
+        return ApiResponse::success(['driver' => (new DriverResource($model->fresh(['currentAssignment.vehicle', 'membership', 'user'])))->resolve()]);
+    }
+
+    private function mayManageDriverAccess(Request $request): bool
+    {
+        $membership = $this->masterAccess->membershipFor($request->user());
+
+        return $membership !== null && $membership->role !== TenantRole::Driver && $this->masterAccess->canManage($request->user());
     }
 
     /**
@@ -354,6 +498,9 @@ class DriverController extends Controller
             'password' => ['required_if:create_login,true', 'nullable', 'string', 'min:8'],
             'user_id' => ['sometimes', 'nullable', 'integer'],
             'email' => ['nullable', 'email', 'max:190', ...$emailUniqueness],
+            // App login with the driver's own mobile number; the PIN is typed twice.
+            'pin' => ['sometimes', 'nullable', 'string', 'digits:6'],
+            'pin_confirmation' => ['required_with:pin', 'nullable', 'string', 'same:pin'],
         ]);
     }
 }
