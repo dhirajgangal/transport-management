@@ -332,6 +332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/pin/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One-time move from email and password to mobile number and 6-digit PIN (any mobile role, no email) */
+        post: operations["migratePasswordToPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/recovery-email": {
         parameters: {
             query?: never;
@@ -9602,6 +9619,56 @@ export interface operations {
                 content?: never;
             };
             /** @description pin_locked or throttled */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    migratePasswordToPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                    pin: string;
+                    pin_confirmation: string;
+                    company_id: number;
+                    /** @description Used only when the account has no 10-digit number */
+                    mobile?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description has_pin and mobile. The same token continues as a PIN session of company_id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a password session */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description password_invalid, pin_weak, pin_needs_mobile, mobile_in_use or pin_already_set */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many wrong passwords */
             429: {
                 headers: {
                     [name: string]: unknown;

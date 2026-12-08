@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TransportPro API
-  version: 0.23.36
+  version: 0.23.38
   summary: Multi-tenant Transport Management SaaS API
   description: |
     Versioned REST API under `/api/v1`.
@@ -408,6 +408,31 @@ paths:
         '403': { description: Not an owner signed in as themselves }
         '422': { description: "pin_weak, code_invalid, current_pin_invalid or pin_needs_mobile" }
         '429': { description: pin_locked or throttled }
+  /me/pin/migrate:
+    post:
+      tags: [Me]
+      operationId: migratePasswordToPin
+      summary: One-time move from email and password to mobile number and 6-digit PIN (any mobile role, no email)
+      security:
+        - sanctumBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, pin, pin_confirmation, company_id]
+              properties:
+                password: { type: string }
+                pin: { type: string, pattern: '^[0-9]{6}$' }
+                pin_confirmation: { type: string }
+                company_id: { type: integer }
+                mobile: { type: string, description: Used only when the account has no 10-digit number }
+      responses:
+        '200': { description: has_pin and mobile. The same token continues as a PIN session of company_id. }
+        '403': { description: Not a password session, or not a company this account can open }
+        '422': { description: "password_invalid, pin_weak, pin_needs_mobile, mobile_in_use or pin_already_set" }
+        '429': { description: Too many wrong passwords }
   /me/recovery-email:
     post:
       tags: [Me]

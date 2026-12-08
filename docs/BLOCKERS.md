@@ -3,6 +3,13 @@
 Ask the product owner / accountant only for items that block correct behavior.  
 Detailed register: `docs/ACCOUNTING_DECISION_REGISTER.md`.
 
+## Release 0.3.0 — open items, 8 December 2026
+
+- Deploy order: the API (with the uncommitted migration endpoint) must be committed, pushed and deployed before the APK is used. `AUTH_MIGRATION.md`.
+- Mail goes to a Mailtrap Sandbox: migrated owners cannot recover a forgotten PIN, and a new phone needs a code only the developer sees, until real SMTP is set.
+- Not verified: installing 0.3.0 over 0.2.0, a physical phone, the client's subscription features on the server.
+- Opening the app from a deep link before it has started once shows an empty dashboard (seen on the emulator; the session is restored only from the start screen). Not changed in this release.
+
 ## GPS (Phase 6) — open items, 4 December 2026
 
 - Map is a drawing: no map provider is approved (B-GPS-03). Retention is not set (B-GPS-01).

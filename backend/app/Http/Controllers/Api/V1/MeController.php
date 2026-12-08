@@ -6,9 +6,9 @@ use App\Domain\Platform\Services\PlatformMfaRequirement;
 use App\Domain\Platform\Services\PlatformMfaSession;
 use App\Domain\Platform\Services\PlatformSessionDirectory;
 use App\Domain\Shared\Support\ApiResponse;
-use App\Domain\Tenancy\Enums\TenantRole;
 use App\Domain\Tenancy\Services\AuditLogger;
 use App\Domain\Tenancy\Services\MembershipSelector;
+use App\Domain\Tenancy\Services\PinAccessService;
 use App\Domain\Tenancy\Services\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
@@ -31,6 +31,7 @@ class MeController extends Controller
         private readonly PlatformMfaSession $platformMfa,
         private readonly PlatformMfaRequirement $mfaRequirement,
         private readonly PlatformSessionDirectory $platformSessions,
+        private readonly PinAccessService $pins,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -57,9 +58,8 @@ class MeController extends Controller
             'active_membership' => $active ? (new MembershipResource($active))->resolve() : null,
             'pin_session' => $bound !== null,
             'has_pin' => $user->pin_hash !== null,
-            // An owner still on a password sets a PIN before anything else.
-            'pin_setup_required' => $user->pin_hash === null && ! $user->isPlatformAdmin()
-                && $memberships->contains(fn ($m) => $m->role === TenantRole::Owner),
+            // A password session with no 6-digit PIN yet moves to one.
+            'pin_setup_required' => PersonalAccessToken::isPasswordSession($user) && $this->pins->awaitingPin($user)->isNotEmpty(),
         ]);
     }
 

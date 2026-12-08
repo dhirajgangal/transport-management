@@ -125,7 +125,8 @@ class MobileAuthController extends Controller
     private function confirmOwnerDevice(User $user, int $companyId, string $device, ?string $code, AccountRecoveryService $recovery): ?JsonResponse
     {
         $row = DB::table('pin_known_devices')->where('user_id', $user->id)->where('device_key', $device);
-        if ($user->email_verified_at !== null && (clone $row)->whereNotNull('verified_at')->exists()) {
+        // Confirmed by an emailed code, or by the password when the account moved to a PIN here.
+        if ((clone $row)->whereNotNull('verified_at')->exists()) {
             return null;
         }
         if ($code === null) {
@@ -189,8 +190,7 @@ class MobileAuthController extends Controller
             'token_type' => 'Bearer',
             'pin_session' => $companyId !== null,
             'has_pin' => $user->pin_hash !== null,
-            'pin_setup_required' => $user->pin_hash === null && ! $user->isPlatformAdmin()
-                && $memberships->contains(fn (CompanyMembership $m): bool => $m->role === TenantRole::Owner),
+            'pin_setup_required' => $companyId === null && app(PinAccessService::class)->awaitingPin($user)->isNotEmpty(),
             'user' => (new UserResource($user))->resolve(),
             'memberships' => MembershipResource::collection($memberships)->resolve(),
             'device' => (new DeviceTokenResource($newToken->accessToken->fresh()))->resolve(),

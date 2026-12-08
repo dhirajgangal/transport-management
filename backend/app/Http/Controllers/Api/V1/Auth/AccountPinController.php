@@ -13,6 +13,7 @@ use App\Models\PersonalAccessToken;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 
@@ -74,6 +75,43 @@ class AccountPinController extends Controller
 
             return ['email_hint' => AccountRecoveryService::hint($email)];
         });
+    }
+
+    /**
+     * A person signed in with email and password sets their PIN once, proving the password again.
+     * Works for every mobile role and needs no email.
+     */
+    public function migrate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string', 'max:255'],
+            'pin' => ['required', 'string', 'digits:6', 'confirmed'],
+            'mobile' => ['nullable', 'string', 'max:20'],
+            'company_id' => ['required', 'integer'],
+        ]);
+        $user = $request->user();
+        $token = $user->currentAccessToken();
+        if (! $token instanceof PersonalAccessToken || ! PersonalAccessToken::isPasswordSession($user) || $user->isPlatformAdmin()) {
+            return ApiResponse::error('forbidden', 'Sign in with your email and password to set your PIN.', 403);
+        }
+        $limit = 'pin-migrate:'.$user->id;
+        if (RateLimiter::tooManyAttempts($limit, 5)) {
+            return ApiResponse::error('rate_limited', 'Too many wrong tries. Try again later.', 429);
+        }
+        if (! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($limit, 900);
+
+            return ApiResponse::error('password_invalid', 'The password is not correct.', 422);
+        }
+        RateLimiter::clear($limit);
+
+        try {
+            $this->pins->migrateFromPassword($user, $data['pin'], $data['mobile'] ?? null, (int) $data['company_id'], $token);
+        } catch (DomainConflictException $e) {
+            return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status(), $e->details);
+        }
+
+        return ApiResponse::success(['has_pin' => true, 'mobile' => PinAccessService::normalizeMobile((string) $user->fresh()?->mobile)]);
     }
 
     /** The first PIN is proved by the emailed code; later changes by the current PIN. */

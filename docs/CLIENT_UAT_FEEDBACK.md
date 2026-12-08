@@ -1,6 +1,12 @@
 # Client UAT feedback
 
-The client reviewed `TransportPro_Mobile_Screenshots.zip` (220 screens). Status of UAT-001 to UAT-018 and UAT-020 on 8 December 2026. UAT-019 (freight payment mode, cash or credit) is not implemented: no field or specification for it is in the project. All changes are local and uncommitted, waiting for owner approval. Nothing was pushed, deployed or built into a new APK.
+The client reviewed `TransportPro_Mobile_Screenshots.zip` (220 screens). Status of UAT-001 to UAT-018 and UAT-020 on 8 December 2026. UAT-019 (freight payment mode, cash or credit) is not implemented and is not in release 0.3.0: no field or specification for it is in the project. UAT work up to UAT-020 is in commit `89d0198`; the release changes below are local and uncommitted. Nothing was deployed or given to the client.
+
+## Release 0.3.0 (versionCode 3): existing account moves to a PIN
+
+The client is on 0.2.0 (email and password). In 0.3.0 they set a 6-digit PIN once, proving the current password; no email is needed and nothing is marked verified (`AUTH_MIGRATION.md`). Includes UAT-001 to UAT-018, UAT-020, the exact diesel bill amount, App Login management and offline entry correction.
+
+Checked: `PasswordToPinMigrationTest` (3); a rehearsal on the test database with data created by the 0.2.0 backend code (140 tables unchanged by the migrations; the old session moved to a PIN and opened the same trip); Android emulator development build for the migration screens (existing session, password sign-in, wrong password, PIN save, restart, sign-out, PIN sign-in, password refused). Not checked: physical phone, installing the 0.3.0 APK over 0.2.0, Mailtrap Sandbox (no credentials here), the public server.
 
 The brief gave UAT-001, 002, 003 and 011 together as diesel entry, and UAT-005 and 006 together as completed-trip corrections, without separate wording per number. The status below is per group.
 

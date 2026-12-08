@@ -113,6 +113,9 @@ export function LoginScreen() {
             <ListItem icon="lock" title={t('pin.forgotLink')} onPress={() => router.push('/forgot-pin')} />
             <ListItem icon="company" title={t('start.registerCompany')} onPress={() => router.push('/register')} />
             <ListItem icon="language" title={t('start.changeLanguage')} onPress={() => router.push('/language')} />
+          </ListGroup>
+          {/* Apart from the sign-in above: only for an account that has not set its PIN yet. */}
+          <ListGroup>
             <ListItem icon="shield" title={t('account.oldPassword')} subtitle={t('account.oldPasswordHint')} onPress={() => router.push('/password-sign-in')} />
           </ListGroup>
         </>

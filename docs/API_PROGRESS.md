@@ -1,5 +1,13 @@
 # API Progress Tracker
 
+## 2026-12-08 — Release 0.3.0: password accounts move to a PIN (ADR-084)
+
+- Contract 0.23.38, no new migration. Local and uncommitted.
+- `php artisan test` (`transportpro_testing`): __FULL__. Pint passed, PHPStan 0 errors.
+- Mobile: Jest 566 of 566, TypeScript and ESLint passed. Super Admin: TypeScript, ESLint, 71 of 71, build passed.
+- Rehearsal on `transportpro_testing`: data created by the 0.2.0 backend, upgraded by this code; 140 tables unchanged by six migrations; the old session moved to a PIN.
+- Android emulator development build against local API 8000 (new QA company `QAMIG1`). Physical phone, release-APK upgrade install, Mailtrap and the public server not tested.
+
 ## 2026-12-08 — UAT-020 trip save failure and field errors
 
 - Contract 0.23.37, no migration. Local and uncommitted.

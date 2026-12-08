@@ -148,6 +148,7 @@ Route::prefix('v1')->group(function () use ($platformSessionStack): void {
         Route::middleware('throttle:10,1,account-pin')->group(function (): void {
             Route::post('/me/pin/email-code', [AccountPinController::class, 'emailCode']);
             Route::post('/me/pin', [AccountPinController::class, 'setPin']);
+            Route::post('/me/pin/migrate', [AccountPinController::class, 'migrate']);
             Route::post('/me/recovery-email', [AccountPinController::class, 'changeEmail']);
             Route::post('/me/recovery-email/confirm', [AccountPinController::class, 'confirmEmail']);
         });

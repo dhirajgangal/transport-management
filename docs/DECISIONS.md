@@ -629,3 +629,10 @@
 - `GET /activity` reads the existing `audit_events`: company-scoped, optional record filter, 8 record types. Permission `company.activity.read`, owners only. No IP addresses or raw payloads; platform, sync-device and housekeeping events are hidden.
 - Old → new values are recorded for diesel corrections. Offline-applied operations are logged under the person who made them (`via: offline`).
 - Dashboard and Accounts request a money report only when the entitlement list includes it, and show "Not in your plan" otherwise. The API keeps enforcing (ADR-075). Decisions go by feature keys, never plan names.
+
+## ADR-084 — An existing account moves to a PIN by proving its password, without email
+
+- Status: implemented 8 December 2026 on the owner's instruction for release 0.3.0, uncommitted. Changes the "first PIN needs an emailed code" and "owners only" parts of ADR-081 for accounts that still have a password. Email recovery is unchanged.
+- `POST /me/pin/migrate`: password session, password typed again, any mobile role. The registered number is kept; a number is accepted only when there is none. No email is sent and nothing is marked verified.
+- The same token becomes a PIN session of the company on screen, so offline work on the phone is not disturbed. The phone counts as confirmed for an owner; other phones still need the emailed code.
+- No password-based PIN recovery, master PIN or default PIN. A migrated owner with an unverified email cannot reset a forgotten PIN until the email is verified through a working mail service.

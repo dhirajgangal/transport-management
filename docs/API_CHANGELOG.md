@@ -1,5 +1,12 @@
 # API Changelog
 
+## 0.23.38 — 8 December 2026 (existing accounts move to a PIN without email)
+
+- New: `POST /me/pin/migrate`. A password session sets a 6-digit PIN after proving the password again, for every mobile role. No email is sent and no contact detail is marked verified. The registered number is kept; a number is accepted only when the account has none. The same token continues as a PIN session of the chosen company; the password is refused for the migrated companies.
+- `pin_setup_required` (login and `GET /me`) is now true for any password session, of any role, with no 6-digit PIN yet. Before: owners only.
+- An owner's phone confirmed at migration is not asked for an emailed code, even while the email is unverified.
+- No migration beyond those of 0.23.35–0.23.36.
+
 ## 0.23.37 — 8 December 2026 (UAT-020: trip save refusals)
 
 - Trips, trip loads, freight quote and offline trip/load sync read amounts and quantities typed with Indian or western grouping commas, a ₹ sign, spaces, a trailing dot, or Gujarati or Hindi digits. Unclear forms such as `12,5` are still refused.

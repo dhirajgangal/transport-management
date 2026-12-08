@@ -101,14 +101,7 @@ final class PinAccessService
         DB::transaction(function () use ($membership, $user, $pin, $actor): void {
             $changed = $membership->pin_hash !== null;
             $enabled = ! $changed || $membership->login_disabled_at !== null;
-            $membership->forceFill([
-                'pin_hash' => Hash::make($this->pepper($pin, (string) $membership->id, $this->currentKeyId())),
-                'pin_key_id' => $this->storedKeyId($this->currentKeyId()),
-                'pin_length' => strlen($pin),
-                'pin_set_at' => now(),
-                'pin_set_by' => $actor->id,
-                'login_disabled_at' => null,
-            ])->save();
+            $this->storeMembershipPin($membership, $pin, $actor);
             $this->revokeSessions($membership);
             $this->forgetAttempts($user);
             // A new PIN is a fresh start: no phone is known for it yet. Owner phones stay confirmed.
@@ -170,6 +163,102 @@ final class PinAccessService
             throw new DomainConflictException('current_pin_invalid', 'Your PIN is not correct.', [], 422);
         }
         DB::table('pin_login_attempts')->where('mobile_key', $key)->delete();
+    }
+
+    /**
+     * The companies a password still opens for which this person has no 6-digit PIN yet.
+     *
+     * @return Collection<int, CompanyMembership>
+     */
+    public function awaitingPin(User $user): Collection
+    {
+        if ($user->isPlatformAdmin()) {
+            return collect();
+        }
+
+        return $user->activeMemberships()->openToSignIn(true)->get()
+            ->filter(fn (CompanyMembership $m): bool => $m->role === TenantRole::Owner
+                ? $user->pin_hash === null
+                : $m->pin_length !== self::LENGTH)
+            ->values();
+    }
+
+    /**
+     * The one-time move from email and password to number and PIN. The caller has checked the
+     * password again. No email is involved and none is marked verified. The session in use carries on
+     * as a PIN session of the company on screen, so nothing waiting on the phone is disturbed.
+     *
+     * @param  string|null  $mobile  used only when the account has no usable number
+     */
+    public function migrateFromPassword(User $user, string $pin, ?string $mobile, int $companyId, PersonalAccessToken $token): void
+    {
+        DB::transaction(function () use ($user, $pin, $mobile, $companyId, $token): void {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $waiting = $this->awaitingPin($user);
+            if ($waiting->isEmpty()) {
+                throw new DomainConflictException('pin_already_set', 'This account already has a PIN. Sign in with your mobile number and PIN.', [], 422);
+            }
+            if (! $user->activeMemberships()->openToSignIn(true)->where('company_id', $companyId)->exists()) {
+                throw new DomainConflictException('forbidden', 'You cannot sign in to this company.', [], 403);
+            }
+            $this->enrolMobile($user, $mobile);
+            $this->assertUsable($user, $pin);
+
+            $owner = $waiting->contains(fn (CompanyMembership $m): bool => $m->role === TenantRole::Owner);
+            if ($owner) {
+                $this->setPersonal($user, $pin, (int) $token->getKey());
+            }
+            foreach ($waiting as $membership) {
+                if ($membership->role !== TenantRole::Owner) {
+                    $this->storeMembershipPin($membership, $pin, $user);
+                    $this->revokeSessions($membership);
+                    $this->auditLogger->log('membership.pin_set', $user, $membership->company_id, $membership, ['changed' => false]);
+                }
+                $membership->forceFill(['pin_migrated_at' => now()])->save();
+                $this->auditLogger->log('auth.pin_migrated', $user, $membership->company_id, $membership);
+            }
+            $this->forgetAttempts($user);
+            // This phone proved the password, so an owner is not asked for an emailed code on it.
+            $device = trim((string) $token->getAttribute('device_uuid'));
+            if ($owner && $device !== '') {
+                DB::table('pin_known_devices')->upsert(
+                    [['user_id' => $user->id, 'device_key' => hash('sha256', $device), 'verified_at' => now(), 'last_success_at' => now(), 'created_at' => now(), 'updated_at' => now()]],
+                    ['user_id', 'device_key'],
+                    ['verified_at', 'last_success_at', 'updated_at'],
+                );
+            }
+            $token->forceFill(['company_id' => $companyId, 'expires_at' => now()->addDays(self::SESSION_DAYS)])->save();
+        });
+    }
+
+    /** Keeps the registered number. Adds one only when the account has none that can sign in. */
+    private function enrolMobile(User $user, ?string $mobile): void
+    {
+        $number = self::normalizeMobile((string) $user->mobile);
+        if (strlen($number) !== 10) {
+            $number = self::normalizeMobile((string) $mobile);
+            if (strlen($number) !== 10) {
+                throw new DomainConflictException('pin_needs_mobile', 'A 10-digit mobile number is needed for PIN sign-in.', [], 422);
+            }
+            // Not marked verified: nothing was sent to it.
+            $user->mobile = $number;
+        }
+        if (User::query()->whereIn('mobile', $this->storedForms($number))->whereKeyNot($user->id)->exists()) {
+            throw new DomainConflictException('mobile_in_use', 'Another account already uses this mobile number.', [], 422);
+        }
+        $user->save();
+    }
+
+    private function storeMembershipPin(CompanyMembership $membership, string $pin, User $actor): void
+    {
+        $membership->forceFill([
+            'pin_hash' => Hash::make($this->pepper($pin, (string) $membership->id, $this->currentKeyId())),
+            'pin_key_id' => $this->storedKeyId($this->currentKeyId()),
+            'pin_length' => strlen($pin),
+            'pin_set_at' => now(),
+            'pin_set_by' => $actor->id,
+            'login_disabled_at' => null,
+        ])->save();
     }
 
     /** @return Collection<int, CompanyMembership> */

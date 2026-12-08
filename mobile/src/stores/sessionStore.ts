@@ -45,10 +45,10 @@ type SessionState = {
   signInWithPin: (input: { mobile: string; pin: string; companyId?: number; emailCode?: string; deviceUuid: string; platform: string }) => Promise<{ companies: PinCompany[] } | { emailHint: string } | null>;
   /** The owner has a PIN of their own. */
   hasPin: boolean;
-  /** An owner on a password is asked to set a PIN. */
+  /** Someone still on email and password is asked to set a PIN. */
   pinSetupRequired: boolean;
   /** Closes that question, with or without a PIN set. */
-  finishPinSetup: (saved: boolean) => void;
+  finishPinSetup: (saved: boolean) => Promise<void>;
   /** A PIN sign-in has no password to change. */
   pinSession: boolean;
   chooseCompany: (companyId: number) => Promise<void>;
@@ -267,8 +267,22 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   pinSession: false,
   hasPin: false,
   pinSetupRequired: false,
-  finishPinSetup(saved) {
-    set(saved ? { pinSetupRequired: false, hasPin: true } : { pinSetupRequired: false });
+  async finishPinSetup(saved) {
+    if (!saved) {
+      set({ pinSetupRequired: false });
+      return;
+    }
+    // The same session now works with a PIN, in the company on screen only. Nothing is signed out,
+    // so work waiting on this phone stays where it is.
+    set({ pinSetupRequired: false, pinSession: true });
+    try {
+      const me = (await getMe(api)).data;
+      const { user, active } = get();
+      set({ ...pinState(me), memberships: me.memberships });
+      if (user && active) await saveOfflineSession({ user, memberships: me.memberships, active });
+    } catch {
+      // The next start reads it again.
+    }
   },
   async revalidate() {
     if (!get().offlineSession) return true;

@@ -326,3 +326,7 @@ UAT-017 unified sign-in: one login screen, shared PIN input with the native numb
 UAT-018 round: Activity log and record History (new, no V2.1 reference exists), "Not in your plan" state on the dashboard and Accounts cards (existing cards, unchanged layout). Android emulator screenshots in `TransportPro_UAT018_Final_Review.zip` (git-excluded): English, Gujarati and Hindi light. Dark theme and physical phone not captured. No baseline written or changed; visual approval pending.
 
 UAT-020: field error text and red field border on trip, load and entry forms use the existing field components; one secondary button "Link this driver and save" with the existing confirmation dialog. Emulator screenshots, Gujarati light, in `TransportPro_UAT020_Review.zip`. No baseline written or changed.
+
+## Release 0.3.0 PIN migration screens (8 December 2026)
+
+Set your PIN (now: number, current password, PIN twice) and Login (the email-and-password row is now apart). Existing frozen components only; no V2.1 screen covers this migration. Android emulator, light theme, English. Dark theme, Hindi, Gujarati and a physical phone not captured. No baseline written; human approval pending.
